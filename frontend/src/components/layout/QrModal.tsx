@@ -94,7 +94,7 @@ export function QrModal({ open, onClose }: { open: boolean; onClose: () => void 
         </div>
         <p className="mt-3 text-xs text-slate-500">
           Host: <span className="font-mono-ind text-slate-400">{info?.hostname || '...'}</span> · Para acceso en planta usa{' '}
-          <span className="font-mono-ind text-slate-400">scripts/start-signalpilot.ps1</span> (sirve frontend y API en el puerto 8000).
+          <span className="font-mono-ind text-slate-400">scripts/start-signalcopilot.ps1</span> (sirve frontend y API en el puerto 8000).
         </p>
       </div>
     </div>

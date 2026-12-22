@@ -222,13 +222,13 @@ def test_resumen_ps3_intralogistics_ip_profinet_hidden_drives_and_iolink():
     assert parsed_without["elements_summary"]["motores_intra"] == 1
 
 
-_ENV_RESUMEN_PATH = os.environ.get("SIGNALPILOT_TEST_RESUMEN_PATH", "").strip()
+_ENV_RESUMEN_PATH = os.environ.get("SIGNALCOPILOT_TEST_RESUMEN_PATH", "").strip()
 REAL_RESUMEN_PATH = Path(_ENV_RESUMEN_PATH) if _ENV_RESUMEN_PATH else None
 
 
 @pytest.mark.skipif(
     REAL_RESUMEN_PATH is None or not REAL_RESUMEN_PATH.exists(),
-    reason="Set SIGNALPILOT_TEST_RESUMEN_PATH to run against a real RESUMEN.xlsm workbook",
+    reason="Set SIGNALCOPILOT_TEST_RESUMEN_PATH to run against a real RESUMEN.xlsm workbook",
 )
 async def test_real_resumen_readonly(tmp_path: Path):
     assert REAL_RESUMEN_PATH is not None

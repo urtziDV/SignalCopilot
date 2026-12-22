@@ -59,7 +59,7 @@ npm run build
 cd ..
 
 # 3. Arrancar SignalCopilot (local + Wi-Fi LAN en puerto 8000)
-.\scripts\start-signalpilot.ps1
+.\scripts\start-signalcopilot.ps1
 ```
 
 Abrir `http://127.0.0.1:8000` (o la URL Wi-Fi impresa en consola / botón **QR Móvil**).

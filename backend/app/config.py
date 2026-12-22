@@ -6,7 +6,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="SIGNALPILOT_", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="SIGNALCOPILOT_", extra="ignore")
 
     APP_NAME: str = "SignalCopilot"
     APP_VERSION: str = "0.1.0"
@@ -25,7 +25,7 @@ class Settings(BaseSettings):
 
     @property
     def DB_PATH(self) -> Path:
-        return self.DATA_DIR / "signalpilot.db"
+        return self.DATA_DIR / "signalcopilot.db"
 
     @property
     def UPLOADS_DIR(self) -> Path:

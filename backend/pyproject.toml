@@ -1,7 +1,7 @@
 [project]
-name = "signalpilot-backend"
+name = "signalcopilot-backend"
 version = "0.1.0"
-description = "SignalPilot backend for PLC commissioning, I/O check, diagnostics, and FAT/SAT reporting."
+description = "SignalCopilot backend for PLC commissioning, I/O check, diagnostics, and FAT/SAT reporting."
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",

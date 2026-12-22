@@ -25,12 +25,12 @@
 
 ## 1. Requisitos y arranque rápido
 
-SignalCopilot se ejecuta localmente en tu portátil Windows y almacena cada proyecto en una base **SQLite portable** (`backend/data/signalpilot.db`).
+SignalCopilot se ejecuta localmente en tu portátil Windows y almacena cada proyecto en una base **SQLite portable** (`backend/data/signalcopilot.db`).
 
 Para arrancarlo:
 
 ```powershell
-.\scripts\start-signalpilot.ps1
+.\scripts\start-signalcopilot.ps1
 ```
 
 La consola mostrará:
