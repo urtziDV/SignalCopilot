@@ -423,15 +423,28 @@ export interface ResumenPreview {
     referencia: string;
     tag: string;
   }>;
+  iolink_masters?: Array<{
+    port: string;
+    name: string;
+    ip: string;
+    equipo: string;
+    fabricante: string;
+    referencia: string;
+    tag: string;
+  }>;
   in_count: number;
   out_count: number;
   total_signals: number;
   spares_skipped: number;
   asi_enriched: number;
+  iolink_enriched?: number;
   elements_summary: {
     ev: number;
     mot: number;
     puerta: number;
+    drives?: number;
+    detectores?: number;
+    motores_intra?: number;
   };
   ev_sample: Array<{ num: string; name: string; description: string; tag: string }>;
   mot_sample: Array<{ num: string; name: string; description: string; tag: string }>;
@@ -445,6 +458,7 @@ export interface ResumenCommitResponse {
   spares_skipped: number;
   total_project_signals: number;
   asi_enriched: number;
+  iolink_enriched?: number;
   plc_detected: ResumenPreview['plc_detected'];
   elements_summary: ResumenPreview['elements_summary'];
 }

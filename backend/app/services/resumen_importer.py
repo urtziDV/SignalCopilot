@@ -93,65 +93,155 @@ def is_resumen_workbook(content: bytes) -> bool:
     name_set = {n.strip().upper() for n in names}
     if "IN" not in name_set or "OUT" not in name_set:
         return False
-    markers = {"RED ETHERNET", "IO PLC", "IO ASI-3", "IO ASI-5", "EV", "MOT"}
+    markers = {"RED ETHERNET", "IO PLC", "IO ASI-3", "IO ASI-5", "EV", "MOT", "DETECTORES", "IP PROFINET"}
     return bool(name_set & markers)
 
 
+def _norm_tag_keys(tag: str) -> list[str]:
+    up = (tag or "").strip().upper()
+    if not up:
+        return []
+    keys = [up]
+    if "-" in up:
+        suffix = up.split("-")[-1].strip()
+        if suffix and suffix != up:
+            keys.append(suffix)
+    return keys
+
+
+def _parse_ip_profinet_map(wb) -> tuple[dict[str, str], dict[str, str] | None]:
+    """Build tag -> IP map and locate PLC IP row from visible IP PROFINET / IP ETHERNET sheets."""
+    tag_to_ip: dict[str, str] = {}
+    plc_ip_row: dict[str, str] | None = None
+
+    for sh_name in ("IP PROFINET", "IP ETHERNET"):
+        if sh_name not in wb.sheetnames:
+            continue
+        ws = wb[sh_name]
+        if getattr(ws, "sheet_state", "visible") != "visible":
+            continue
+        rows = list(ws.iter_rows(min_row=1, max_row=250, max_col=14, values_only=True))
+        header_idx: int | None = None
+        cols: dict[str, int] = {}
+        for i, r in enumerate(rows[:6]):
+            vals = [_norm_cell(c).upper() for c in r]
+            if "TAG" in vals and "IP" in vals:
+                header_idx = i
+                for ci, h in enumerate(vals):
+                    if h == "TAG":
+                        cols["tag"] = ci
+                    elif h == "IP":
+                        cols["ip"] = ci
+                    elif h == "EXISTE":
+                        cols["existe"] = ci
+                    elif h == "TIPO":
+                        cols["tipo"] = ci
+                break
+        if header_idx is None:
+            continue
+
+        for r in rows[header_idx + 1 :]:
+            if not r:
+                continue
+            tag = _norm_cell(r[cols["tag"]]) if cols["tag"] < len(r) else ""
+            ip_raw = _norm_cell(r[cols["ip"]]) if cols["ip"] < len(r) else ""
+            existe = _norm_cell(r[cols["existe"]]) if "existe" in cols and cols["existe"] < len(r) else ""
+            tipo = _norm_cell(r[cols["tipo"]]) if "tipo" in cols and cols["tipo"] < len(r) else ""
+            if not tag or not ip_raw:
+                continue
+            if existe and existe.upper() not in ("SI", "SÍ", "TRUE", "1"):
+                continue
+            ip_m = IPV4_RE.search(ip_raw)
+            if not ip_m:
+                continue
+            ip = ip_m.group(1)
+            for k in _norm_tag_keys(tag):
+                tag_to_ip.setdefault(k, ip)
+            if plc_ip_row is None and (tipo.upper() == "PLC" or "PLC" in tag.upper()):
+                plc_ip_row = {"tag": tag, "ip": ip, "tipo": tipo, "sheet": sh_name}
+
+    return tag_to_ip, plc_ip_row
+
+
+def _lookup_tag_ip(tag: str, tag_to_ip: dict[str, str]) -> str:
+    for k in _norm_tag_keys(tag):
+        if k in tag_to_ip:
+            return tag_to_ip[k]
+    return ""
+
+
 def _parse_red_ethernet(wb) -> dict[str, Any]:
-    if "Red Ethernet" not in wb.sheetnames:
-        return {"plc": None, "asi_gateways": [], "devices": []}
-    ws = wb["Red Ethernet"]
+    tag_to_ip, plc_ip_row = _parse_ip_profinet_map(wb)
     devices: list[dict[str, Any]] = []
     plc_info: dict[str, Any] | None = None
     asi_gateways: list[dict[str, Any]] = []
+    iolink_masters: list[dict[str, Any]] = []
 
-    for row in ws.iter_rows(min_row=2, max_row=120, max_col=12, values_only=True):
-        vals = [_norm_cell(c) for c in row]
-        if not any(vals[:9]):
-            continue
-        port = vals[0]
-        name = vals[1]
-        ip_raw = vals[2]
-        equipo = vals[5]
-        fabricante = vals[6]
-        referencia = vals[7]
-        tag = vals[10] if len(vals) > 10 else ""
+    def _scan_network_sheet(ws, is_main_sheet: bool) -> None:
+        nonlocal plc_info
+        for row in ws.iter_rows(min_row=2, max_row=150, max_col=12, values_only=True):
+            vals = [_norm_cell(c) for c in row]
+            if not any(vals[:11]):
+                continue
+            port = vals[0]
+            name = vals[1]
+            ip_raw = vals[2]
+            equipo = vals[5]
+            fabricante = vals[6]
+            referencia = vals[7]
+            tag = vals[10] if len(vals) > 10 else ""
 
-        ip_m = IPV4_RE.search(ip_raw)
-        ip = ip_m.group(1) if ip_m else ""
-        if not (ip or equipo):
-            continue
+            ip_m = IPV4_RE.search(ip_raw)
+            ip = ip_m.group(1) if ip_m else ""
+            if not ip and tag:
+                ip = _lookup_tag_ip(tag, tag_to_ip)
+            if not (ip or equipo):
+                continue
 
-        dev = {
-            "port": port,
-            "name": name,
-            "ip": ip,
-            "equipo": equipo,
-            "fabricante": fabricante,
-            "referencia": referencia,
-            "tag": tag,
-        }
-        devices.append(dev)
-
-        eq_up = equipo.upper()
-        fab_up = fabricante.upper()
-        if plc_info is None and ip and ("PLC" in eq_up or "CPU" in eq_up):
-            if any(k in fab_up or k in eq_up for k in ("ROCKWELL", "ALLEN-BRADLEY", "ALLEN BRADLEY", "COMPACTLOGIX", "CONTROLLOGIX")) or fab_up == "AB":
-                vendor = "rockwell"
-            elif "OMRON" in fab_up:
-                vendor = "omron"
-            else:
-                vendor = "siemens"
-            plc_info = {
-                "host": ip,
-                "vendor": vendor,
-                "model": referencia or equipo,
-                "name": equipo,
+            dev = {
+                "port": port,
+                "name": name,
+                "ip": ip,
+                "equipo": equipo,
+                "fabricante": fabricante,
+                "referencia": referencia,
                 "tag": tag,
-                "port": 102 if vendor == "siemens" else 44818,
             }
-        if "ASI" in eq_up or "AS-I" in eq_up:
-            asi_gateways.append(dev)
+            if is_main_sheet:
+                devices.append(dev)
+
+            eq_up = equipo.upper()
+            fab_up = fabricante.upper()
+            if is_main_sheet and plc_info is None and ("PLC" in eq_up or "CPU" in eq_up):
+                resolved_ip = ip or ((plc_ip_row or {}).get("ip", ""))
+                if resolved_ip:
+                    if any(k in fab_up or k in eq_up for k in ("ROCKWELL", "ALLEN-BRADLEY", "ALLEN BRADLEY", "COMPACTLOGIX", "CONTROLLOGIX")) or fab_up == "AB":
+                        vendor = "rockwell"
+                    elif "OMRON" in fab_up:
+                        vendor = "omron"
+                    else:
+                        vendor = "siemens"
+                    plc_info = {
+                        "host": resolved_ip,
+                        "vendor": vendor,
+                        "model": referencia or equipo,
+                        "name": equipo,
+                        "tag": tag,
+                        "port": 102 if vendor == "siemens" else 44818,
+                    }
+            if is_main_sheet and ("ASI" in eq_up or "AS-I" in eq_up):
+                asi_gateways.append(dev)
+            if "IO LINK" in eq_up or "IO-LINK" in eq_up or "IOLINK" in eq_up:
+                iolink_masters.append(dev)
+
+    if "Red Ethernet" in wb.sheetnames:
+        _scan_network_sheet(wb["Red Ethernet"], is_main_sheet=True)
+
+    for sh_name in wb.sheetnames:
+        if sh_name.strip().upper().startswith("RED CAMPO"):
+            ws_campo = wb[sh_name]
+            if getattr(ws_campo, "sheet_state", "visible") == "visible":
+                _scan_network_sheet(ws_campo, is_main_sheet=False)
 
     # Deduplicate ASi gateways: prefer rows with IP; fallback to unique (tag, referencia).
     with_ip = [g for g in asi_gateways if g.get("ip")]
@@ -173,9 +263,20 @@ def _parse_red_ethernet(wb) -> dict[str, Any]:
                 dedup_gw.append(g)
         asi_gateways = dedup_gw
 
+    # Deduplicate IO-Link masters by (tag, ip, referencia)
+    seen_iol: set[tuple[str, str, str]] = set()
+    dedup_iol: list[dict[str, Any]] = []
+    for m in iolink_masters:
+        k = (m.get("tag", ""), m.get("ip", ""), m.get("referencia", ""))
+        if k not in seen_iol:
+            seen_iol.add(k)
+            dedup_iol.append(m)
+    iolink_masters = dedup_iol
+
     return {
         "plc": plc_info,
         "asi_gateways": asi_gateways,
+        "iolink_masters": iolink_masters,
         "devices": devices[:40],
     }
 
@@ -447,6 +548,8 @@ def _parse_drives_sheets(wb) -> list[dict[str, Any]]:
         if sh_name not in wb.sheetnames:
             continue
         ws = wb[sh_name]
+        if getattr(ws, "sheet_state", "visible") != "visible":
+            continue
         rows = list(ws.iter_rows(min_row=1, max_row=40, max_col=16, values_only=True))
         if not rows:
             continue
@@ -493,11 +596,240 @@ def _parse_drives_sheets(wb) -> list[dict[str, Any]]:
     return drives
 
 
+INTRA_MAPEO_RE = re.compile(r"DET\s*:=\s*([^,)]+)")
+
+
+def _make_unique_tag(raw_tag: str, fallback: str, seen_tags: set[str]) -> str:
+    clean = re.sub(r"[^A-Za-z0-9_-]+", "_", (raw_tag or "").strip()).strip("_")
+    base = clean or fallback
+    tag = base
+    dup_n = 2
+    while tag in seen_tags:
+        tag = f"{base}_{dup_n}"
+        dup_n += 1
+    seen_tags.add(tag)
+    return tag
+
+
+def _parse_intralogistics_sheets(
+    wb,
+    vendor: str,
+    iolink_master_tags: set[str],
+    seen_tags: set[str],
+    include_intralogistics: bool,
+) -> tuple[list[dict[str, Any]], int, int, int]:
+    """Parse visible PS3 intralogistics DETECTORES (DI) and MOTORES (DO) sheets.
+
+    Returns (signals, det_count, mot_intra_count, iolink_count).
+    """
+    signals: list[dict[str, Any]] = []
+    det_count = 0
+    mot_intra_count = 0
+    iolink_count = 0
+
+    def _is_iolink_ctrl(control: str, tipo_control: str) -> bool:
+        if tipo_control.upper() == "MS":
+            return True
+        return any(k in iolink_master_tags for k in _norm_tag_keys(control))
+
+    if "DETECTORES" in wb.sheetnames:
+        ws = wb["DETECTORES"]
+        if getattr(ws, "sheet_state", "visible") == "visible":
+            header_idx: int | None = None
+            cols: dict[str, int] = {}
+            rows = list(ws.iter_rows(min_row=1, max_row=2500, max_col=12, values_only=True))
+            for i, r in enumerate(rows[:10]):
+                vals = [_norm_cell(c).upper() for c in r]
+                if "NOMBRE" in vals and ("CONTROL" in vals or "TIPO CONTROL" in vals):
+                    header_idx = i
+                    for ci, h in enumerate(vals):
+                        if h == "INDICE" or h == "ÍNDICE":
+                            cols["indice"] = ci
+                        elif h == "NOMBRE":
+                            cols["nombre"] = ci
+                        elif h == "ZONA":
+                            cols["zona"] = ci
+                        elif h == "TIPO":
+                            cols["tipo"] = ci
+                        elif h == "CONTROL":
+                            cols["control"] = ci
+                        elif h == "TIPO CONTROL":
+                            cols["tipo_control"] = ci
+                        elif h == "POS CONTROL":
+                            cols["pos_control"] = ci
+                        elif h == "NIVEL ALTO":
+                            cols["nivel_alto"] = ci
+                        elif h == "MAPEO DB":
+                            cols["mapeo_db"] = ci
+                    break
+            if header_idx is not None:
+                seq = 0
+                for r in rows[header_idx + 1 :]:
+                    if not r:
+                        continue
+                    def _c(k: str) -> str:
+                        idx = cols.get(k)
+                        return _norm_cell(r[idx]) if idx is not None and idx < len(r) else ""
+
+                    nombre = _c("nombre")
+                    control = _c("control")
+                    if not nombre:
+                        continue
+                    det_count += 1
+                    if not include_intralogistics:
+                        continue
+                    seq += 1
+                    zona = _c("zona")
+                    tipo = _c("tipo")
+                    tipo_control = _c("tipo_control")
+                    pos_control = _c("pos_control")
+                    nivel_alto = _c("nivel_alto")
+                    mapeo_db = _c("mapeo_db")
+                    indice = _c("indice") or nombre
+
+                    m_db = INTRA_MAPEO_RE.search(mapeo_db)
+                    if m_db:
+                        address = m_db.group(1).strip()
+                    elif control and pos_control:
+                        address = f"{control}.{pos_control}"
+                    else:
+                        address = control or nombre
+
+                    tag = _make_unique_tag(nombre, f"DET_{seq:03d}", seen_tags)
+                    is_iol = _is_iolink_ctrl(control, tipo_control)
+                    if is_iol:
+                        iolink_count += 1
+                    if nivel_alto.upper() in ("FALSE", "0", "NC"):
+                        normal_state = "NC"
+                    else:
+                        normal_state = _infer_normal_state(nombre, tipo, "DI")
+
+                    signals.append(
+                        {
+                            "tag": tag,
+                            "address": address[:120],
+                            "io_type": "DI",
+                            "data_type": "BOOL",
+                            "description": f"{nombre} ({tipo})" if tipo else nombre,
+                            "cabinet": zona,
+                            "module": control,
+                            "channel": pos_control,
+                            "wire_number": indice,
+                            "normal_state": normal_state,
+                            "plc_vendor": vendor,
+                            "bus_type": "IOLINK" if is_iol else "HARDWIRED",
+                            "bus_master": control if is_iol else "",
+                            "bus_node_address": pos_control if is_iol else "",
+                            "bus_port_bit": pos_control if is_iol else "",
+                            "device_model": tipo_control,
+                            "raw_min": 0.0,
+                            "raw_max": default_raw_max(vendor),
+                            "eng_min": 0.0,
+                            "eng_max": 100.0,
+                            "eng_unit": "",
+                            "check_status": "PENDING",
+                        }
+                    )
+
+    if "MOTORES" in wb.sheetnames:
+        ws = wb["MOTORES"]
+        if getattr(ws, "sheet_state", "visible") == "visible":
+            header_idx = None
+            cols = {}
+            rows = list(ws.iter_rows(min_row=1, max_row=2500, max_col=12, values_only=True))
+            for i, r in enumerate(rows[:10]):
+                vals = [_norm_cell(c).upper() for c in r]
+                if "NOMBRE" in vals and ("CONTROL" in vals or "TIPO CONTROL" in vals):
+                    header_idx = i
+                    for ci, h in enumerate(vals):
+                        if h in ("INDICE", "ÍNDICE"):
+                            cols["indice"] = ci
+                        elif h == "NOMBRE":
+                            cols["nombre"] = ci
+                        elif h in ("POSICIÓN", "POSICION"):
+                            cols["posicion"] = ci
+                        elif h == "TIPO":
+                            cols["tipo"] = ci
+                        elif h == "CONTROL":
+                            cols["control"] = ci
+                        elif h == "TIPO CONTROL":
+                            cols["tipo_control"] = ci
+                        elif h == "POS CONTROL":
+                            cols["pos_control"] = ci
+                        elif h == "TIPO MOTOR":
+                            cols["tipo_motor"] = ci
+                    break
+            if header_idx is not None:
+                seq = 0
+                for r in rows[header_idx + 1 :]:
+                    if not r:
+                        continue
+                    def _cm(k: str) -> str:
+                        idx = cols.get(k)
+                        return _norm_cell(r[idx]) if idx is not None and idx < len(r) else ""
+
+                    nombre = _cm("nombre")
+                    control = _cm("control")
+                    if not nombre:
+                        continue
+                    mot_intra_count += 1
+                    if not include_intralogistics:
+                        continue
+                    seq += 1
+                    posicion = _cm("posicion")
+                    tipo = _cm("tipo")
+                    tipo_control = _cm("tipo_control")
+                    pos_control = _cm("pos_control")
+                    tipo_motor = _cm("tipo_motor")
+                    indice = _cm("indice") or nombre
+
+                    if control and pos_control:
+                        address = f"{control}.{pos_control}"
+                    else:
+                        address = control or nombre
+
+                    tag = _make_unique_tag(nombre, f"MOT_{seq:03d}", seen_tags)
+                    is_iol = _is_iolink_ctrl(control, tipo_control)
+                    if is_iol:
+                        iolink_count += 1
+                    desc_detail = tipo_motor or tipo
+
+                    signals.append(
+                        {
+                            "tag": tag,
+                            "address": address[:120],
+                            "io_type": "DO",
+                            "data_type": "BOOL",
+                            "description": f"{nombre} ({desc_detail})" if desc_detail else nombre,
+                            "cabinet": posicion,
+                            "module": control,
+                            "channel": pos_control,
+                            "wire_number": indice,
+                            "normal_state": "NO",
+                            "plc_vendor": vendor,
+                            "bus_type": "IOLINK" if is_iol else "HARDWIRED",
+                            "bus_master": control if is_iol else "",
+                            "bus_node_address": pos_control if is_iol else "",
+                            "bus_port_bit": pos_control if is_iol else "",
+                            "device_model": tipo_motor or tipo_control,
+                            "raw_min": 0.0,
+                            "raw_max": default_raw_max(vendor),
+                            "eng_min": 0.0,
+                            "eng_max": 100.0,
+                            "eng_unit": "",
+                            "check_status": "PENDING",
+                        }
+                    )
+
+    return signals, det_count, mot_intra_count, iolink_count
+
+
 def parse_resumen_workbook(
     filename: str,
     content: bytes,
     include_spares: bool = False,
     import_test_status: bool = False,
+    include_intralogistics: bool = True,
 ) -> dict[str, Any]:
     wb = load_workbook(io.BytesIO(content), data_only=True, read_only=True)
     try:
@@ -508,6 +840,20 @@ def parse_resumen_workbook(
         in_sigs, in_spares, in_asi = _parse_io_sheet(wb, "IN", vendor, asi_index, include_spares, import_test_status)
         out_sigs, out_spares, out_asi = _parse_io_sheet(wb, "OUT", vendor, asi_index, include_spares, import_test_status)
 
+        seen_tags = {s["tag"] for s in in_sigs} | {s["tag"] for s in out_sigs}
+        iolink_master_tags: set[str] = set()
+        for m in net["iolink_masters"]:
+            for k in _norm_tag_keys(m.get("tag", "")):
+                iolink_master_tags.add(k)
+
+        intra_sigs, det_count, mot_intra_count, intra_iol_count = _parse_intralogistics_sheets(
+            wb=wb,
+            vendor=vendor,
+            iolink_master_tags=iolink_master_tags,
+            seen_tags=seen_tags,
+            include_intralogistics=include_intralogistics,
+        )
+
         ev_count, ev_items = _count_elements(wb, "EV")
         mot_count, mot_items = _count_elements(wb, "MOT")
         puerta_count, _puerta_items = _count_elements(wb, "PUERTA")
@@ -516,23 +862,28 @@ def parse_resumen_workbook(
     finally:
         wb.close()
 
-    all_signals = in_sigs + out_sigs
+    all_signals = in_sigs + out_sigs + intra_sigs
+    io_iolink_count = sum(1 for s in in_sigs + out_sigs if s.get("bus_type") == "IOLINK")
     return {
         "filename": filename,
         "format": "psxxxx_resumen",
         "sheet_count": len(sheet_names),
         "plc_detected": net["plc"],
         "asi_gateways": net["asi_gateways"],
+        "iolink_masters": net["iolink_masters"],
         "in_count": len(in_sigs),
         "out_count": len(out_sigs),
         "total_signals": len(all_signals),
         "spares_skipped": in_spares + out_spares,
         "asi_enriched": in_asi + out_asi,
+        "iolink_enriched": io_iolink_count + intra_iol_count,
         "elements_summary": {
             "ev": ev_count,
             "mot": mot_count,
             "puerta": puerta_count,
             "drives": len(drives_detected),
+            "detectores": det_count,
+            "motores_intra": mot_intra_count,
         },
         "drives_detected": drives_detected,
         "ev_sample": ev_items,
@@ -551,12 +902,14 @@ async def commit_resumen_import(
     import_test_status: bool = False,
     update_plc_connection: bool = True,
     mode: str = "replace",
+    include_intralogistics: bool = True,
 ) -> dict[str, Any]:
     parsed = parse_resumen_workbook(
         filename=filename,
         content=content,
         include_spares=include_spares,
         import_test_status=import_test_status,
+        include_intralogistics=include_intralogistics,
     )
     signals_data = parsed["signals"]
 
@@ -635,8 +988,8 @@ async def commit_resumen_import(
             event_type="NOTE",
             message=(
                 f"Importado libro {filename}: {imported} nuevas, {updated} actualizadas "
-                f"({parsed['asi_enriched']} enriquecidas con ASi, {drives_imported} servos/variadores, "
-                f"{parsed['spares_skipped']} LIBRE omitidas)."
+                f"({parsed['asi_enriched']} enriquecidas con ASi, {parsed.get('iolink_enriched', 0)} IO-Link, "
+                f"{drives_imported} servos/variadores, {parsed['spares_skipped']} LIBRE omitidas)."
             ),
         )
     )
@@ -652,6 +1005,7 @@ async def commit_resumen_import(
         "spares_skipped": parsed["spares_skipped"],
         "total_project_signals": total,
         "asi_enriched": parsed["asi_enriched"],
+        "iolink_enriched": parsed.get("iolink_enriched", 0),
         "drives_imported": drives_imported,
         "plc_detected": plc_info,
         "elements_summary": parsed["elements_summary"],

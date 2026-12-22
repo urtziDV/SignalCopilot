@@ -117,10 +117,10 @@ def evaluate_drive_sizing(
 
 PLAYBOOKS: dict[tuple[str, str], dict[str, Any]] = {
     ("servo", "siemens"): {
-        "title": "Siemens SINAMICS S200 / S210 / S120 (Servo)",
+        "title": "Siemens SINAMICS S200 / S210 / S120 / V90 (Servo)",
         "category": "servo",
         "vendor": "siemens",
-        "models": ["S200", "S210", "S120"],
+        "models": ["S200", "S210", "S120", "V90"],
         "wiring_steps": [
             {"id": "pwr", "label": "Alimentación red + tierra PE apantallada (continuidad < 1 Ω)"},
             {"id": "occ", "label": "Cable híbrido OCC / potencia + encoder (U/V/W sin cruces, malla 360° en bornas EMC)"},

@@ -43,6 +43,7 @@ export function ImportPage() {
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [resumen, setResumen] = useState<ResumenPreview | null>(null);
   const [includeSpares, setIncludeSpares] = useState(false);
+  const [includeIntralogistics, setIncludeIntralogistics] = useState(true);
   const [importTestStatus, setImportTestStatus] = useState(false);
   const [updatePlcConn, setUpdatePlcConn] = useState(true);
   const [selectedSheet, setSelectedSheet] = useState<string>('');
@@ -74,11 +75,18 @@ export function ImportPage() {
       setVendor(prev.detected_vendor);
 
       if (prev.is_resumen_workbook && !sheet) {
-        const resPrev = await api.previewResumenImport(activeProjectId, selected, includeSpares);
+        const resPrev = await api.previewResumenImport(
+          activeProjectId,
+          selected,
+          includeSpares,
+          includeIntralogistics,
+        );
         setResumen(resPrev);
         setMode('replace');
+        const intraTotal =
+          (resPrev.elements_summary.detectores || 0) + (resPrev.elements_summary.motores_intra || 0);
         showToast(
-          `Libro RESUMEN detectado: ${resPrev.in_count} IN + ${resPrev.out_count} OUT (${resPrev.asi_enriched} ASi)`,
+          `Libro RESUMEN detectado: ${resPrev.in_count} IN + ${resPrev.out_count} OUT${intraTotal > 0 ? ` + ${intraTotal} intralogística` : ''} (${resPrev.asi_enriched} ASi)`,
           'ok',
         );
       } else {
@@ -92,12 +100,23 @@ export function ImportPage() {
     }
   };
 
-  const refreshResumenPreview = async (nextIncludeSpares: boolean) => {
+  const refreshResumenPreview = async (
+    nextIncludeSpares: boolean,
+    nextIncludeIntralogistics = includeIntralogistics,
+  ) => {
     setIncludeSpares(nextIncludeSpares);
+    setIncludeIntralogistics(nextIncludeIntralogistics);
     if (!file) return;
     setBusy(true);
     try {
-      setResumen(await api.previewResumenImport(activeProjectId, file, nextIncludeSpares));
+      setResumen(
+        await api.previewResumenImport(
+          activeProjectId,
+          file,
+          nextIncludeSpares,
+          nextIncludeIntralogistics,
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -114,6 +133,7 @@ export function ImportPage() {
     try {
       const res = await api.commitResumenImport(activeProjectId, file, {
         includeSpares,
+        includeIntralogistics,
         importTestStatus,
         updatePlcConnection: updatePlcConn,
         mode,
@@ -278,12 +298,24 @@ export function ImportPage() {
                 </div>
               </div>
               <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 text-center">
-                <div className="text-[10px] uppercase text-slate-400">Puertas</div>
-                <div className="text-2xl font-black text-violet-300">{resumen.elements_summary.puerta}</div>
+                <div className="text-[10px] uppercase text-slate-400">
+                  {(resumen.elements_summary.detectores || 0) +
+                    (resumen.elements_summary.motores_intra || 0) >
+                  0
+                    ? 'DET / MOT (PS3)'
+                    : 'Puertas'}
+                </div>
+                <div className="text-2xl font-black text-violet-300">
+                  {(resumen.elements_summary.detectores || 0) +
+                    (resumen.elements_summary.motores_intra || 0) >
+                  0
+                    ? `${resumen.elements_summary.detectores || 0}/${resumen.elements_summary.motores_intra || 0}`
+                    : resumen.elements_summary.puerta}
+                </div>
               </div>
             </div>
 
-            {/* PLC + ASi Gateways detected */}
+            {/* PLC + ASi Gateways + IO-Link Masters detected */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               {resumen.plc_detected && (
                 <div className="rounded-xl border border-sky-500/30 bg-sky-950/20 p-3 flex items-center gap-3">
@@ -311,6 +343,25 @@ export function ImportPage() {
                   </div>
                 </div>
               )}
+              {resumen.iolink_masters && resumen.iolink_masters.length > 0 && (
+                <div className="rounded-xl border border-cyan-500/30 bg-cyan-950/20 p-3 flex items-center gap-3">
+                  <Network className="h-6 w-6 text-cyan-400 shrink-0" />
+                  <div>
+                    <div className="font-bold text-white">
+                      Maestro(s) IO-Link detectados ({resumen.iolink_masters.length})
+                    </div>
+                    <div className="font-mono-ind text-cyan-200">
+                      {resumen.iolink_masters
+                        .slice(0, 6)
+                        .map((m) => `${m.tag || m.name} (${m.ip || '-'})`)
+                        .join(' · ')}
+                      {resumen.iolink_masters.length > 6
+                        ? ` · +${resumen.iolink_masters.length - 6} más`
+                        : ''}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Import options */}
@@ -320,11 +371,24 @@ export function ImportPage() {
                   <input
                     type="checkbox"
                     checked={includeSpares}
-                    onChange={(e) => refreshResumenPreview(e.target.checked)}
+                    onChange={(e) => refreshResumenPreview(e.target.checked, includeIntralogistics)}
                     className="h-4 w-4 accent-amber-500"
                   />
                   Incluir reservas (LIBRE)
                 </label>
+                {(resumen.elements_summary.detectores || 0) +
+                  (resumen.elements_summary.motores_intra || 0) >
+                  0 && (
+                  <label className="flex items-center gap-2 cursor-pointer text-violet-200">
+                    <input
+                      type="checkbox"
+                      checked={includeIntralogistics}
+                      onChange={(e) => refreshResumenPreview(includeSpares, e.target.checked)}
+                      className="h-4 w-4 accent-violet-500"
+                    />
+                    Incluir DETECTORES / MOTORES (intralogística)
+                  </label>
+                )}
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"

@@ -142,6 +142,86 @@ def test_resumen_fieldbus_omron_nc_and_gateway_dedup():
     assert by_tag["OUT001_439S1"]["address"] == "OUT_NODO0_0"
 
 
+def test_resumen_ps3_intralogistics_ip_profinet_hidden_drives_and_iolink():
+    wb = Workbook()
+
+    ws_net = wb.active
+    ws_net.title = "Red Ethernet"
+    ws_net.append(["Boca Switch", "NOMBRE", "Dirección IP", "PUERTOS", "N", "Equipo", "Fabricante", "Referencia", "SW", "V", "TAG"])
+    ws_net.append(["P2", "PROF2_C1", "-", "-", "-", "CPU1517F- 3 PN/DP", "SIEMENS", "6ES7517-3FP00-0AB0", "TIA PORTAL", "V19", "C1 - 551PLC1"])
+
+    ws_ip = wb.create_sheet("IP PROFINET")
+    ws_ip.append(["LISTADO DE IP PROFINET"])
+    ws_ip.append(["Tag", "IP1", "IP2", "IP3", "IP4", "IP", "Num", "-", "-", "Existe", "Tipo"])
+    ws_ip.append(["551PLC1", 192, 168, 104, 1, "192.168.104.1", 1, "", "", "SI", "PLC"])
+    ws_ip.append(["31MS1", 192, 168, 104, 5, "192.168.104.5", 5, "", "", "SI", "MS"])
+
+    ws_campo = wb.create_sheet("Red Campo C1")
+    ws_campo.append(["Boca Switch", "NOMBRE", "Dirección IP", "PUERTOS", "N", "Equipo", "Fabricante", "Referencia", "SW", "V", "TAG"])
+    ws_campo.append(["P3", "W31SW1_31MS1", "", "", "", "IO LINK MASTER", "PEPPERL+FUCHS", "ICE3-810L-G65L-V1D", "Webserver", "-", "31MS1"])
+
+    ws_in = wb.create_sheet("IN")
+    ws_in.append(["IN", "ENTRADAS"])
+    ws_in.append(["NÚMERO", "DIRECCIÓN", "NOMBRE", "DESCRIPCION", "PROG. PLC", "TEST I/O"])
+    ws_in.append([1, "I0.0", "10S1", "24VDC OK", "IN_W0", ""])
+
+    ws_out = wb.create_sheet("OUT")
+    ws_out.append(["OUT", "SALIDAS"])
+    ws_out.append(["NÚMERO", "DIRECCIÓN", "NOMBRE", "DESCRIPCION", "PROG. PLC", "TEST I/O"])
+    ws_out.append([1, "Q0.0", "10K1", "PILOTO MARCHA", "OUT_W0", ""])
+
+    ws_det = wb.create_sheet("DETECTORES")
+    ws_det.append(["DETECTORES"])
+    ws_det.append(["Indice", "Nombre", "Zona", "Tipo", "Control", "Tipo control", "Pos control", "NIVEL ALTO", "Mapeo DB"])
+    ws_det.append([1, "31CMT1DE3", "N1-FCA", "DE", "31CMT1", "CMT", "DET3", "TRUE", 'FC_DET_INTRA_INDEX_v1(DET:=CMT.THIS["31CMT1"].IN.ESTADO_IN3, X:=1)'])
+    ws_det.append([2, "31MS1DE1", "N1-FCA", "DE", "31MS1", "MS", "P1", "FALSE", ""])
+
+    ws_mot = wb.create_sheet("MOTORES")
+    ws_mot.append(["MOTORES"])
+    ws_mot.append(["Indice", "Nombre", "Posición", "Tipo", "Control", "Tipo control", "Pos control", "Tipo motor"])
+    ws_mot.append([1, "31CYX5TR1", "N1-FCA", "TR", "31CYX5", "CYX", "MDR1", "TIPO_CYX_TR_ELEVACION"])
+
+    ws_drv_hidden = wb.create_sheet("Servos SIEMENS")
+    ws_drv_hidden.sheet_state = "hidden"
+    ws_drv_hidden.append(["TAG", "Modelo Driver", "Referencia Driver", "Descripcion"])
+    ws_drv_hidden.append(["43M1", "V90", "6SL3210-5FB10", "Template hidden"])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    content = buf.getvalue()
+
+    assert is_resumen_workbook(content) is True
+
+    parsed_with = parse_resumen_workbook("PS3_TEST_RESUMEN.xlsm", content, include_intralogistics=True)
+    assert parsed_with["plc_detected"] is not None
+    assert parsed_with["plc_detected"]["host"] == "192.168.104.1"
+    assert parsed_with["plc_detected"]["vendor"] == "siemens"
+    assert parsed_with["drives_detected"] == []
+    assert len(parsed_with["iolink_masters"]) == 1
+    assert parsed_with["iolink_masters"][0]["tag"] == "31MS1"
+    assert parsed_with["iolink_masters"][0]["ip"] == "192.168.104.5"
+    assert parsed_with["elements_summary"]["detectores"] == 2
+    assert parsed_with["elements_summary"]["motores_intra"] == 1
+    assert parsed_with["total_signals"] == 5
+    assert parsed_with["iolink_enriched"] == 1
+
+    by_tag = {s["tag"]: s for s in parsed_with["signals"]}
+    assert by_tag["31CMT1DE3"]["io_type"] == "DI"
+    assert by_tag["31CMT1DE3"]["address"] == 'CMT.THIS["31CMT1"].IN.ESTADO_IN3'
+    assert by_tag["31CMT1DE3"]["cabinet"] == "N1-FCA"
+    assert by_tag["31CMT1DE3"]["bus_type"] == "HARDWIRED"
+    assert by_tag["31MS1DE1"]["bus_type"] == "IOLINK"
+    assert by_tag["31MS1DE1"]["normal_state"] == "NC"
+    assert by_tag["31MS1DE1"]["bus_master"] == "31MS1"
+    assert by_tag["31CYX5TR1"]["io_type"] == "DO"
+    assert by_tag["31CYX5TR1"]["address"] == "31CYX5.MDR1"
+
+    parsed_without = parse_resumen_workbook("PS3_TEST_RESUMEN.xlsm", content, include_intralogistics=False)
+    assert parsed_without["total_signals"] == 2
+    assert parsed_without["elements_summary"]["detectores"] == 2
+    assert parsed_without["elements_summary"]["motores_intra"] == 1
+
+
 _ENV_RESUMEN_PATH = os.environ.get("SIGNALPILOT_TEST_RESUMEN_PATH", "").strip()
 REAL_RESUMEN_PATH = Path(_ENV_RESUMEN_PATH) if _ENV_RESUMEN_PATH else None
 
