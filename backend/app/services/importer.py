@@ -479,11 +479,15 @@ def _parse_float(value: str, default: float) -> float:
 
 def _infer_bus_type(explicit: str, module: str, address: str, description: str, master: str) -> str:
     combined = f"{explicit} {module} {address} {description} {master}".upper()
+    if any(k in combined for k in ("CONVEYLINX", "PULSEROLLER")):
+        return "CONVEYLINX"
     if any(k in combined for k in ("IO-LINK", "IOLINK", "IO_LINK", "IOL-", "NX-ILM", "CM 4XIO-LINK", "BNI IOL", "AL11", "AL13")):
         return "IOLINK"
     if any(k in combined for k in ("AS-I", "ASI", "AS_I", "AS-INTERFACE", "BWU", "AC24", "AC14", "AC22")):
         return "ASI"
     exp = (explicit or "").strip().upper()
+    if exp in ("CONVEYLINX", "CMT", "CYX"):
+        return "CONVEYLINX"
     if exp in ("ASI", "AS-I"):
         return "ASI"
     if exp in ("IOLINK", "IO-LINK", "IOL"):

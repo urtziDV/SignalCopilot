@@ -611,26 +611,217 @@ def _make_unique_tag(raw_tag: str, fallback: str, seen_tags: set[str]) -> str:
     return tag
 
 
+def _parse_io_intra_sheet(
+    wb,
+    vendor: str,
+    seen_tags: set[str],
+    include_io_intra: bool,
+) -> tuple[dict[str, dict[str, str]], list[dict[str, Any]], int, int, int]:
+    """Parse visible PS3 'IO INTRA' sheet.
+
+    Returns (io_intra_index, io_intra_signals, io_intra_count, conveylinx_count, iolink_count).
+    """
+    io_intra_index: dict[str, dict[str, str]] = {}
+    signals: list[dict[str, Any]] = []
+    io_intra_count = 0
+    conveylinx_count = 0
+    iolink_count = 0
+
+    if "IO INTRA" not in wb.sheetnames:
+        return io_intra_index, signals, 0, 0, 0
+    ws = wb["IO INTRA"]
+    if getattr(ws, "sheet_state", "visible") != "visible":
+        return io_intra_index, signals, 0, 0, 0
+
+    rows = list(ws.iter_rows(min_row=1, max_row=1500, max_col=14, values_only=True))
+    header_idx: int | None = None
+    cols: dict[str, int] = {}
+    for i, r in enumerate(rows[:6]):
+        vals = [_norm_cell(c).upper() for c in r]
+        if "TAG" in vals and ("DIR IN" in vals or "BYTE INICIO" in vals):
+            header_idx = i
+            for ci, h in enumerate(vals):
+                if h == "TAG":
+                    cols["tag"] = ci
+                elif h == "ZONA":
+                    cols["zona"] = ci
+                elif h == "BYTE INICIO":
+                    cols["byte_start"] = ci
+                elif h == "BYTE FINAL":
+                    cols["byte_end"] = ci
+                elif h == "EXISTE":
+                    cols["existe"] = ci
+                elif h == "TAG IN":
+                    cols["tag_in"] = ci
+                elif h == "ST IN":
+                    cols["st_in"] = ci
+                elif h == "DIR IN":
+                    cols["dir_in"] = ci
+                elif h == "TAG OUT":
+                    cols["tag_out"] = ci
+                elif h == "ST OUT":
+                    cols["st_out"] = ci
+                elif h == "DIR OUT":
+                    cols["dir_out"] = ci
+            break
+
+    if header_idx is None:
+        return io_intra_index, signals, 0, 0, 0
+
+    def _classify_st(st_val: str) -> str:
+        up = st_val.upper()
+        if "CMT" in up or "CYX" in up:
+            return "CONVEYLINX"
+        if "_MS_" in up or "_ES_" in up or "_ESA_" in up:
+            return "IOLINK"
+        return "HARDWIRED"
+
+    for r in rows[header_idx + 1 :]:
+        if not r:
+            continue
+
+        def _ci(k: str) -> str:
+            idx = cols.get(k)
+            return _norm_cell(r[idx]) if idx is not None and idx < len(r) else ""
+
+        mod_tag = _ci("tag")
+        if not mod_tag:
+            continue
+        existe = _ci("existe").upper()
+        if existe and existe not in ("SI", "SÍ", "TRUE", "1"):
+            continue
+
+        zona = _ci("zona")
+        byte_start = _ci("byte_start")
+        byte_end = _ci("byte_end")
+        tag_in = _ci("tag_in")
+        st_in = _ci("st_in")
+        dir_in = _ci("dir_in")
+        tag_out = _ci("tag_out")
+        st_out = _ci("st_out")
+        dir_out = _ci("dir_out")
+
+        info = {
+            "zona": zona,
+            "byte_start": byte_start,
+            "byte_end": byte_end,
+            "dir_in": dir_in,
+            "dir_out": dir_out,
+            "st_in": st_in,
+            "st_out": st_out,
+        }
+        for k in _norm_tag_keys(mod_tag):
+            io_intra_index[k] = info
+        io_intra_count += 1
+
+        if not include_io_intra:
+            continue
+
+        bus_type = _classify_st(st_in or st_out)
+        byte_range = f"B{byte_start}-{byte_end}" if byte_start and byte_end else byte_start
+
+        if tag_in or dir_in:
+            sig_tag = _make_unique_tag(tag_in or f"{mod_tag}_IN", f"INTRA_IN_{io_intra_count:03d}", seen_tags)
+            if bus_type == "CONVEYLINX":
+                conveylinx_count += 1
+            elif bus_type == "IOLINK":
+                iolink_count += 1
+            signals.append(
+                {
+                    "tag": sig_tag,
+                    "address": _format_plc_addr(dir_in, vendor) if dir_in else mod_tag,
+                    "io_type": "DI",
+                    "data_type": "WORD",
+                    "description": f"Módulo IO INTRA {mod_tag} IN ({st_in or byte_range})".strip(),
+                    "cabinet": zona,
+                    "module": mod_tag,
+                    "channel": byte_range,
+                    "wire_number": mod_tag,
+                    "normal_state": "NO",
+                    "plc_vendor": vendor,
+                    "bus_type": bus_type,
+                    "bus_master": f"{mod_tag} ({dir_in})" if dir_in else mod_tag,
+                    "bus_node_address": byte_range,
+                    "bus_port_bit": "IN",
+                    "device_model": st_in,
+                    "raw_min": 0.0,
+                    "raw_max": default_raw_max(vendor),
+                    "eng_min": 0.0,
+                    "eng_max": 100.0,
+                    "eng_unit": "",
+                    "check_status": "PENDING",
+                }
+            )
+
+        if tag_out or dir_out:
+            sig_tag = _make_unique_tag(tag_out or f"{mod_tag}_OUT", f"INTRA_OUT_{io_intra_count:03d}", seen_tags)
+            if bus_type == "CONVEYLINX":
+                conveylinx_count += 1
+            elif bus_type == "IOLINK":
+                iolink_count += 1
+            signals.append(
+                {
+                    "tag": sig_tag,
+                    "address": _format_plc_addr(dir_out, vendor) if dir_out else mod_tag,
+                    "io_type": "DO",
+                    "data_type": "WORD",
+                    "description": f"Módulo IO INTRA {mod_tag} OUT ({st_out or byte_range})".strip(),
+                    "cabinet": zona,
+                    "module": mod_tag,
+                    "channel": byte_range,
+                    "wire_number": mod_tag,
+                    "normal_state": "NO",
+                    "plc_vendor": vendor,
+                    "bus_type": bus_type,
+                    "bus_master": f"{mod_tag} ({dir_out})" if dir_out else mod_tag,
+                    "bus_node_address": byte_range,
+                    "bus_port_bit": "OUT",
+                    "device_model": st_out,
+                    "raw_min": 0.0,
+                    "raw_max": default_raw_max(vendor),
+                    "eng_min": 0.0,
+                    "eng_max": 100.0,
+                    "eng_unit": "",
+                    "check_status": "PENDING",
+                }
+            )
+
+    return io_intra_index, signals, io_intra_count, conveylinx_count, iolink_count
+
+
 def _parse_intralogistics_sheets(
     wb,
     vendor: str,
     iolink_master_tags: set[str],
+    io_intra_index: dict[str, dict[str, str]],
     seen_tags: set[str],
     include_intralogistics: bool,
-) -> tuple[list[dict[str, Any]], int, int, int]:
+) -> tuple[list[dict[str, Any]], int, int, int, int]:
     """Parse visible PS3 intralogistics DETECTORES (DI) and MOTORES (DO) sheets.
 
-    Returns (signals, det_count, mot_intra_count, iolink_count).
+    Returns (signals, det_count, mot_intra_count, iolink_count, conveylinx_count).
     """
     signals: list[dict[str, Any]] = []
     det_count = 0
     mot_intra_count = 0
     iolink_count = 0
+    conveylinx_count = 0
 
-    def _is_iolink_ctrl(control: str, tipo_control: str) -> bool:
-        if tipo_control.upper() == "MS":
-            return True
-        return any(k in iolink_master_tags for k in _norm_tag_keys(control))
+    def _classify_ctrl(control: str, tipo_control: str) -> str:
+        tc = tipo_control.upper()
+        if tc in ("CMT", "CYX"):
+            return "CONVEYLINX"
+        if tc in ("MS", "ES", "ESA"):
+            return "IOLINK"
+        if any(k in iolink_master_tags for k in _norm_tag_keys(control)):
+            return "IOLINK"
+        return "HARDWIRED"
+
+    def _lookup_io_intra(control: str) -> dict[str, str] | None:
+        for k in _norm_tag_keys(control):
+            if k in io_intra_index:
+                return io_intra_index[k]
+        return None
 
     if "DETECTORES" in wb.sheetnames:
         ws = wb["DETECTORES"]
@@ -696,9 +887,19 @@ def _parse_intralogistics_sheets(
                         address = control or nombre
 
                     tag = _make_unique_tag(nombre, f"DET_{seq:03d}", seen_tags)
-                    is_iol = _is_iolink_ctrl(control, tipo_control)
-                    if is_iol:
+                    bus_type = _classify_ctrl(control, tipo_control)
+                    if bus_type == "IOLINK":
                         iolink_count += 1
+                    elif bus_type == "CONVEYLINX":
+                        conveylinx_count += 1
+                    intra_info = _lookup_io_intra(control)
+                    bus_master = ""
+                    if bus_type != "HARDWIRED":
+                        if intra_info and intra_info.get("dir_in"):
+                            bus_master = f"{control} ({intra_info['dir_in']})"
+                        else:
+                            bus_master = control
+                    device_model = f"ConveyLinx {tipo_control}" if bus_type == "CONVEYLINX" and tipo_control else tipo_control
                     if nivel_alto.upper() in ("FALSE", "0", "NC"):
                         normal_state = "NC"
                     else:
@@ -717,11 +918,11 @@ def _parse_intralogistics_sheets(
                             "wire_number": indice,
                             "normal_state": normal_state,
                             "plc_vendor": vendor,
-                            "bus_type": "IOLINK" if is_iol else "HARDWIRED",
-                            "bus_master": control if is_iol else "",
-                            "bus_node_address": pos_control if is_iol else "",
-                            "bus_port_bit": pos_control if is_iol else "",
-                            "device_model": tipo_control,
+                            "bus_type": bus_type,
+                            "bus_master": bus_master,
+                            "bus_node_address": pos_control if bus_type != "HARDWIRED" else "",
+                            "bus_port_bit": pos_control if bus_type != "HARDWIRED" else "",
+                            "device_model": device_model,
                             "raw_min": 0.0,
                             "raw_max": default_raw_max(vendor),
                             "eng_min": 0.0,
@@ -789,10 +990,20 @@ def _parse_intralogistics_sheets(
                         address = control or nombre
 
                     tag = _make_unique_tag(nombre, f"MOT_{seq:03d}", seen_tags)
-                    is_iol = _is_iolink_ctrl(control, tipo_control)
-                    if is_iol:
+                    bus_type = _classify_ctrl(control, tipo_control)
+                    if bus_type == "IOLINK":
                         iolink_count += 1
+                    elif bus_type == "CONVEYLINX":
+                        conveylinx_count += 1
+                    intra_info = _lookup_io_intra(control)
+                    bus_master = ""
+                    if bus_type != "HARDWIRED":
+                        if intra_info and intra_info.get("dir_out"):
+                            bus_master = f"{control} ({intra_info['dir_out']})"
+                        else:
+                            bus_master = control
                     desc_detail = tipo_motor or tipo
+                    device_model = tipo_motor or (f"ConveyLinx {tipo_control}" if bus_type == "CONVEYLINX" and tipo_control else tipo_control)
 
                     signals.append(
                         {
@@ -807,11 +1018,11 @@ def _parse_intralogistics_sheets(
                             "wire_number": indice,
                             "normal_state": "NO",
                             "plc_vendor": vendor,
-                            "bus_type": "IOLINK" if is_iol else "HARDWIRED",
-                            "bus_master": control if is_iol else "",
-                            "bus_node_address": pos_control if is_iol else "",
-                            "bus_port_bit": pos_control if is_iol else "",
-                            "device_model": tipo_motor or tipo_control,
+                            "bus_type": bus_type,
+                            "bus_master": bus_master,
+                            "bus_node_address": pos_control if bus_type != "HARDWIRED" else "",
+                            "bus_port_bit": pos_control if bus_type != "HARDWIRED" else "",
+                            "device_model": device_model,
                             "raw_min": 0.0,
                             "raw_max": default_raw_max(vendor),
                             "eng_min": 0.0,
@@ -821,7 +1032,7 @@ def _parse_intralogistics_sheets(
                         }
                     )
 
-    return signals, det_count, mot_intra_count, iolink_count
+    return signals, det_count, mot_intra_count, iolink_count, conveylinx_count
 
 
 def parse_resumen_workbook(
@@ -830,6 +1041,7 @@ def parse_resumen_workbook(
     include_spares: bool = False,
     import_test_status: bool = False,
     include_intralogistics: bool = True,
+    include_io_intra: bool = False,
 ) -> dict[str, Any]:
     wb = load_workbook(io.BytesIO(content), data_only=True, read_only=True)
     try:
@@ -846,10 +1058,18 @@ def parse_resumen_workbook(
             for k in _norm_tag_keys(m.get("tag", "")):
                 iolink_master_tags.add(k)
 
-        intra_sigs, det_count, mot_intra_count, intra_iol_count = _parse_intralogistics_sheets(
+        io_intra_index, io_intra_sigs, io_intra_count, io_intra_cyx_count, io_intra_iol_count = _parse_io_intra_sheet(
+            wb=wb,
+            vendor=vendor,
+            seen_tags=seen_tags,
+            include_io_intra=include_io_intra,
+        )
+
+        intra_sigs, det_count, mot_intra_count, intra_iol_count, intra_cyx_count = _parse_intralogistics_sheets(
             wb=wb,
             vendor=vendor,
             iolink_master_tags=iolink_master_tags,
+            io_intra_index=io_intra_index,
             seen_tags=seen_tags,
             include_intralogistics=include_intralogistics,
         )
@@ -862,7 +1082,7 @@ def parse_resumen_workbook(
     finally:
         wb.close()
 
-    all_signals = in_sigs + out_sigs + intra_sigs
+    all_signals = in_sigs + out_sigs + io_intra_sigs + intra_sigs
     io_iolink_count = sum(1 for s in in_sigs + out_sigs if s.get("bus_type") == "IOLINK")
     return {
         "filename": filename,
@@ -876,7 +1096,8 @@ def parse_resumen_workbook(
         "total_signals": len(all_signals),
         "spares_skipped": in_spares + out_spares,
         "asi_enriched": in_asi + out_asi,
-        "iolink_enriched": io_iolink_count + intra_iol_count,
+        "iolink_enriched": io_iolink_count + io_intra_iol_count + intra_iol_count,
+        "conveylinx_enriched": io_intra_cyx_count + intra_cyx_count,
         "elements_summary": {
             "ev": ev_count,
             "mot": mot_count,
@@ -884,6 +1105,7 @@ def parse_resumen_workbook(
             "drives": len(drives_detected),
             "detectores": det_count,
             "motores_intra": mot_intra_count,
+            "io_intra": io_intra_count,
         },
         "drives_detected": drives_detected,
         "ev_sample": ev_items,
@@ -903,6 +1125,7 @@ async def commit_resumen_import(
     update_plc_connection: bool = True,
     mode: str = "replace",
     include_intralogistics: bool = True,
+    include_io_intra: bool = False,
 ) -> dict[str, Any]:
     parsed = parse_resumen_workbook(
         filename=filename,
@@ -910,6 +1133,7 @@ async def commit_resumen_import(
         include_spares=include_spares,
         import_test_status=import_test_status,
         include_intralogistics=include_intralogistics,
+        include_io_intra=include_io_intra,
     )
     signals_data = parsed["signals"]
 
@@ -989,6 +1213,7 @@ async def commit_resumen_import(
             message=(
                 f"Importado libro {filename}: {imported} nuevas, {updated} actualizadas "
                 f"({parsed['asi_enriched']} enriquecidas con ASi, {parsed.get('iolink_enriched', 0)} IO-Link, "
+                f"{parsed.get('conveylinx_enriched', 0)} ConveyLinx, "
                 f"{drives_imported} servos/variadores, {parsed['spares_skipped']} LIBRE omitidas)."
             ),
         )
@@ -1006,6 +1231,7 @@ async def commit_resumen_import(
         "total_project_signals": total,
         "asi_enriched": parsed["asi_enriched"],
         "iolink_enriched": parsed.get("iolink_enriched", 0),
+        "conveylinx_enriched": parsed.get("conveylinx_enriched", 0),
         "drives_imported": drives_imported,
         "plc_detected": plc_info,
         "elements_summary": parsed["elements_summary"],

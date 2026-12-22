@@ -44,6 +44,7 @@ export function ImportPage() {
   const [resumen, setResumen] = useState<ResumenPreview | null>(null);
   const [includeSpares, setIncludeSpares] = useState(false);
   const [includeIntralogistics, setIncludeIntralogistics] = useState(true);
+  const [includeIoIntra, setIncludeIoIntra] = useState(false);
   const [importTestStatus, setImportTestStatus] = useState(false);
   const [updatePlcConn, setUpdatePlcConn] = useState(true);
   const [selectedSheet, setSelectedSheet] = useState<string>('');
@@ -80,6 +81,7 @@ export function ImportPage() {
           selected,
           includeSpares,
           includeIntralogistics,
+          includeIoIntra,
         );
         setResumen(resPrev);
         setMode('replace');
@@ -103,9 +105,11 @@ export function ImportPage() {
   const refreshResumenPreview = async (
     nextIncludeSpares: boolean,
     nextIncludeIntralogistics = includeIntralogistics,
+    nextIncludeIoIntra = includeIoIntra,
   ) => {
     setIncludeSpares(nextIncludeSpares);
     setIncludeIntralogistics(nextIncludeIntralogistics);
+    setIncludeIoIntra(nextIncludeIoIntra);
     if (!file) return;
     setBusy(true);
     try {
@@ -115,6 +119,7 @@ export function ImportPage() {
           file,
           nextIncludeSpares,
           nextIncludeIntralogistics,
+          nextIncludeIoIntra,
         ),
       );
     } finally {
@@ -134,6 +139,7 @@ export function ImportPage() {
       const res = await api.commitResumenImport(activeProjectId, file, {
         includeSpares,
         includeIntralogistics,
+        includeIoIntra,
         importTestStatus,
         updatePlcConnection: updatePlcConn,
         mode,
@@ -313,6 +319,14 @@ export function ImportPage() {
                     : resumen.elements_summary.puerta}
                 </div>
               </div>
+              {(resumen.conveylinx_enriched || 0) > 0 && (
+                <div className="rounded-xl bg-slate-950 border border-fuchsia-500/40 p-3 text-center">
+                  <div className="text-[10px] uppercase text-fuchsia-300">ConveyLinx</div>
+                  <div className="text-2xl font-black text-fuchsia-300">
+                    {resumen.conveylinx_enriched}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* PLC + ASi Gateways + IO-Link Masters detected */}
@@ -383,10 +397,21 @@ export function ImportPage() {
                     <input
                       type="checkbox"
                       checked={includeIntralogistics}
-                      onChange={(e) => refreshResumenPreview(includeSpares, e.target.checked)}
+                      onChange={(e) => refreshResumenPreview(includeSpares, e.target.checked, includeIoIntra)}
                       className="h-4 w-4 accent-violet-500"
                     />
                     Incluir DETECTORES / MOTORES (intralogística)
+                  </label>
+                )}
+                {(resumen.elements_summary.io_intra || 0) > 0 && (
+                  <label className="flex items-center gap-2 cursor-pointer text-fuchsia-200">
+                    <input
+                      type="checkbox"
+                      checked={includeIoIntra}
+                      onChange={(e) => refreshResumenPreview(includeSpares, includeIntralogistics, e.target.checked)}
+                      className="h-4 w-4 accent-fuchsia-500"
+                    />
+                    Incluir módulos IO INTRA ({resumen.elements_summary.io_intra})
                   </label>
                 )}
                 <label className="flex items-center gap-2 cursor-pointer">

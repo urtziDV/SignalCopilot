@@ -166,11 +166,13 @@ export const api = {
     file: File,
     includeSpares = false,
     includeIntralogistics = true,
+    includeIoIntra = false,
   ) => {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('include_spares', includeSpares ? 'true' : 'false');
     fd.append('include_intralogistics', includeIntralogistics ? 'true' : 'false');
+    fd.append('include_io_intra', includeIoIntra ? 'true' : 'false');
     return request<ResumenPreview>(`/api/projects/${projectId}/import/resumen/preview`, {
       method: 'POST',
       body: fd,
@@ -182,6 +184,7 @@ export const api = {
     opts: {
       includeSpares: boolean;
       includeIntralogistics?: boolean;
+      includeIoIntra?: boolean;
       importTestStatus: boolean;
       updatePlcConnection: boolean;
       mode: 'merge' | 'replace';
@@ -191,6 +194,7 @@ export const api = {
     fd.append('file', file);
     fd.append('include_spares', opts.includeSpares ? 'true' : 'false');
     fd.append('include_intralogistics', opts.includeIntralogistics === false ? 'false' : 'true');
+    fd.append('include_io_intra', opts.includeIoIntra ? 'true' : 'false');
     fd.append('import_test_status', opts.importTestStatus ? 'true' : 'false');
     fd.append('update_plc_connection', opts.updatePlcConnection ? 'true' : 'false');
     fd.append('mode', opts.mode);

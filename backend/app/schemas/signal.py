@@ -8,7 +8,7 @@ DataType = Literal["BOOL", "INT", "WORD", "REAL"]
 NormalState = Literal["NO", "NC"]
 CheckStatus = Literal["PENDING", "OK", "NOK", "CROSSED"]
 VendorType = Literal["siemens", "omron", "rockwell"]
-BusType = Literal["HARDWIRED", "ASI", "IOLINK"]
+BusType = Literal["HARDWIRED", "ASI", "IOLINK", "CONVEYLINX"]
 
 
 class SignalCreate(BaseModel):

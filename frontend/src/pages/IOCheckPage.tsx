@@ -242,6 +242,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                 { id: 'HARDWIRED', label: 'Cable' },
                 { id: 'ASI', label: 'ASi' },
                 { id: 'IOLINK', label: 'IO-Link' },
+                { id: 'CONVEYLINX', label: 'ConveyLinx' },
               ] as Array<{ id: 'ALL' | BusType; label: string }>
             ).map((bf) => (
               <button
@@ -253,7 +254,9 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       ? 'bg-yellow-400 text-slate-950'
                       : bf.id === 'IOLINK'
                         ? 'bg-cyan-400 text-slate-950'
-                        : 'bg-slate-700 text-white'
+                        : bf.id === 'CONVEYLINX'
+                          ? 'bg-fuchsia-400 text-slate-950'
+                          : 'bg-slate-700 text-white'
                     : 'text-slate-400 hover:text-slate-100'
                 }`}
               >
@@ -266,7 +269,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar tag, %I, ASi, IO-Link..."
+              placeholder="Buscar tag, %I, ASi, IO-Link, ConveyLinx..."
               className="w-full min-h-[44px] rounded-xl border border-slate-800 bg-slate-900 pl-9 pr-3 text-sm text-slate-100 focus:border-amber-500 focus:outline-none"
             />
           </div>

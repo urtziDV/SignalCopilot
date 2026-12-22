@@ -79,8 +79,8 @@ class Signal(Base):
     normal_state: Mapped[str] = mapped_column(String(8), default="NO", nullable=False)  # NO|NC
     plc_vendor: Mapped[str] = mapped_column(String(32), default="siemens", nullable=False)  # siemens|omron
 
-    # Fieldbus metadata (Hardwired / AS-Interface / IO-Link)
-    bus_type: Mapped[str] = mapped_column(String(24), default="HARDWIRED", nullable=False)  # HARDWIRED|ASI|IOLINK
+    # Fieldbus metadata (Hardwired / AS-Interface / IO-Link / ConveyLinx)
+    bus_type: Mapped[str] = mapped_column(String(24), default="HARDWIRED", nullable=False)  # HARDWIRED|ASI|IOLINK|CONVEYLINX
     bus_master: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     bus_node_address: Mapped[str] = mapped_column(String(64), default="", nullable=False)
     bus_port_bit: Mapped[str] = mapped_column(String(64), default="", nullable=False)

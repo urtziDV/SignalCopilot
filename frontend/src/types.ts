@@ -2,7 +2,7 @@ export type IOType = 'DI' | 'DO' | 'AI' | 'AO';
 export type CheckStatus = 'PENDING' | 'OK' | 'NOK' | 'CROSSED';
 export type VendorType = 'siemens' | 'omron' | 'rockwell';
 export type DriverType = 'mock' | 'opcua' | 'siemens_s7' | 'omron_cip' | 'rockwell_logix';
-export type BusType = 'HARDWIRED' | 'ASI' | 'IOLINK';
+export type BusType = 'HARDWIRED' | 'ASI' | 'IOLINK' | 'CONVEYLINX';
 export type DriveVendor = 'siemens' | 'omron' | 'lenze';
 export type DriveCategory = 'servo' | 'vfd';
 export type DriveStatus = 'PENDING' | 'WIRING_OK' | 'TUNED' | 'FAULT';
@@ -438,6 +438,7 @@ export interface ResumenPreview {
   spares_skipped: number;
   asi_enriched: number;
   iolink_enriched?: number;
+  conveylinx_enriched?: number;
   elements_summary: {
     ev: number;
     mot: number;
@@ -445,6 +446,7 @@ export interface ResumenPreview {
     drives?: number;
     detectores?: number;
     motores_intra?: number;
+    io_intra?: number;
   };
   ev_sample: Array<{ num: string; name: string; description: string; tag: string }>;
   mot_sample: Array<{ num: string; name: string; description: string; tag: string }>;
@@ -459,6 +461,7 @@ export interface ResumenCommitResponse {
   total_project_signals: number;
   asi_enriched: number;
   iolink_enriched?: number;
+  conveylinx_enriched?: number;
   plc_detected: ResumenPreview['plc_detected'];
   elements_summary: ResumenPreview['elements_summary'];
 }

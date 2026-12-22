@@ -170,11 +170,18 @@ def test_resumen_ps3_intralogistics_ip_profinet_hidden_drives_and_iolink():
     ws_out.append(["NÚMERO", "DIRECCIÓN", "NOMBRE", "DESCRIPCION", "PROG. PLC", "TEST I/O"])
     ws_out.append([1, "Q0.0", "10K1", "PILOTO MARCHA", "OUT_W0", ""])
 
+    ws_io_intra = wb.create_sheet("IO INTRA")
+    ws_io_intra.append(["MAPEO I/O"])
+    ws_io_intra.append(["Tag", "Zona", "Byte inicio", "Byte final", "Existe", "Tag IN", "ST IN", "Dir IN", "Tag OUT", "ST OUT", "Dir OUT", "Mapeo DB IN"])
+    ws_io_intra.append(["31CMT1", "N1-FCA", "1200", "1204", "SI", "31CMT1_IN", "ST_CMT_OUT", "I1200.0", "31CMT1_OUT", "ST_CMT_IN", "Q1200.0", 'CMT.THIS["31CMT1"].IN:="31CMT1_IN";'])
+    ws_io_intra.append(["931ES7", "N1-TRCC", "1000", "1004", "SI", "931ES7_IN", "ST_ES_OUT", "I1000.0", "931ES7_OUT", "ST_ES_IN", "Q1000.0", 'ES.THIS["931ES7"].IN:="931ES7_IN";'])
+    ws_io_intra.append(["999OLD", "N1-OLD", "1900", "1904", "NO", "999OLD_IN", "ST_ES_OUT", "I1900.0", "999OLD_OUT", "ST_ES_IN", "Q1900.0", ""])
+
     ws_det = wb.create_sheet("DETECTORES")
     ws_det.append(["DETECTORES"])
     ws_det.append(["Indice", "Nombre", "Zona", "Tipo", "Control", "Tipo control", "Pos control", "NIVEL ALTO", "Mapeo DB"])
     ws_det.append([1, "31CMT1DE3", "N1-FCA", "DE", "31CMT1", "CMT", "DET3", "TRUE", 'FC_DET_INTRA_INDEX_v1(DET:=CMT.THIS["31CMT1"].IN.ESTADO_IN3, X:=1)'])
-    ws_det.append([2, "31MS1DE1", "N1-FCA", "DE", "31MS1", "MS", "P1", "FALSE", ""])
+    ws_det.append([2, "931ES7DE1", "N1-TRCC", "DE", "931ES7", "ES", "P1", "FALSE", ""])
 
     ws_mot = wb.create_sheet("MOTORES")
     ws_mot.append(["MOTORES"])
@@ -192,7 +199,7 @@ def test_resumen_ps3_intralogistics_ip_profinet_hidden_drives_and_iolink():
 
     assert is_resumen_workbook(content) is True
 
-    parsed_with = parse_resumen_workbook("PS3_TEST_RESUMEN.xlsm", content, include_intralogistics=True)
+    parsed_with = parse_resumen_workbook("PS3_TEST_RESUMEN.xlsm", content, include_intralogistics=True, include_io_intra=False)
     assert parsed_with["plc_detected"] is not None
     assert parsed_with["plc_detected"]["host"] == "192.168.104.1"
     assert parsed_with["plc_detected"]["vendor"] == "siemens"
@@ -202,24 +209,38 @@ def test_resumen_ps3_intralogistics_ip_profinet_hidden_drives_and_iolink():
     assert parsed_with["iolink_masters"][0]["ip"] == "192.168.104.5"
     assert parsed_with["elements_summary"]["detectores"] == 2
     assert parsed_with["elements_summary"]["motores_intra"] == 1
+    assert parsed_with["elements_summary"]["io_intra"] == 2
     assert parsed_with["total_signals"] == 5
     assert parsed_with["iolink_enriched"] == 1
+    assert parsed_with["conveylinx_enriched"] == 2
 
     by_tag = {s["tag"]: s for s in parsed_with["signals"]}
     assert by_tag["31CMT1DE3"]["io_type"] == "DI"
     assert by_tag["31CMT1DE3"]["address"] == 'CMT.THIS["31CMT1"].IN.ESTADO_IN3'
     assert by_tag["31CMT1DE3"]["cabinet"] == "N1-FCA"
-    assert by_tag["31CMT1DE3"]["bus_type"] == "HARDWIRED"
-    assert by_tag["31MS1DE1"]["bus_type"] == "IOLINK"
-    assert by_tag["31MS1DE1"]["normal_state"] == "NC"
-    assert by_tag["31MS1DE1"]["bus_master"] == "31MS1"
+    assert by_tag["31CMT1DE3"]["bus_type"] == "CONVEYLINX"
+    assert by_tag["31CMT1DE3"]["bus_master"] == "31CMT1 (I1200.0)"
+    assert by_tag["931ES7DE1"]["bus_type"] == "IOLINK"
+    assert by_tag["931ES7DE1"]["normal_state"] == "NC"
+    assert by_tag["931ES7DE1"]["bus_master"] == "931ES7 (I1000.0)"
     assert by_tag["31CYX5TR1"]["io_type"] == "DO"
+    assert by_tag["31CYX5TR1"]["bus_type"] == "CONVEYLINX"
     assert by_tag["31CYX5TR1"]["address"] == "31CYX5.MDR1"
 
-    parsed_without = parse_resumen_workbook("PS3_TEST_RESUMEN.xlsm", content, include_intralogistics=False)
+    parsed_io_intra = parse_resumen_workbook("PS3_TEST_RESUMEN.xlsm", content, include_intralogistics=True, include_io_intra=True)
+    assert parsed_io_intra["total_signals"] == 9
+    intra_by_tag = {s["tag"]: s for s in parsed_io_intra["signals"]}
+    assert intra_by_tag["31CMT1_IN"]["bus_type"] == "CONVEYLINX"
+    assert intra_by_tag["31CMT1_IN"]["address"] == "%I1200.0"
+    assert intra_by_tag["931ES7_OUT"]["bus_type"] == "IOLINK"
+    assert intra_by_tag["931ES7_OUT"]["address"] == "%Q1000.0"
+    assert "999OLD_IN" not in intra_by_tag
+
+    parsed_without = parse_resumen_workbook("PS3_TEST_RESUMEN.xlsm", content, include_intralogistics=False, include_io_intra=False)
     assert parsed_without["total_signals"] == 2
     assert parsed_without["elements_summary"]["detectores"] == 2
     assert parsed_without["elements_summary"]["motores_intra"] == 1
+    assert parsed_without["elements_summary"]["io_intra"] == 2
 
 
 _ENV_RESUMEN_PATH = os.environ.get("SIGNALCOPILOT_TEST_RESUMEN_PATH", "").strip()

@@ -225,6 +225,8 @@ def generate_fat_excel(
             if s.bus_type == "ASI"
             else f"IO-Link {s.bus_node_address}".strip()
             if s.bus_type == "IOLINK"
+            else f"ConveyLinx {s.bus_node_address}".strip()
+            if s.bus_type == "CONVEYLINX"
             else "Cableado"
         )
         ws_io.append(
@@ -454,6 +456,8 @@ def generate_fat_pdf(
             if s.bus_type == "ASI"
             else f"IOL {s.bus_node_address}".strip()
             if s.bus_type == "IOLINK"
+            else f"ConveyLinx {s.bus_node_address}".strip()
+            if s.bus_type == "CONVEYLINX"
             else "Cable"
         )
         io_rows.append(

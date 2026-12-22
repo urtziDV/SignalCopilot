@@ -61,5 +61,12 @@ export function BusBadge({
       </span>
     );
   }
+  if (busType === 'CONVEYLINX') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-fuchsia-400/50 bg-fuchsia-400/15 text-fuchsia-200 text-[10px] font-extrabold font-mono-ind uppercase">
+        ConveyLinx{node ? ` ${node}` : ''}
+      </span>
+    );
+  }
   return null;
 }

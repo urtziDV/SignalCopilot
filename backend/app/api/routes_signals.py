@@ -267,6 +267,7 @@ async def import_resumen_preview_endpoint(
     file: UploadFile = File(...),
     include_spares: bool = Form(False),
     include_intralogistics: bool = Form(True),
+    include_io_intra: bool = Form(False),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     project = await db.get(Project, project_id)
@@ -281,6 +282,7 @@ async def import_resumen_preview_endpoint(
             content,
             include_spares=include_spares,
             include_intralogistics=include_intralogistics,
+            include_io_intra=include_io_intra,
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"No se pudo leer el libro RESUMEN: {exc}")
@@ -297,6 +299,7 @@ async def import_resumen_commit_endpoint(
     update_plc_connection: bool = Form(True),
     mode: str = Form("replace"),
     include_intralogistics: bool = Form(True),
+    include_io_intra: bool = Form(False),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     project = await db.get(Project, project_id)
@@ -316,6 +319,7 @@ async def import_resumen_commit_endpoint(
             update_plc_connection=update_plc_connection,
             mode="replace" if mode == "replace" else "merge",
             include_intralogistics=include_intralogistics,
+            include_io_intra=include_io_intra,
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Error importando libro RESUMEN: {exc}")
