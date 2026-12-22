@@ -1,0 +1,595 @@
+import io
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
+from PIL import Image as PILImage
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.platypus import (
+    Image as RLImage,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
+
+from app.db.models import CheckEvent, Project, Signal
+
+
+STATUS_LABELS = {
+    "PENDING": "PENDIENTE",
+    "OK": "OK",
+    "NOK": "NOK",
+    "CROSSED": "CRUCE",
+}
+
+STATUS_FILLS = {
+    "OK": PatternFill(start_color="DCFCE7", end_color="DCFCE7", fill_type="solid"),
+    "NOK": PatternFill(start_color="FEE2E2", end_color="FEE2E2", fill_type="solid"),
+    "CROSSED": PatternFill(start_color="FEF3C7", end_color="FEF3C7", fill_type="solid"),
+    "PENDING": PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid"),
+}
+
+
+def compute_project_summary(
+    project: Project,
+    signals: list[Signal],
+    events: list[CheckEvent],
+) -> dict[str, Any]:
+    total = len(signals)
+    ok_count = sum(1 for s in signals if s.check_status == "OK")
+    nok_count = sum(1 for s in signals if s.check_status == "NOK")
+    crossed_count = sum(1 for s in signals if s.check_status == "CROSSED")
+    pending_count = sum(1 for s in signals if s.check_status == "PENDING")
+    checked = ok_count + nok_count + crossed_count
+    progress_pct = round((checked / total) * 100.0, 1) if total > 0 else 0.0
+
+    by_type: dict[str, dict[str, Any]] = {}
+    for io_t in ("DI", "DO", "AI", "AO"):
+        sub = [s for s in signals if s.io_type == io_t]
+        t_tot = len(sub)
+        t_ok = sum(1 for s in sub if s.check_status == "OK")
+        t_nok = sum(1 for s in sub if s.check_status == "NOK")
+        t_cr = sum(1 for s in sub if s.check_status == "CROSSED")
+        t_pen = sum(1 for s in sub if s.check_status == "PENDING")
+        t_chk = t_ok + t_nok + t_cr
+        by_type[io_t] = {
+            "total": t_tot,
+            "ok": t_ok,
+            "nok": t_nok,
+            "crossed": t_cr,
+            "pending": t_pen,
+            "progress_pct": round((t_chk / t_tot) * 100.0, 1) if t_tot > 0 else 0.0,
+        }
+
+    punch_list = [
+        {
+            "signal_id": s.id,
+            "tag": s.tag,
+            "address": s.address,
+            "io_type": s.io_type,
+            "cabinet": s.cabinet,
+            "module": s.module,
+            "channel": s.channel,
+            "wire_number": s.wire_number,
+            "check_status": s.check_status,
+            "crossed_with_tag": s.crossed_with_tag,
+            "notes": s.notes,
+            "photo_path": s.photo_path,
+            "checked_at": s.checked_at.isoformat() if s.checked_at else None,
+        }
+        for s in signals
+        if s.check_status in ("NOK", "CROSSED")
+    ]
+
+    analog_summary = [
+        {
+            "signal_id": s.id,
+            "tag": s.tag,
+            "address": s.address,
+            "io_type": s.io_type,
+            "plc_vendor": s.plc_vendor,
+            "raw_range": f"{int(s.raw_min)}-{int(s.raw_max)}",
+            "eng_range": f"{s.eng_min}-{s.eng_max} {s.eng_unit}",
+            "measured_0": s.measured_0,
+            "measured_50": s.measured_50,
+            "measured_100": s.measured_100,
+            "linearity_max_error_pct": s.linearity_max_error_pct,
+            "check_status": s.check_status,
+        }
+        for s in signals
+        if s.io_type in ("AI", "AO")
+    ]
+
+    recent_events = [
+        {
+            "id": e.id,
+            "event_type": e.event_type,
+            "signal_id": e.signal_id,
+            "message": e.message,
+            "photo_path": e.photo_path,
+            "created_at": e.created_at.isoformat(),
+        }
+        for e in sorted(events, key=lambda x: x.created_at, reverse=True)[:25]
+    ]
+
+    return {
+        "project_id": project.id,
+        "project_name": project.name,
+        "customer": project.customer,
+        "machine_code": project.machine_code,
+        "total_signals": total,
+        "ok_count": ok_count,
+        "nok_count": nok_count,
+        "crossed_count": crossed_count,
+        "pending_count": pending_count,
+        "progress_pct": progress_pct,
+        "by_type": by_type,
+        "punch_list": punch_list,
+        "analog_summary": analog_summary,
+        "recent_events": recent_events,
+    }
+
+
+def _style_header_row(ws, row_idx: int, col_count: int) -> None:
+    fill = PatternFill(start_color="0F172A", end_color="0F172A", fill_type="solid")
+    font = Font(color="FFFFFF", bold=True, size=10)
+    for col in range(1, col_count + 1):
+        cell = ws.cell(row=row_idx, column=col)
+        cell.fill = fill
+        cell.font = font
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+
+def _autosize_columns(ws, max_width: int = 44) -> None:
+    for col_idx in range(1, ws.max_column + 1):
+        best = 10
+        for row_idx in range(1, ws.max_row + 1):
+            val = ws.cell(row=row_idx, column=col_idx).value
+            if val is not None:
+                best = max(best, len(str(val)) + 2)
+        ws.column_dimensions[get_column_letter(col_idx)].width = min(best, max_width)
+
+
+def generate_fat_excel(
+    project: Project,
+    signals: list[Signal],
+    events: list[CheckEvent],
+) -> bytes:
+    summary = compute_project_summary(project, signals, events)
+    wb = Workbook()
+
+    # Sheet 1: Resumen FAT
+    ws = wb.active
+    ws.title = "Resumen FAT"
+    ws.append(["ACTA DE VERIFICACIÓN FAT / SAT — SignalPilot"])
+    ws["A1"].font = Font(size=14, bold=True, color="0F172A")
+    ws.append([])
+    ws.append(["Proyecto", project.name])
+    ws.append(["Cliente", project.customer or "-"])
+    ws.append(["Código máquina", project.machine_code or "-"])
+    ws.append(["Fecha emisión (UTC)", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")])
+    ws.append([])
+    ws.append(["Indicador", "Valor"])
+    _style_header_row(ws, 8, 2)
+    kpis = [
+        ("Total señales", summary["total_signals"]),
+        ("OK", summary["ok_count"]),
+        ("NOK", summary["nok_count"]),
+        ("Cruces detectados", summary["crossed_count"]),
+        ("Pendientes", summary["pending_count"]),
+        ("Progreso verificado (%)", f'{summary["progress_pct"]}%'),
+    ]
+    for label, val in kpis:
+        ws.append([label, val])
+    ws.append([])
+    ws.append(["Tipo", "Total", "OK", "NOK", "Cruce", "Pendiente", "% Progreso"])
+    _style_header_row(ws, ws.max_row, 7)
+    for io_t in ("DI", "DO", "AI", "AO"):
+        st = summary["by_type"][io_t]
+        ws.append([io_t, st["total"], st["ok"], st["nok"], st["crossed"], st["pending"], f'{st["progress_pct"]}%'])
+    _autosize_columns(ws)
+
+    # Sheet 2: Listado IO
+    ws_io = wb.create_sheet("Listado IO")
+    io_headers = [
+        "Tag",
+        "Dirección",
+        "Tipo",
+        "Dato",
+        "Lógica",
+        "Red / Nodo",
+        "Descripción",
+        "Armario",
+        "Módulo",
+        "Canal",
+        "Hilo",
+        "Estado",
+        "Cruce con",
+        "Notas",
+        "Verificado (UTC)",
+    ]
+    ws_io.append(io_headers)
+    _style_header_row(ws_io, 1, len(io_headers))
+    for s in signals:
+        row_idx = ws_io.max_row + 1
+        bus_label = (
+            f"ASi {s.bus_node_address}".strip()
+            if s.bus_type == "ASI"
+            else f"IO-Link {s.bus_node_address}".strip()
+            if s.bus_type == "IOLINK"
+            else "Cableado"
+        )
+        ws_io.append(
+            [
+                s.tag,
+                s.address,
+                s.io_type,
+                s.data_type,
+                s.normal_state,
+                bus_label,
+                s.description,
+                s.cabinet,
+                s.module,
+                s.channel,
+                s.wire_number,
+                STATUS_LABELS.get(s.check_status, s.check_status),
+                s.crossed_with_tag or "",
+                s.notes,
+                s.checked_at.strftime("%Y-%m-%d %H:%M") if s.checked_at else "",
+            ]
+        )
+        fill = STATUS_FILLS.get(s.check_status)
+        if fill:
+            ws_io.cell(row=row_idx, column=12).fill = fill
+    ws_io.freeze_panes = "A2"
+    _autosize_columns(ws_io)
+
+    # Sheet 3: Analógicas
+    ws_ai = wb.create_sheet("Analógicas")
+    ai_headers = [
+        "Tag",
+        "Dirección",
+        "Tipo",
+        "Fabricante",
+        "Rango crudo",
+        "Rango ing.",
+        "Med. 0%",
+        "Med. 50%",
+        "Med. 100%",
+        "Error máx. (%FS)",
+        "Estado",
+        "Notas",
+    ]
+    ws_ai.append(ai_headers)
+    _style_header_row(ws_ai, 1, len(ai_headers))
+    for s in [sig for sig in signals if sig.io_type in ("AI", "AO")]:
+        ws_ai.append(
+            [
+                s.tag,
+                s.address,
+                s.io_type,
+                s.plc_vendor,
+                f"{int(s.raw_min)}..{int(s.raw_max)}",
+                f"{s.eng_min}..{s.eng_max} {s.eng_unit}",
+                s.measured_0 if s.measured_0 is not None else "",
+                s.measured_50 if s.measured_50 is not None else "",
+                s.measured_100 if s.measured_100 is not None else "",
+                s.linearity_max_error_pct if s.linearity_max_error_pct is not None else "",
+                STATUS_LABELS.get(s.check_status, s.check_status),
+                s.notes,
+            ]
+        )
+    ws_ai.freeze_panes = "A2"
+    _autosize_columns(ws_ai)
+
+    # Sheet 4: Punch List
+    ws_pl = wb.create_sheet("Punch List")
+    pl_headers = ["Tag", "Dirección", "Tipo", "Armario", "Módulo", "Canal", "Hilo", "Estado", "Cruce con", "Descripción incidencia"]
+    ws_pl.append(pl_headers)
+    _style_header_row(ws_pl, 1, len(pl_headers))
+    for item in summary["punch_list"]:
+        ws_pl.append(
+            [
+                item["tag"],
+                item["address"],
+                item["io_type"],
+                item["cabinet"],
+                item["module"],
+                item["channel"],
+                item["wire_number"],
+                STATUS_LABELS.get(item["check_status"], item["check_status"]),
+                item["crossed_with_tag"] or "",
+                item["notes"],
+            ]
+        )
+    ws_pl.freeze_panes = "A2"
+    _autosize_columns(ws_pl)
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def _load_thumbnail(photo_path: str | None, uploads_dir: Path, max_size: tuple[int, int] = (120, 90)) -> RLImage | None:
+    if not photo_path:
+        return None
+    filename = Path(photo_path).name
+    full_path = uploads_dir / filename
+    if not full_path.exists():
+        return None
+    try:
+        img = PILImage.open(full_path)
+        img.thumbnail(max_size)
+        if img.mode not in ("RGB", "L"):
+            img = img.convert("RGB")
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=80)
+        buf.seek(0)
+        return RLImage(buf, width=img.width * 0.35 * mm, height=img.height * 0.35 * mm)
+    except Exception:
+        return None
+
+
+def generate_fat_pdf(
+    project: Project,
+    signals: list[Signal],
+    events: list[CheckEvent],
+    uploads_dir: Path,
+) -> bytes:
+    summary = compute_project_summary(project, signals, events)
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=landscape(A4),
+        leftMargin=12 * mm,
+        rightMargin=12 * mm,
+        topMargin=12 * mm,
+        bottomMargin=12 * mm,
+        title=f"Acta FAT - {project.name}",
+    )
+
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "TitleInd",
+        parent=styles["Heading1"],
+        fontSize=16,
+        textColor=colors.HexColor("#0F172A"),
+        spaceAfter=4,
+    )
+    subtitle_style = ParagraphStyle(
+        "SubInd",
+        parent=styles["Normal"],
+        fontSize=9,
+        textColor=colors.HexColor("#475569"),
+        spaceAfter=8,
+    )
+    section_style = ParagraphStyle(
+        "SecInd",
+        parent=styles["Heading2"],
+        fontSize=11,
+        textColor=colors.HexColor("#0F172A"),
+        spaceBefore=10,
+        spaceAfter=4,
+    )
+    cell_style = ParagraphStyle(
+        "Cell",
+        parent=styles["Normal"],
+        fontSize=7.5,
+        leading=9,
+    )
+
+    story: list[Any] = []
+    story.append(Paragraph(f"SignalPilot — Acta de Verificación FAT / SAT", title_style))
+    story.append(
+        Paragraph(
+            f"<b>Proyecto:</b> {project.name} &nbsp;&nbsp;|&nbsp;&nbsp; "
+            f"<b>Cliente:</b> {project.customer or '-'} &nbsp;&nbsp;|&nbsp;&nbsp; "
+            f"<b>Máquina:</b> {project.machine_code or '-'} &nbsp;&nbsp;|&nbsp;&nbsp; "
+            f"<b>Emitido (UTC):</b> {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')}",
+            subtitle_style,
+        )
+    )
+
+    # KPI bar
+    kpi_data = [
+        ["TOTAL SEÑALES", "OK", "NOK", "CRUCES", "PENDIENTES", "PROGRESO"],
+        [
+            str(summary["total_signals"]),
+            str(summary["ok_count"]),
+            str(summary["nok_count"]),
+            str(summary["crossed_count"]),
+            str(summary["pending_count"]),
+            f'{summary["progress_pct"]}%',
+        ],
+    ]
+    kpi_table = Table(kpi_data, colWidths=[45 * mm] * 6)
+    kpi_table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, 0), 8),
+                ("FONTNAME", (0, 1), (-1, 1), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 1), (-1, 1), 13),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+                ("BACKGROUND", (1, 1), (1, 1), colors.HexColor("#DCFCE7")),
+                ("BACKGROUND", (2, 1), (2, 1), colors.HexColor("#FEE2E2")),
+                ("BACKGROUND", (3, 1), (3, 1), colors.HexColor("#FEF3C7")),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ]
+        )
+    )
+    story.append(kpi_table)
+
+    # I/O Table
+    story.append(Paragraph("1. Listado completo de señales I/O", section_style))
+    io_rows = [["Tag", "Dirección", "Tipo", "NO/NC", "Red/Nodo", "Arm./Mód./CH", "Hilo", "Descripción", "Estado", "Notas / Cruce"]]
+    io_styles: list[tuple] = [
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1E293B")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 7.0),
+        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#CBD5E1")),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+    ]
+    for idx, s in enumerate(signals, start=1):
+        note_text = s.notes
+        if s.crossed_with_tag:
+            note_text = f"Cruce con {s.crossed_with_tag}. {note_text}".strip()
+        loc = "/".join(p for p in (s.cabinet, s.module, s.channel) if p)
+        bus_label = (
+            f"ASi {s.bus_node_address}".strip()
+            if s.bus_type == "ASI"
+            else f"IOL {s.bus_node_address}".strip()
+            if s.bus_type == "IOLINK"
+            else "Cable"
+        )
+        io_rows.append(
+            [
+                Paragraph(s.tag, cell_style),
+                s.address,
+                s.io_type,
+                s.normal_state,
+                bus_label,
+                Paragraph(loc, cell_style),
+                s.wire_number,
+                Paragraph(s.description, cell_style),
+                STATUS_LABELS.get(s.check_status, s.check_status),
+                Paragraph(note_text, cell_style),
+            ]
+        )
+        if s.check_status == "OK":
+            io_styles.append(("BACKGROUND", (8, idx), (8, idx), colors.HexColor("#DCFCE7")))
+        elif s.check_status == "NOK":
+            io_styles.append(("BACKGROUND", (8, idx), (8, idx), colors.HexColor("#FEE2E2")))
+        elif s.check_status == "CROSSED":
+            io_styles.append(("BACKGROUND", (8, idx), (8, idx), colors.HexColor("#FEF3C7")))
+
+    io_table = Table(
+        io_rows,
+        colWidths=[35 * mm, 21 * mm, 11 * mm, 12 * mm, 18 * mm, 35 * mm, 12 * mm, 59 * mm, 19 * mm, 49 * mm],
+        repeatRows=1,
+    )
+    io_table.setStyle(TableStyle(io_styles))
+    story.append(io_table)
+
+    # Analog Linearity Table
+    analogs = [s for s in signals if s.io_type in ("AI", "AO")]
+    if analogs:
+        story.append(Paragraph("2. Verificación de señales analógicas (linealidad 0 / 50 / 100%)", section_style))
+        an_rows = [["Tag", "Dirección", "Fabricante", "Crudo", "Rango Ing.", "0%", "50%", "100%", "Error máx %FS", "Estado"]]
+        for s in analogs:
+            an_rows.append(
+                [
+                    s.tag,
+                    s.address,
+                    s.plc_vendor,
+                    f"{int(s.raw_min)}-{int(s.raw_max)}",
+                    f"{s.eng_min}-{s.eng_max} {s.eng_unit}",
+                    f"{s.measured_0:.2f}" if s.measured_0 is not None else "-",
+                    f"{s.measured_50:.2f}" if s.measured_50 is not None else "-",
+                    f"{s.measured_100:.2f}" if s.measured_100 is not None else "-",
+                    f"{s.linearity_max_error_pct:.2f}%" if s.linearity_max_error_pct is not None else "-",
+                    STATUS_LABELS.get(s.check_status, s.check_status),
+                ]
+            )
+        an_table = Table(
+            an_rows,
+            colWidths=[42 * mm, 24 * mm, 22 * mm, 28 * mm, 32 * mm, 22 * mm, 22 * mm, 22 * mm, 28 * mm, 24 * mm],
+            repeatRows=1,
+        )
+        an_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1E293B")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 7.5),
+                    ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#CBD5E1")),
+                    ("ALIGN", (5, 1), (-1, -1), "CENTER"),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+                ]
+            )
+        )
+        story.append(an_table)
+
+    # Punch List
+    punch_signals = [s for s in signals if s.check_status in ("NOK", "CROSSED")]
+    story.append(Paragraph(f"3. Punch List de incidencias ({len(punch_signals)})", section_style))
+    if not punch_signals:
+        story.append(Paragraph("Sin incidencias registradas (NOK / CRUCE).", styles["Normal"]))
+    else:
+        pl_rows = [["Tag", "Dirección", "Estado", "Ubicación / Hilo", "Detalle / Cruce", "Evidencia"]]
+        for s in punch_signals:
+            thumb = _load_thumbnail(s.photo_path, uploads_dir)
+            detail = s.notes
+            if s.crossed_with_tag:
+                detail = f"Cruce detectado con: {s.crossed_with_tag}. {detail}".strip()
+            loc = f"{s.cabinet}/{s.module}/{s.channel} (Hilo {s.wire_number or '-'})"
+            pl_rows.append(
+                [
+                    Paragraph(s.tag, cell_style),
+                    s.address,
+                    STATUS_LABELS.get(s.check_status, s.check_status),
+                    Paragraph(loc, cell_style),
+                    Paragraph(detail or "-", cell_style),
+                    thumb if thumb is not None else "-",
+                ]
+            )
+        pl_table = Table(
+            pl_rows,
+            colWidths=[42 * mm, 24 * mm, 22 * mm, 50 * mm, 88 * mm, 45 * mm],
+            repeatRows=1,
+        )
+        pl_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#991B1B")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 7.5),
+                    ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#CBD5E1")),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("ALIGN", (5, 1), (5, -1), "CENTER"),
+                ]
+            )
+        )
+        story.append(pl_table)
+
+    story.append(Spacer(1, 8 * mm))
+    sig_table = Table(
+        [
+            ["Firma Técnico Puesta en Marcha", "Firma Responsable Eléctrico", "Firma Cliente / FAT"],
+            ["", "", ""],
+        ],
+        colWidths=[90 * mm, 90 * mm, 90 * mm],
+        rowHeights=[7 * mm, 18 * mm],
+    )
+    sig_table.setStyle(
+        TableStyle(
+            [
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, 0), 8.5),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#94A3B8")),
+                ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#94A3B8")),
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F1F5F9")),
+            ]
+        )
+    )
+    story.append(sig_table)
+
+    doc.build(story)
+    return buf.getvalue()

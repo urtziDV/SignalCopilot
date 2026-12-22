@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Document>
+  <SW.Blocks.FB ID="1">
+    <AttributeList>
+      <Name>FB_Empaquetado_P01</Name>
+    </AttributeList>
+    <ObjectList>
+      <SW.Blocks.CompileUnit ID="10">
+        <AttributeList>
+          <Name>Net01_Seguridad_y_Marcha</Name>
+        </AttributeList>
+        <FlgNet>
+          <Parts>
+            <Access><Symbol><Component Name="DI_EStop_Cab01" /></Symbol></Access>
+            <Access><Symbol><Component Name="DI_SafetyRelay_OK" /></Symbol></Access>
+            <Access><Symbol><Component Name="DI_Thermal_Conv01" /></Symbol></Access>
+            <Access><Symbol><Component Name="DI_Btn_Start" /></Symbol></Access>
+            <Part Name="Coil" Target="DO_Conv01_Run" />
+          </Parts>
+        </FlgNet>
+      </SW.Blocks.CompileUnit>
+      <SW.Blocks.CompileUnit ID="20">
+        <AttributeList>
+          <Name>Net02_Cilindro_Auto</Name>
+        </AttributeList>
+        <FlgNet>
+          <Parts>
+            <Access><Symbol><Component Name="DI_Photo_BoxIn" /></Symbol></Access>
+            <Access><Symbol><Component Name="DI_Cyl01_Retracted" /></Symbol></Access>
+            <Access><Symbol><Component Name="DI_Door_Aux" /></Symbol></Access>
+            <Part Name="Coil" Target="DO_Cyl01_Extend" />
+          </Parts>
+        </FlgNet>
+      </SW.Blocks.CompileUnit>
+      <SW.Blocks.CompileUnit ID="30">
+        <AttributeList>
+          <Name>Net03_Cilindro_Manual_Override</Name>
+        </AttributeList>
+        <FlgNet>
+          <Parts>
+            <Access><Symbol><Component Name="DI_Btn_Reset" /></Symbol></Access>
+            <Part Name="Coil" Target="DO_Cyl01_Extend" />
+          </Parts>
+        </FlgNet>
+      </SW.Blocks.CompileUnit>
+    </ObjectList>
+  </SW.Blocks.FB>
+</Document>

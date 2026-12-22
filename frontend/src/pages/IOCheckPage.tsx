@@ -1,0 +1,958 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Cable,
+  Camera,
+  Check,
+  Gauge,
+  Hand,
+  Power,
+  Radar,
+  Search,
+  ShieldAlert,
+  X,
+  Zap,
+} from 'lucide-react';
+import { api } from '../api/client';
+import { BusBadge, StatusBadge } from '../components/common/StatusBadge';
+import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
+import type { BusType, CheckStatus, Signal } from '../types';
+import { sound } from '../utils/sound';
+
+type SubTab = 'DI' | 'DO' | 'ANALOG';
+
+export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unknown>) => boolean }) {
+  const { activeProjectId, signals, upsertLocalSignal } = useProjectStore();
+  const { readings, lastEdge, analogHistory, leases, clientId } = useLiveStore();
+  const { expectedDiId, setExpectedDiId, showToast, setMockDrawerOpen } = useUiStore();
+
+  const [subTab, setSubTab] = useState<SubTab>('DI');
+  const [busFilter, setBusFilter] = useState<'ALL' | BusType>('ALL');
+  const [search, setSearch] = useState('');
+  const [noteDraft, setNoteDraft] = useState('');
+  const [doMode, setDoMode] = useState<'pulse' | 'hold'>('pulse');
+  const [pulseSec, setPulseSec] = useState(2.0);
+  const [confirmDo, setConfirmDo] = useState(false);
+  const [selectedAnalogId, setSelectedAnalogId] = useState<number | null>(null);
+  const holdIntervalRef = useRef<number | null>(null);
+  const activeHoldSigRef = useRef<number | null>(null);
+
+  const diSignals = useMemo(() => signals.filter((s) => s.io_type === 'DI'), [signals]);
+  const doSignals = useMemo(() => signals.filter((s) => s.io_type === 'DO'), [signals]);
+  const analogSignals = useMemo(
+    () => signals.filter((s) => s.io_type === 'AI' || s.io_type === 'AO'),
+    [signals],
+  );
+
+  useEffect(() => {
+    if (!selectedAnalogId && analogSignals.length > 0) {
+      setSelectedAnalogId(analogSignals[0].id);
+    } else if (selectedAnalogId && !analogSignals.some((s) => s.id === selectedAnalogId)) {
+      setSelectedAnalogId(analogSignals[0]?.id ?? null);
+    }
+  }, [analogSignals, selectedAnalogId]);
+
+  useEffect(() => {
+    return () => {
+      if (holdIntervalRef.current) window.clearInterval(holdIntervalRef.current);
+    };
+  }, []);
+
+  if (!activeProjectId) {
+    return (
+      <div className="mx-auto max-w-3xl p-8 text-center text-slate-400">
+        Carga o selecciona un proyecto en <b>Proyectos</b> para iniciar el I/O Check.
+      </div>
+    );
+  }
+
+  const filterList = (list: Signal[]) => {
+    const q = search.trim().toLowerCase();
+    return list.filter((s) => {
+      if (busFilter !== 'ALL' && s.bus_type !== busFilter) return false;
+      if (!q) return true;
+      return (
+        s.tag.toLowerCase().includes(q) ||
+        s.address.toLowerCase().includes(q) ||
+        s.description.toLowerCase().includes(q) ||
+        s.cabinet.toLowerCase().includes(q) ||
+        s.wire_number.toLowerCase().includes(q) ||
+        s.bus_node_address.toLowerCase().includes(q) ||
+        s.device_model.toLowerCase().includes(q)
+      );
+    });
+  };
+
+  const handleCheck = async (
+    sig: Signal,
+    status: CheckStatus,
+    extra?: { notes?: string; crossedWithTag?: string | null; alsoMarkOtherId?: number | null },
+  ) => {
+    try {
+      const updated = await api.checkSignal(sig.id, {
+        check_status: status,
+        notes: extra?.notes ?? (noteDraft.trim() || undefined),
+        crossed_with_tag: extra?.crossedWithTag,
+        also_mark_other_id: extra?.alsoMarkOtherId,
+      });
+      upsertLocalSignal(updated);
+      if (extra?.alsoMarkOtherId && activeProjectId) {
+        const refreshed = await api.listSignals(activeProjectId);
+        const other = refreshed.find((x) => x.id === extra.alsoMarkOtherId);
+        if (other) upsertLocalSignal(other);
+      }
+      if (status === 'OK') sound.playOkChime();
+      if (status === 'CROSSED') sound.playCrossWireAlert();
+      setNoteDraft('');
+      showToast(`${sig.tag} → ${status}`, status === 'OK' ? 'ok' : status === 'PENDING' ? 'info' : 'warn');
+    } catch (e) {
+      showToast(`Error: ${(e as Error).message}`, 'error');
+    }
+  };
+
+  const handlePhotoUpload = async (sig: Signal, file: File) => {
+    try {
+      const updated = await api.uploadSignalPhoto(sig.id, file);
+      upsertLocalSignal(updated);
+      showToast(`Foto guardada en ${sig.tag}`, 'ok');
+    } catch (e) {
+      showToast(`Error subiendo foto: ${(e as Error).message}`, 'error');
+    }
+  };
+
+  // --- Signal Hunter computed state ---
+  const huntedSig = lastEdge ? diSignals.find((s) => s.id === lastEdge.signal_id) ?? null : null;
+  const expectedSig = expectedDiId ? diSignals.find((s) => s.id === expectedDiId) ?? null : null;
+  const crossWireDetected =
+    Boolean(expectedSig && huntedSig && expectedSig.id !== huntedSig.id && lastEdge?.edge === 'RISING');
+
+  // --- Safe DO control ---
+  const startHold = (sig: Signal) => {
+    if (confirmDo && !window.confirm(`¿Activar salida ${sig.tag} (${sig.address}) mientras mantienes pulsado?`)) {
+      return;
+    }
+    if (activeHoldSigRef.current === sig.id) return;
+    activeHoldSigRef.current = sig.id;
+    const sendRenew = () => {
+      const sent = sendWs({ type: 'do_hold', signal_id: sig.id });
+      if (!sent && activeProjectId) {
+        api.doHold(activeProjectId, sig.id, clientId || 'rest').catch(() => undefined);
+      }
+    };
+    sendRenew();
+    if (holdIntervalRef.current) window.clearInterval(holdIntervalRef.current);
+    holdIntervalRef.current = window.setInterval(sendRenew, 200);
+  };
+
+  const stopHold = (sigId?: number) => {
+    const target = sigId ?? activeHoldSigRef.current;
+    if (holdIntervalRef.current) {
+      window.clearInterval(holdIntervalRef.current);
+      holdIntervalRef.current = null;
+    }
+    if (!target) return;
+    activeHoldSigRef.current = null;
+    const sent = sendWs({ type: 'do_release', signal_id: target });
+    if (!sent && activeProjectId) {
+      api.doRelease(activeProjectId, target).catch(() => undefined);
+    }
+  };
+
+  const handleDoPulse = async (sig: Signal) => {
+    if (confirmDo && !window.confirm(`¿Emitir pulso de ${pulseSec}s en ${sig.tag} (${sig.address})?`)) {
+      return;
+    }
+    try {
+      await api.doPulse(activeProjectId, sig.id, pulseSec);
+      showToast(`Pulso ${pulseSec}s → ${sig.tag}`, 'info');
+    } catch (e) {
+      showToast(`Error DO: ${(e as Error).message}`, 'error');
+    }
+  };
+
+  // --- Analog computed state ---
+  const selectedAnalog = analogSignals.find((s) => s.id === selectedAnalogId) ?? null;
+  const selectedReading = selectedAnalog ? readings[selectedAnalog.id] : undefined;
+  const selectedHistory = selectedAnalog ? analogHistory[selectedAnalog.id] || [] : [];
+
+  const handleCaptureLinearity = async (sig: Signal, point: 0 | 50 | 100) => {
+    const engVal = selectedReading?.eng_value;
+    if (engVal === undefined || engVal === null) {
+      showToast('Sin lectura en vivo para capturar', 'warn');
+      return;
+    }
+    try {
+      const updated = await api.captureLinearity(sig.id, point, Number(engVal.toFixed(3)));
+      upsertLocalSignal(updated);
+      sound.playOkChime();
+      showToast(`Capturado ${point}% (${engVal.toFixed(2)} ${sig.eng_unit}) en ${sig.tag}`, 'ok');
+    } catch (e) {
+      showToast(`Error: ${(e as Error).message}`, 'error');
+    }
+  };
+
+  const handleWriteAO = async (sig: Signal, mode: 'percent' | 'eng', value: number) => {
+    try {
+      await api.aoWrite(activeProjectId, sig.id, mode, value);
+    } catch (e) {
+      showToast(`Error AO: ${(e as Error).message}`, 'error');
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl p-3 lg:p-5 space-y-4">
+      {/* Sub-navigation + Search */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
+          {[
+            { id: 'DI' as SubTab, label: 'Signal Hunter (DI)', icon: Radar, count: diSignals.length },
+            { id: 'DO' as SubTab, label: 'Salidas Seguras (DO)', icon: Power, count: doSignals.length },
+            { id: 'ANALOG' as SubTab, label: 'Analógicas (AI/AO)', icon: Gauge, count: analogSignals.length },
+          ].map((t) => {
+            const Icon = t.icon;
+            const active = subTab === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setSubTab(t.id)}
+                className={`min-h-[44px] px-3 sm:px-4 rounded-lg flex items-center gap-2 text-xs sm:text-sm font-bold transition ${
+                  active ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span className="hidden sm:inline">{t.label}</span>
+                <span className="sm:hidden">{t.id === 'ANALOG' ? 'AI/AO' : t.id}</span>
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono-ind text-[11px] ${
+                    active ? 'bg-black/20 text-slate-950' : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {t.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
+          <div className="flex rounded-xl border border-slate-800 bg-slate-900 p-1 gap-0.5">
+            {(
+              [
+                { id: 'ALL', label: 'Todos' },
+                { id: 'HARDWIRED', label: 'Cable' },
+                { id: 'ASI', label: 'ASi' },
+                { id: 'IOLINK', label: 'IO-Link' },
+              ] as Array<{ id: 'ALL' | BusType; label: string }>
+            ).map((bf) => (
+              <button
+                key={bf.id}
+                onClick={() => setBusFilter(bf.id)}
+                className={`min-h-[36px] px-2.5 rounded-lg text-[11px] font-bold transition ${
+                  busFilter === bf.id
+                    ? bf.id === 'ASI'
+                      ? 'bg-yellow-400 text-slate-950'
+                      : bf.id === 'IOLINK'
+                        ? 'bg-cyan-400 text-slate-950'
+                        : 'bg-slate-700 text-white'
+                    : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                {bf.label}
+              </button>
+            ))}
+          </div>
+          <div className="relative flex-1 min-w-[180px] max-w-xs">
+            <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar tag, %I, ASi, IO-Link..."
+              className="w-full min-h-[44px] rounded-xl border border-slate-800 bg-slate-900 pl-9 pr-3 text-sm text-slate-100 focus:border-amber-500 focus:outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* ================== DI: SIGNAL HUNTER ================== */}
+      {subTab === 'DI' && (
+        <div className="space-y-4">
+          {/* Expected target selector for cross-wire detection */}
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-3">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-400">
+              <Cable className="h-4 w-4" />
+              Señal esperada (detector cruces):
+            </div>
+            <select
+              value={expectedDiId ?? ''}
+              onChange={(e) => setExpectedDiId(e.target.value ? Number(e.target.value) : null)}
+              className="flex-1 min-w-[220px] min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100"
+            >
+              <option value="">— Modo libre (mostrar cualquier señal que cambie) —</option>
+              {diSignals.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.tag} ({s.address}) · {s.cabinet || '-'}/{s.channel || '-'} [{s.check_status}]
+                </option>
+              ))}
+            </select>
+            <button
+              onClick={() => setMockDrawerOpen(true)}
+              className="min-h-[42px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-bold hover:bg-amber-500/20"
+            >
+              Abrir Simulador
+            </button>
+          </div>
+
+          {/* Cross-wire Alert Banner */}
+          {crossWireDetected && expectedSig && huntedSig && (
+            <div className="rounded-2xl border-2 border-amber-400 bg-amber-950/50 p-4 flex flex-wrap items-center justify-between gap-3 animate-pulse">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="h-7 w-7 text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <div className="text-base font-extrabold text-amber-200 uppercase tracking-wide">
+                    ¡Posible cruce de cables detectado!
+                  </div>
+                  <div className="text-sm text-amber-100">
+                    Esperabas <span className="font-mono-ind font-bold">{expectedSig.tag}</span> ({expectedSig.address}),
+                    pero ha conmutado <span className="font-mono-ind font-bold">{huntedSig.tag}</span> ({huntedSig.address}).
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() =>
+                  handleCheck(expectedSig, 'CROSSED', {
+                    crossedWithTag: huntedSig.tag,
+                    alsoMarkOtherId: huntedSig.id,
+                    notes: `Cruce detectado en Signal Hunter: esperada ${expectedSig.address}, recibida ${huntedSig.address}`,
+                  })
+                }
+                className="min-h-[48px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm"
+              >
+                Registrar Cruce ({expectedSig.address} ↔ {huntedSig.address})
+              </button>
+            </div>
+          )}
+
+          {/* Giant Signal Hunter Card */}
+          <div
+            className={`rounded-2xl border-2 p-5 transition ${
+              huntedSig
+                ? lastEdge?.chattering_hint
+                  ? 'border-rose-500 bg-rose-950/25'
+                  : lastEdge?.edge === 'RISING'
+                    ? 'border-emerald-400 bg-emerald-950/20'
+                    : 'border-sky-500/70 bg-slate-900'
+                : 'border-slate-800 bg-slate-900/70'
+            }`}
+          >
+            {!huntedSig || !lastEdge ? (
+              <div className="py-8 text-center space-y-2">
+                <Radar className="mx-auto h-12 w-12 text-slate-600 animate-pulse" />
+                <div className="text-lg font-bold text-slate-300">Esperando flanco en entradas digitales...</div>
+                <p className="text-sm text-slate-500">
+                  Activa un sensor en campo o usa el botón <b>Simulador</b> para inyectar un pulso DI.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-md px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider ${
+                          lastEdge.edge === 'RISING'
+                            ? 'bg-emerald-500 text-slate-950'
+                            : 'bg-sky-500/30 text-sky-200 border border-sky-400/50'
+                        }`}
+                      >
+                        {lastEdge.edge === 'RISING' ? 'FLANCO 0 → 1' : 'FLANCO 1 → 0'}
+                      </span>
+                      <span className="rounded bg-slate-800 px-2 py-1 text-xs font-mono-ind font-bold text-slate-200">
+                        {huntedSig.normal_state}
+                      </span>
+                      <BusBadge busType={huntedSig.bus_type} node={huntedSig.bus_node_address} />
+                      <StatusBadge status={huntedSig.check_status} />
+                      {lastEdge.chattering_hint && (
+                        <span className="inline-flex items-center gap-1 rounded bg-rose-600 px-2 py-1 text-xs font-extrabold text-white">
+                          <ShieldAlert className="h-3.5 w-3.5" /> REBOTE ({lastEdge.toggles_3s}/3s)
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+                      {huntedSig.tag}
+                    </div>
+                    <div className="text-sm text-slate-300">{huntedSig.description || 'Sin descripción'}</div>
+                  </div>
+
+                  <div className="text-left sm:text-right font-mono-ind">
+                    <div className="text-2xl sm:text-3xl font-black text-amber-300">{huntedSig.address || '-'}</div>
+                    <div className="text-xs text-slate-400">
+                      Arm: <b className="text-slate-200">{huntedSig.cabinet || '-'}</b> · Mód:{' '}
+                      <b className="text-slate-200">{huntedSig.module || '-'}</b> · CH:{' '}
+                      <b className="text-slate-200">{huntedSig.channel || '-'}</b> · Hilo:{' '}
+                      <b className="text-slate-200">{huntedSig.wire_number || '-'}</b>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Note + Quick Touch Actions */}
+                <input
+                  value={noteDraft}
+                  onChange={(e) => setNoteDraft(e.target.value)}
+                  placeholder="Añadir nota rápida (opcional antes de pulsar OK/NOK/Cruce)..."
+                  className="w-full min-h-[44px] rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100"
+                />
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <button
+                    onClick={() => handleCheck(huntedSig, 'OK')}
+                    className="min-h-[56px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-base flex items-center justify-center gap-2 active:scale-95"
+                  >
+                    <Check className="h-5 w-5" /> OK
+                  </button>
+                  <button
+                    onClick={() => handleCheck(huntedSig, 'NOK')}
+                    className="min-h-[56px] rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-base flex items-center justify-center gap-2 active:scale-95"
+                  >
+                    <X className="h-5 w-5" /> NOK
+                  </button>
+                  <button
+                    onClick={() =>
+                      handleCheck(huntedSig, 'CROSSED', {
+                        crossedWithTag: expectedSig && expectedSig.id !== huntedSig.id ? expectedSig.tag : null,
+                      })
+                    }
+                    className="min-h-[56px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-base flex items-center justify-center gap-2 active:scale-95"
+                  >
+                    <Cable className="h-5 w-5" /> CRUCE
+                  </button>
+                  <label className="cursor-pointer min-h-[56px] rounded-xl border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-sm flex items-center justify-center gap-2">
+                    <Camera className="h-5 w-5 text-sky-400" /> Foto
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handlePhotoUpload(huntedSig, f);
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Searchable DI table */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden">
+            <div className="divide-y divide-slate-800">
+              {filterList(diSignals).map((sig) => {
+                const live = readings[sig.id]?.bool_value ?? false;
+                return (
+                  <div
+                    key={sig.id}
+                    className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-slate-800/40"
+                  >
+                    <div
+                      className={`h-4 w-4 shrink-0 rounded-full border ${
+                        live
+                          ? 'border-emerald-300 bg-emerald-400 shadow-[0_0_10px_#34d399]'
+                          : 'border-slate-600 bg-slate-800'
+                      }`}
+                    />
+                    <div className="min-w-[180px] flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-slate-100 text-sm">{sig.tag}</span>
+                        <span className="font-mono-ind text-xs text-sky-300">{sig.address}</span>
+                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono-ind text-slate-300">
+                          {sig.normal_state}
+                        </span>
+                        <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
+                        {sig.crossed_with_tag && (
+                          <span className="text-[11px] font-bold text-amber-300">↔ {sig.crossed_with_tag}</span>
+                        )}
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        {sig.description} · {[sig.cabinet, sig.module, sig.channel].filter(Boolean).join('/')}
+                        {sig.wire_number ? ` · Hilo ${sig.wire_number}` : ''}
+                      </div>
+                    </div>
+                    <StatusBadge status={sig.check_status} />
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => handleCheck(sig, 'OK')}
+                        className="min-h-[40px] min-w-[44px] rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold text-xs"
+                      >
+                        OK
+                      </button>
+                      <button
+                        onClick={() => handleCheck(sig, 'NOK')}
+                        className="min-h-[40px] min-w-[44px] rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 font-bold text-xs"
+                      >
+                        NOK
+                      </button>
+                      <label className="cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-300">
+                        <Camera className="h-4 w-4" />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handlePhotoUpload(sig, f);
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================== DO: SAFE OUTPUTS ================== */}
+      {subTab === 'DO' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-orange-500/30 bg-orange-950/15 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-orange-300 flex items-center gap-1.5">
+                <Zap className="h-4 w-4" /> Modo seguro:
+              </span>
+              <button
+                onClick={() => setDoMode('pulse')}
+                className={`min-h-[40px] px-3 rounded-lg text-xs font-bold border ${
+                  doMode === 'pulse'
+                    ? 'bg-orange-500 text-slate-950 border-orange-400'
+                    : 'bg-slate-900 text-slate-300 border-slate-700'
+                }`}
+              >
+                Pulso momentáneo
+              </button>
+              <button
+                onClick={() => setDoMode('hold')}
+                className={`min-h-[40px] px-3 rounded-lg text-xs font-bold border flex items-center gap-1.5 ${
+                  doMode === 'hold'
+                    ? 'bg-orange-500 text-slate-950 border-orange-400'
+                    : 'bg-slate-900 text-slate-300 border-slate-700'
+                }`}
+              >
+                <Hand className="h-3.5 w-3.5" /> Mantener (Deadman)
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {doMode === 'pulse' && (
+                <label className="flex items-center gap-2 text-xs text-slate-300">
+                  Duración:
+                  <select
+                    value={pulseSec}
+                    onChange={(e) => setPulseSec(Number(e.target.value))}
+                    className="min-h-[38px] rounded-lg border border-slate-700 bg-slate-950 px-2 font-mono-ind text-white"
+                  >
+                    <option value={0.5}>0.5 s</option>
+                    <option value={1}>1.0 s</option>
+                    <option value={2}>2.0 s</option>
+                    <option value={3}>3.0 s</option>
+                    <option value={5}>5.0 s</option>
+                  </select>
+                </label>
+              )}
+              <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={confirmDo}
+                  onChange={(e) => setConfirmDo(e.target.checked)}
+                  className="accent-orange-500 h-4 w-4"
+                />
+                Pedir confirmación
+              </label>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {filterList(doSignals).map((sig) => {
+              const live = readings[sig.id]?.bool_value ?? false;
+              const lease = leases.find((l) => l.signal_id === sig.id);
+              const pctRemain =
+                lease && lease.duration_ms > 0
+                  ? Math.max(0, Math.min(100, (lease.remaining_ms / lease.duration_ms) * 100))
+                  : 0;
+              return (
+                <div
+                  key={sig.id}
+                  className={`rounded-2xl border p-4 space-y-3 transition ${
+                    live ? 'border-orange-400 bg-orange-950/20 shadow-lg shadow-orange-500/10' : 'border-slate-800 bg-slate-900'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-base font-extrabold text-white">{sig.tag}</span>
+                        <span className="font-mono-ind text-xs text-orange-300">{sig.address}</span>
+                        <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
+                      </div>
+                      <div className="text-xs text-slate-400">{sig.description}</div>
+                      <div className="text-[11px] font-mono-ind text-slate-500 mt-0.5">
+                        {[sig.cabinet, sig.module, sig.channel].filter(Boolean).join('/')} · Hilo {sig.wire_number || '-'}
+                      </div>
+                    </div>
+                    <StatusBadge status={sig.check_status} />
+                  </div>
+
+                  {lease && (
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[11px] font-mono-ind text-orange-300">
+                        <span>{lease.mode === 'hold' ? 'DEADMAN ACTIVO' : 'PULSO ACTIVO'}</span>
+                        <span>{(lease.remaining_ms / 1000).toFixed(1)} s</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                        <div className="h-full bg-orange-400 transition-all duration-100" style={{ width: `${pctRemain}%` }} />
+                      </div>
+                    </div>
+                  )}
+
+                  {doMode === 'pulse' ? (
+                    <button
+                      onClick={() => handleDoPulse(sig)}
+                      className={`w-full min-h-[54px] rounded-xl font-extrabold text-sm uppercase tracking-wide flex items-center justify-center gap-2 active:scale-95 transition ${
+                        live
+                          ? 'bg-orange-500 text-slate-950'
+                          : 'bg-orange-600/25 hover:bg-orange-600/40 border border-orange-500/50 text-orange-200'
+                      }`}
+                    >
+                      <Power className="h-5 w-5" />
+                      {live ? 'ACTIVADA (Auto-off)' : `Pulso seguro (${pulseSec} s)`}
+                    </button>
+                  ) : (
+                    <button
+                      onPointerDown={() => startHold(sig)}
+                      onPointerUp={() => stopHold(sig.id)}
+                      onPointerLeave={() => stopHold(sig.id)}
+                      onPointerCancel={() => stopHold(sig.id)}
+                      className={`w-full min-h-[54px] select-none rounded-xl font-extrabold text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition ${
+                        live
+                          ? 'bg-orange-500 text-slate-950 shadow-inner'
+                          : 'bg-slate-800 hover:bg-slate-700 border-2 border-dashed border-orange-500/60 text-orange-200'
+                      }`}
+                    >
+                      <Hand className="h-5 w-5" />
+                      {live ? 'SUELTA PARA APAGAR' : 'MANTENER PULSADO (JOG)'}
+                    </button>
+                  )}
+
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleCheck(sig, 'OK')}
+                      className="flex-1 min-h-[42px] rounded-lg bg-emerald-600/20 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-300 hover:text-white text-xs font-bold"
+                    >
+                      Marcar OK
+                    </button>
+                    <button
+                      onClick={() => handleCheck(sig, 'NOK')}
+                      className="flex-1 min-h-[42px] rounded-lg bg-rose-600/20 hover:bg-rose-600 border border-rose-500/40 text-rose-300 hover:text-white text-xs font-bold"
+                    >
+                      Marcar NOK
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ================== ANALOG: AI / AO ================== */}
+      {subTab === 'ANALOG' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* List */}
+          <div className="space-y-2">
+            {filterList(analogSignals).map((sig) => {
+              const r = readings[sig.id];
+              const selected = sig.id === selectedAnalogId;
+              return (
+                <button
+                  key={sig.id}
+                  onClick={() => setSelectedAnalogId(sig.id)}
+                  className={`w-full text-left rounded-xl border p-3 transition space-y-1 ${
+                    selected
+                      ? 'border-violet-400 bg-violet-950/25'
+                      : 'border-slate-800 bg-slate-900 hover:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-sm text-white truncate">{sig.tag}</span>
+                    <StatusBadge status={sig.check_status} />
+                  </div>
+                  <div className="flex items-center justify-between text-xs font-mono-ind">
+                    <span className="text-slate-400 flex items-center gap-1.5 flex-wrap">
+                      <span>{sig.io_type} · {sig.address} · {sig.plc_vendor}</span>
+                      <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
+                    </span>
+                    <span className={r?.fault ? 'text-rose-400 font-bold' : 'text-violet-300 font-bold'}>
+                      {r?.eng_value !== null && r?.eng_value !== undefined
+                        ? `${r.eng_value.toFixed(2)} ${sig.eng_unit}`
+                        : '-'}
+                    </span>
+                  </div>
+                  {r?.fault && (
+                    <div className="text-[11px] font-bold text-rose-400">
+                      ⚠ {r.fault === 'WIRE_BREAK' ? 'ROTURA DE HILO (< 4 mA)' : 'SATURACIÓN (> 20 mA)'}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Detail panel */}
+          <div className="lg:col-span-2">
+            {!selectedAnalog ? (
+              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center text-slate-500">
+                Selecciona una señal analógica.
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-xl font-extrabold text-white">{selectedAnalog.tag}</h2>
+                      <span className="rounded bg-slate-800 px-2 py-0.5 text-xs font-mono-ind text-violet-300">
+                        {selectedAnalog.io_type} · {selectedAnalog.plc_vendor.toUpperCase()}
+                      </span>
+                      <BusBadge busType={selectedAnalog.bus_type} node={selectedAnalog.bus_node_address} />
+                    </div>
+                    {selectedAnalog.device_model && (
+                      <div className="text-[11px] font-mono-ind text-cyan-300/90 mt-0.5">
+                        {selectedAnalog.bus_master ? `${selectedAnalog.bus_master} · ` : ''}
+                        {selectedAnalog.device_model}
+                        {selectedAnalog.bus_port_bit ? ` (${selectedAnalog.bus_port_bit})` : ''}
+                      </div>
+                    )}
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      {selectedAnalog.description} · Rango crudo{' '}
+                      <span className="font-mono-ind">
+                        {Math.round(selectedAnalog.raw_min)}–{Math.round(selectedAnalog.raw_max)}
+                      </span>{' '}
+                      · Escalado{' '}
+                      <span className="font-mono-ind">
+                        {selectedAnalog.eng_min}–{selectedAnalog.eng_max} {selectedAnalog.eng_unit}
+                      </span>
+                    </p>
+                  </div>
+                  <StatusBadge status={selectedAnalog.check_status} />
+                </div>
+
+                {/* Fault banner */}
+                {selectedReading?.fault && (
+                  <div className="rounded-xl border-2 border-rose-500 bg-rose-950/50 p-3 flex items-center gap-3 text-rose-200 font-bold text-sm">
+                    <ShieldAlert className="h-6 w-6 text-rose-400 shrink-0" />
+                    {selectedReading.fault === 'WIRE_BREAK'
+                      ? `ALERTA: Rotura de hilo o lazo abierto (${selectedReading.ma_value?.toFixed(2)} mA < ${selectedAnalog.wire_break_ma} mA)`
+                      : `ALERTA: Saturación / fuera de rango (${selectedReading.ma_value?.toFixed(2)} mA > 20 mA)`}
+                  </div>
+                )}
+
+                {/* Big numeric readouts */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono-ind">
+                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
+                    <div className="text-[10px] uppercase text-slate-400">Ingeniería</div>
+                    <div className="text-2xl font-black text-white">
+                      {selectedReading?.eng_value?.toFixed(2) ?? '-'}
+                      <span className="text-xs text-slate-400 ml-1">{selectedAnalog.eng_unit}</span>
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
+                    <div className="text-[10px] uppercase text-slate-400">Corriente</div>
+                    <div
+                      className={`text-2xl font-black ${
+                        selectedReading?.fault ? 'text-rose-400' : 'text-violet-300'
+                      }`}
+                    >
+                      {selectedReading?.ma_value?.toFixed(2) ?? '-'}
+                      <span className="text-xs text-slate-400 ml-1">mA</span>
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
+                    <div className="text-[10px] uppercase text-slate-400">Crudo PLC</div>
+                    <div className="text-2xl font-black text-sky-300">
+                      {selectedReading ? Math.round(selectedReading.raw_value) : '-'}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
+                    <div className="text-[10px] uppercase text-slate-400">Porcentaje</div>
+                    <div className="text-2xl font-black text-emerald-300">
+                      {selectedReading?.percent?.toFixed(1) ?? '-'}%
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live SVG Trend Chart (0..22 mA) */}
+                <AnalogTrendChart values={selectedHistory} />
+
+                {/* AO Setpoint control */}
+                {selectedAnalog.io_type === 'AO' && (
+                  <div className="rounded-xl border border-fuchsia-500/30 bg-fuchsia-950/15 p-3 space-y-2.5">
+                    <div className="text-xs font-bold uppercase tracking-wider text-fuchsia-300">
+                      Consigna Salida Analógica (AO)
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={Math.max(0, Math.min(100, selectedReading?.percent ?? 0))}
+                      onChange={(e) => handleWriteAO(selectedAnalog, 'percent', Number(e.target.value))}
+                      className="w-full accent-fuchsia-500"
+                    />
+                    <div className="grid grid-cols-5 gap-2">
+                      {[0, 25, 50, 75, 100].map((pct) => (
+                        <button
+                          key={pct}
+                          onClick={() => handleWriteAO(selectedAnalog, 'percent', pct)}
+                          className="min-h-[40px] rounded-lg border border-fuchsia-500/40 bg-slate-950 hover:bg-fuchsia-600/30 text-xs font-mono-ind font-bold text-fuchsia-200"
+                        >
+                          {pct}%
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 3-Point Linearity Verification */}
+                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                      Prueba de linealidad (0% / 50% / 100%)
+                    </div>
+                    {selectedAnalog.linearity_max_error_pct !== null && (
+                      <span
+                        className={`rounded px-2 py-0.5 font-mono-ind text-xs font-bold ${
+                          selectedAnalog.linearity_max_error_pct <= 1.0
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : 'bg-amber-500/20 text-amber-300'
+                        }`}
+                      >
+                        Error máx: {selectedAnalog.linearity_max_error_pct.toFixed(2)}% FS
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {(
+                      [
+                        { p: 0 as const, val: selectedAnalog.measured_0, ma: '4 mA' },
+                        { p: 50 as const, val: selectedAnalog.measured_50, ma: '12 mA' },
+                        { p: 100 as const, val: selectedAnalog.measured_100, ma: '20 mA' },
+                      ]
+                    ).map((item) => (
+                      <div key={item.p} className="rounded-lg border border-slate-800 bg-slate-900 p-2.5 text-center space-y-2">
+                        <div className="text-xs font-bold text-slate-400">
+                          {item.p}% ({item.ma})
+                        </div>
+                        <div className="font-mono-ind text-sm font-bold text-white">
+                          {item.val !== null ? `${item.val.toFixed(2)} ${selectedAnalog.eng_unit}` : '—'}
+                        </div>
+                        <button
+                          onClick={() => handleCaptureLinearity(selectedAnalog, item.p)}
+                          className="w-full min-h-[38px] rounded-lg bg-violet-600/30 hover:bg-violet-600 border border-violet-500/50 text-xs font-bold text-violet-200 hover:text-white"
+                        >
+                          Capturar
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => handleCheck(selectedAnalog, 'OK')}
+                    className="flex-1 min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm"
+                  >
+                    Marcar OK
+                  </button>
+                  <button
+                    onClick={() => handleCheck(selectedAnalog, 'NOK')}
+                    className="flex-1 min-h-[48px] rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm"
+                  >
+                    Marcar NOK
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AnalogTrendChart({ values }: { values: number[] }) {
+  const width = 600;
+  const height = 130;
+  const pad = 14;
+  const maxMa = 22;
+  const minMa = 0;
+
+  const yOf = (ma: number) =>
+    height - pad - ((Math.max(minMa, Math.min(maxMa, ma)) - minMa) / (maxMa - minMa)) * (height - pad * 2);
+
+  const points =
+    values.length > 1
+      ? values
+          .map((v, i) => {
+            const x = pad + (i / (values.length - 1)) * (width - pad * 2);
+            return `${x.toFixed(1)},${yOf(v).toFixed(1)}`;
+          })
+          .join(' ')
+      : '';
+
+  return (
+    <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
+      <div className="flex justify-between text-[10px] font-mono-ind text-slate-500 mb-1">
+        <span>TENDENCIA EN VIVO (0–22 mA)</span>
+        <span>4 mA / 20 mA límites nominales</span>
+      </div>
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-32">
+        {/* Reference lines: 4 mA and 20 mA */}
+        <line
+          x1={pad}
+          y1={yOf(20)}
+          x2={width - pad}
+          y2={yOf(20)}
+          stroke="#f59e0b"
+          strokeDasharray="5,5"
+          strokeOpacity="0.45"
+        />
+        <line
+          x1={pad}
+          y1={yOf(4)}
+          x2={width - pad}
+          y2={yOf(4)}
+          stroke="#f43f5e"
+          strokeDasharray="5,5"
+          strokeOpacity="0.5"
+        />
+        <line
+          x1={pad}
+          y1={yOf(12)}
+          x2={width - pad}
+          y2={yOf(12)}
+          stroke="#475569"
+          strokeDasharray="3,6"
+          strokeOpacity="0.4"
+        />
+        {points && (
+          <polyline
+            fill="none"
+            stroke="#a78bfa"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            points={points}
+          />
+        )}
+      </svg>
+    </div>
+  );
+}

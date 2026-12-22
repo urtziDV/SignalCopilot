@@ -1,0 +1,99 @@
+import io
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from openpyxl import load_workbook
+from PIL import Image
+
+from app.config import settings
+from app.main import app
+
+
+def test_api_demo_check_photo_reports_and_ws():
+    with TestClient(app) as client:
+        r_health = client.get("/api/health")
+        assert r_health.status_code == 200
+        assert r_health.json()["status"] == "ok"
+
+        # Seed demo project
+        r_demo = client.post("/api/projects/demo")
+        assert r_demo.status_code == 200
+        proj = r_demo.json()
+        pid = proj["id"]
+        assert proj["signal_count"] == 24
+
+        # List DI signals
+        r_sigs = client.get(f"/api/projects/{pid}/signals", params={"io_type": "DI"})
+        assert r_sigs.status_code == 200
+        dis = r_sigs.json()
+        assert len(dis) == 10
+        sig_id = dis[0]["id"]
+
+        # Mark one crossed & upload a test photo
+        r_chk = client.patch(
+            f"/api/signals/{sig_id}/check",
+            json={
+                "check_status": "CROSSED",
+                "crossed_with_tag": dis[1]["tag"],
+                "notes": "Hilos 101 y 102 intercambiados en borna X1",
+            },
+        )
+        assert r_chk.status_code == 200
+        assert r_chk.json()["check_status"] == "CROSSED"
+
+        img = Image.new("RGB", (64, 64), color=(220, 40, 40))
+        img_buf = io.BytesIO()
+        img.save(img_buf, format="PNG")
+        img_buf.seek(0)
+        r_photo = client.post(
+            f"/api/signals/{sig_id}/photo",
+            files={"file": ("test_wiring.png", img_buf.read(), "image/png")},
+        )
+        assert r_photo.status_code == 200
+        photo_url = r_photo.json()["photo_path"]
+        assert photo_url and photo_url.startswith("/uploads/")
+
+        # Summary reflects punch list
+        r_sum = client.get(f"/api/projects/{pid}/summary")
+        assert r_sum.status_code == 200
+        summary = r_sum.json()
+        assert summary["crossed_count"] >= 1
+        assert len(summary["punch_list"]) >= 1
+
+        # Excel report valid
+        r_xlsx = client.get(f"/api/projects/{pid}/reports/excel")
+        assert r_xlsx.status_code == 200
+        wb = load_workbook(io.BytesIO(r_xlsx.content))
+        assert "Resumen FAT" in wb.sheetnames
+        assert "Listado IO" in wb.sheetnames
+        assert "Analógicas" in wb.sheetnames
+        assert "Punch List" in wb.sheetnames
+        wb.close()
+
+        # PDF report valid
+        r_pdf = client.get(f"/api/projects/{pid}/reports/pdf")
+        assert r_pdf.status_code == 200
+        assert r_pdf.content.startswith(b"%PDF")
+
+        # WebSocket snapshot + live DI edge on toggle
+        with client.websocket_connect(f"/ws/live/{pid}") as ws:
+            snap = ws.receive_json()
+            assert snap["type"] == "snapshot"
+            assert str(sig_id) in snap["values"]
+
+            # Trigger mock DI toggle and wait for edge message
+            r_tog = client.post(f"/api/projects/{pid}/mock/di/{dis[4]['id']}", json={"action": "toggle"})
+            assert r_tog.status_code == 200
+            seen_edge = False
+            for _ in range(15):
+                msg = ws.receive_json()
+                if msg.get("type") == "di_edge" and msg["edge"]["signal_id"] == dis[4]["id"]:
+                    seen_edge = True
+                    break
+            assert seen_edge
+
+        # Cleanup uploaded test photo
+        fname = Path(photo_url).name
+        test_file = settings.UPLOADS_DIR / fname
+        if test_file.exists():
+            test_file.unlink()

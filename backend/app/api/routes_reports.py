@@ -1,0 +1,76 @@
+import re
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
+from app.db.database import get_db
+from app.db.models import CheckEvent, Project, Signal
+from app.schemas.control import ProjectSummaryResponse
+from app.services.report_generator import (
+    compute_project_summary,
+    generate_fat_excel,
+    generate_fat_pdf,
+)
+
+router = APIRouter(prefix="/api/projects/{project_id}", tags=["reports"])
+
+
+def _safe_filename(name: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_-]+", "_", name.strip()).strip("_")
+    return cleaned or "SignalPilot_FAT"
+
+
+async def _load_project_bundle(db: AsyncSession, project_id: int) -> tuple[Project, list[Signal], list[CheckEvent]]:
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    sig_res = await db.execute(
+        select(Signal).where(Signal.project_id == project_id).order_by(Signal.io_type, Signal.address, Signal.tag)
+    )
+    ev_res = await db.execute(
+        select(CheckEvent).where(CheckEvent.project_id == project_id).order_by(CheckEvent.created_at.desc())
+    )
+    return project, list(sig_res.scalars().all()), list(ev_res.scalars().all())
+
+
+@router.get("/summary", response_model=ProjectSummaryResponse)
+async def get_project_summary(
+    project_id: int,
+    db: AsyncSession = Depends(get_db),
+) -> ProjectSummaryResponse:
+    project, signals, events = await _load_project_bundle(db, project_id)
+    summary = compute_project_summary(project, signals, events)
+    return ProjectSummaryResponse(**summary)
+
+
+@router.get("/reports/excel")
+async def download_excel_report(
+    project_id: int,
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    project, signals, events = await _load_project_bundle(db, project_id)
+    data = generate_fat_excel(project, signals, events)
+    fname = f"FAT_{_safe_filename(project.name)}.xlsx"
+    return Response(
+        content=data,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
+
+
+@router.get("/reports/pdf")
+async def download_pdf_report(
+    project_id: int,
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    project, signals, events = await _load_project_bundle(db, project_id)
+    data = generate_fat_pdf(project, signals, events, settings.UPLOADS_DIR)
+    fname = f"FAT_{_safe_filename(project.name)}.pdf"
+    return Response(
+        content=data,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )

@@ -1,0 +1,456 @@
+export type IOType = 'DI' | 'DO' | 'AI' | 'AO';
+export type CheckStatus = 'PENDING' | 'OK' | 'NOK' | 'CROSSED';
+export type VendorType = 'siemens' | 'omron';
+export type DriverType = 'mock' | 'opcua' | 'siemens_s7' | 'omron_cip';
+export type BusType = 'HARDWIRED' | 'ASI' | 'IOLINK';
+
+export interface PLCConnection {
+  id: number;
+  project_id: number;
+  name: string;
+  driver_type: DriverType;
+  vendor: VendorType;
+  host: string;
+  port: number;
+  rack: number;
+  slot: number;
+  endpoint_url: string;
+  is_active: boolean;
+  config_json: string;
+}
+
+export interface Project {
+  id: number;
+  name: string;
+  description: string;
+  customer: string;
+  machine_code: string;
+  created_at: string;
+  updated_at: string;
+  connections: PLCConnection[];
+  signal_count: number;
+  checked_count: number;
+}
+
+export interface Signal {
+  id: number;
+  project_id: number;
+  tag: string;
+  address: string;
+  io_type: IOType;
+  data_type: string;
+  description: string;
+  cabinet: string;
+  module: string;
+  channel: string;
+  wire_number: string;
+  normal_state: 'NO' | 'NC';
+  plc_vendor: VendorType;
+  bus_type: BusType;
+  bus_master: string;
+  bus_node_address: string;
+  bus_port_bit: string;
+  device_model: string;
+  raw_min: number;
+  raw_max: number;
+  eng_min: number;
+  eng_max: number;
+  eng_unit: string;
+  wire_break_ma: number;
+  check_status: CheckStatus;
+  crossed_with_tag: string | null;
+  notes: string;
+  photo_path: string | null;
+  measured_0: number | null;
+  measured_50: number | null;
+  measured_100: number | null;
+  linearity_max_error_pct: number | null;
+  checked_at: string | null;
+  checked_by: string;
+}
+
+export interface LiveReading {
+  signal_id: number;
+  tag: string;
+  io_type: IOType;
+  raw_value: number;
+  bool_value: boolean | null;
+  eng_value: number | null;
+  ma_value: number | null;
+  percent: number | null;
+  fault: 'WIRE_BREAK' | 'SATURATION' | null;
+  timestamp: string;
+}
+
+export interface DIEdgeEvent {
+  signal_id: number;
+  tag: string;
+  edge: 'RISING' | 'FALLING';
+  from_value: boolean;
+  to_value: boolean;
+  toggles_3s: number;
+  chattering_hint: boolean;
+  timestamp: string;
+}
+
+export interface WatchdogLease {
+  signal_id: number;
+  mode: 'pulse' | 'hold';
+  owner_client_id: string;
+  remaining_ms: number;
+  duration_ms: number;
+}
+
+export interface MockCrossWire {
+  source_signal_id: number;
+  source_tag: string;
+  target_signal_id: number;
+  target_tag: string;
+}
+
+export interface MockChattering {
+  signal_id: number;
+  tag: string;
+  hz: number;
+}
+
+export interface MockCylinder {
+  do_extend_id: number;
+  do_extend_tag: string;
+  di_retracted_id: number;
+  di_retracted_tag: string;
+  di_extended_id: number;
+  di_extended_tag: string;
+  travel_time_sec: number;
+  inverted_sensors: boolean;
+  position: number;
+}
+
+export interface MockSimState {
+  noise_enabled: boolean;
+  asi_address_zero?: boolean;
+  asi_faults?: Array<{ master: string; node: string; status: string }>;
+  iolink_faults?: Array<{ master: string; port: string; status: string; event_code: string; event_text: string }>;
+  cross_wires: MockCrossWire[];
+  chattering: MockChattering[];
+  cylinders: MockCylinder[];
+}
+
+export interface ConnectionTestResult {
+  driver_type: DriverType;
+  vendor: VendorType;
+  library_available: boolean;
+  tcp: { reachable: boolean; host: string; port: number; latency_ms: number; error: string | null };
+  driver_health: {
+    driver_type: string;
+    connected: boolean;
+    latency_ms: number;
+    last_error: string | null;
+    extra: Record<string, unknown>;
+  };
+}
+
+export interface NCRestReport {
+  total_nc: number;
+  healthy_count: number;
+  fault_count: number;
+  all_ok: boolean;
+  checked_at: string;
+  items: Array<{
+    signal_id: number;
+    tag: string;
+    address: string;
+    description: string;
+    cabinet: string;
+    wire_number: string;
+    bus_type: BusType;
+    bus_node_address: string;
+    live_value: boolean | null;
+    healthy: boolean;
+  }>;
+}
+
+export interface ChatteringReport {
+  window_sec: number;
+  min_toggles: number;
+  count: number;
+  checked_at: string;
+  items: Array<{
+    signal_id: number;
+    tag: string;
+    address: string;
+    cabinet: string;
+    bus_type: BusType;
+    bus_node_address: string;
+    description: string;
+    toggles: number;
+    hz: number;
+    severity: 'WARNING' | 'CRITICAL';
+  }>;
+}
+
+export interface FieldbusDiagnostics {
+  asi: {
+    total_slaves: number;
+    fault_count: number;
+    address_zero_detected: boolean;
+    slaves: Array<{
+      master: string;
+      node: string;
+      device_model: string;
+      status: 'OK' | 'MISSING' | 'PERIPHERAL_FAULT' | 'CONFIG_ERROR';
+      signals: Array<{
+        signal_id: number;
+        tag: string;
+        address: string;
+        io_type: IOType;
+        bus_port_bit: string;
+        bool_value: boolean | null;
+        check_status: CheckStatus;
+      }>;
+    }>;
+  };
+  iolink: {
+    total_ports: number;
+    fault_count: number;
+    ports: Array<{
+      master: string;
+      port: string;
+      device_model: string;
+      mode: string;
+      status: 'OPERATE' | 'NO_DEVICE' | 'WRONG_DEVICE' | 'EVENT_WARNING';
+      event_code: string;
+      event_text: string;
+      signals: Array<{
+        signal_id: number;
+        tag: string;
+        address: string;
+        io_type: IOType;
+        bus_port_bit: string;
+        bool_value: boolean | null;
+        eng_value: number | null;
+        eng_unit: string;
+        ma_value: number | null;
+        fault: string | null;
+        check_status: CheckStatus;
+      }>;
+    }>;
+  };
+  checked_at: string;
+}
+
+export interface ActuatorItem {
+  id: number;
+  project_id: number;
+  name: string;
+  actuator_type: 'cylinder_single' | 'cylinder_double';
+  do_extend_id: number;
+  do_extend_tag: string | null;
+  do_retract_id: number | null;
+  do_retract_tag: string | null;
+  di_retracted_id: number | null;
+  di_retracted_tag: string | null;
+  di_extended_id: number | null;
+  di_extended_tag: string | null;
+  timeout_sec: number;
+  last_extend_ms: number | null;
+  last_retract_ms: number | null;
+  last_result: string;
+  last_message: string;
+  last_tested_at: string | null;
+}
+
+export interface InterlockEvalNode {
+  id: string;
+  label: string;
+  op?: 'AND' | 'OR';
+  passing: boolean;
+  children?: InterlockEvalNode[];
+  signal_id?: number;
+  tag?: string;
+  address?: string;
+  bus_type?: BusType;
+  bus_node_address?: string;
+  expected_value?: boolean;
+  actual_value?: boolean | null;
+}
+
+export interface InterlockTreeItem {
+  id: number;
+  project_id: number;
+  name: string;
+  description: string;
+  tree: Record<string, unknown>;
+}
+
+export interface InterlockEvalResult {
+  id: number;
+  name: string;
+  description: string;
+  root: InterlockEvalNode;
+  can_start: boolean;
+  blocking_count: number;
+  blocking_signals: InterlockEvalNode[];
+  evaluated_at: string;
+}
+
+export interface AuditFinding {
+  severity: 'CRITICAL' | 'WARNING' | 'INFO';
+  category: string;
+  tag: string;
+  address: string;
+  locations: string[];
+  message: string;
+}
+
+export interface AuditReport {
+  id: number;
+  source_type: string;
+  filename: string;
+  format?: string;
+  summary: {
+    total_findings: number;
+    critical: number;
+    warning: number;
+    info: number;
+    by_category: Record<string, number>;
+    [k: string]: unknown;
+  };
+  findings: AuditFinding[];
+  created_at: string;
+}
+
+export interface ImportPreview {
+  filename: string;
+  detected_profile: string;
+  detected_vendor: VendorType;
+  total_rows: number;
+  headers: string[];
+  suggested_mapping: Record<string, string | null>;
+  sample_rows: Record<string, string>[];
+  parsed_preview: Record<string, unknown>[];
+  sheet_names: string[];
+  active_sheet: string | null;
+  is_resumen_workbook: boolean;
+}
+
+export interface ResumenPreview {
+  filename: string;
+  format: string;
+  sheet_count: number;
+  plc_detected: {
+    host: string;
+    vendor: VendorType;
+    model: string;
+    name: string;
+    tag: string;
+    port: number;
+  } | null;
+  asi_gateways: Array<{
+    port: string;
+    name: string;
+    ip: string;
+    equipo: string;
+    fabricante: string;
+    referencia: string;
+    tag: string;
+  }>;
+  in_count: number;
+  out_count: number;
+  total_signals: number;
+  spares_skipped: number;
+  asi_enriched: number;
+  elements_summary: {
+    ev: number;
+    mot: number;
+    puerta: number;
+  };
+  ev_sample: Array<{ num: string; name: string; description: string; tag: string }>;
+  mot_sample: Array<{ num: string; name: string; description: string; tag: string }>;
+  preview_signals: Array<Record<string, unknown>>;
+}
+
+export interface ResumenCommitResponse {
+  imported: number;
+  updated: number;
+  skipped: number;
+  spares_skipped: number;
+  total_project_signals: number;
+  asi_enriched: number;
+  plc_detected: ResumenPreview['plc_detected'];
+  elements_summary: ResumenPreview['elements_summary'];
+}
+
+export interface SampleFileInfo {
+  filename: string;
+  label: string;
+  description: string;
+  size: number;
+}
+
+export interface IOTypeStats {
+  total: number;
+  ok: number;
+  nok: number;
+  crossed: number;
+  pending: number;
+  progress_pct: number;
+}
+
+export interface ProjectSummary {
+  project_id: number;
+  project_name: string;
+  customer: string;
+  machine_code: string;
+  total_signals: number;
+  ok_count: number;
+  nok_count: number;
+  crossed_count: number;
+  pending_count: number;
+  progress_pct: number;
+  by_type: Record<IOType, IOTypeStats>;
+  punch_list: Array<{
+    signal_id: number;
+    tag: string;
+    address: string;
+    io_type: IOType;
+    cabinet: string;
+    module: string;
+    channel: string;
+    wire_number: string;
+    check_status: CheckStatus;
+    crossed_with_tag: string | null;
+    notes: string;
+    photo_path: string | null;
+    checked_at: string | null;
+  }>;
+  analog_summary: Array<{
+    signal_id: number;
+    tag: string;
+    address: string;
+    io_type: IOType;
+    plc_vendor: VendorType;
+    raw_range: string;
+    eng_range: string;
+    measured_0: number | null;
+    measured_50: number | null;
+    measured_100: number | null;
+    linearity_max_error_pct: number | null;
+    check_status: CheckStatus;
+  }>;
+  recent_events: Array<{
+    id: number;
+    event_type: string;
+    signal_id: number | null;
+    message: string;
+    photo_path: string | null;
+    created_at: string;
+  }>;
+}
+
+export interface NetworkInfo {
+  hostname: string;
+  port: number;
+  addresses: string[];
+  urls: string[];
+}

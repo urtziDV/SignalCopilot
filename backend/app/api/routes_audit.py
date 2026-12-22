@@ -1,0 +1,117 @@
+import json
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
+from app.db.database import get_db
+from app.db.models import AuditRun, Project, Signal
+from app.services.offline_auditor import audit_plc_xml, compare_with_eplan
+
+router = APIRouter(prefix="/api", tags=["audit"])
+
+
+@router.get("/audit/samples")
+async def list_audit_samples() -> list[dict]:
+    meta = {
+        "tia_portal_program_sample.xml": ("TIA Portal XML", "Programa Openness con doble bobina y tag no declarado"),
+        "sysmac_plcopen_sample.xml": ("Sysmac PLCopen XML", "Bloque ST/LD Omron con doble escritura"),
+        "eplan_signals_example.xlsx": ("Eplan Eléctrico (.xlsx)", "Listado eléctrico para cruzar contra el proyecto"),
+    }
+    out = []
+    if settings.SAMPLES_DIR.exists():
+        for p in sorted(settings.SAMPLES_DIR.iterdir()):
+            if p.name in meta and p.is_file():
+                label, desc = meta[p.name]
+                out.append({"filename": p.name, "label": label, "description": desc, "size": p.stat().st_size})
+    return out
+
+
+@router.get("/audit/samples/{filename}")
+async def download_audit_sample(filename: str):
+    safe = Path(filename).name
+    target = settings.SAMPLES_DIR / safe
+    if not target.exists() or not target.is_file():
+        raise HTTPException(status_code=404, detail="Archivo de ejemplo no encontrado")
+    return FileResponse(path=target, filename=safe)
+
+
+@router.post("/projects/{project_id}/audit/xml")
+async def run_xml_audit(
+    project_id: int,
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    sig_res = await db.execute(select(Signal).where(Signal.project_id == project_id))
+    signals = list(sig_res.scalars().all())
+    content = await file.read()
+    try:
+        report = audit_plc_xml(file.filename or "program.xml", content, signals)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"No se pudo analizar el XML: {exc}")
+
+    run = AuditRun(
+        project_id=project_id,
+        source_type=report["source_type"],
+        filename=report["filename"],
+        summary_json=json.dumps(report["summary"]),
+        findings_json=json.dumps(report["findings"]),
+    )
+    db.add(run)
+    await db.commit()
+    await db.refresh(run)
+    return {"id": run.id, "created_at": run.created_at.isoformat(), **report}
+
+
+@router.post("/projects/{project_id}/audit/eplan")
+async def run_eplan_compare(
+    project_id: int,
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    sig_res = await db.execute(select(Signal).where(Signal.project_id == project_id))
+    signals = list(sig_res.scalars().all())
+    content = await file.read()
+    try:
+        report = compare_with_eplan(file.filename or "eplan.xlsx", content, signals)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"No se pudo comparar con Eplan: {exc}")
+
+    run = AuditRun(
+        project_id=project_id,
+        source_type=report["source_type"],
+        filename=report["filename"],
+        summary_json=json.dumps(report["summary"]),
+        findings_json=json.dumps(report["findings"]),
+    )
+    db.add(run)
+    await db.commit()
+    await db.refresh(run)
+    return {"id": run.id, "created_at": run.created_at.isoformat(), **report}
+
+
+@router.get("/projects/{project_id}/audit/history")
+async def list_audit_history(project_id: int, db: AsyncSession = Depends(get_db)) -> list[dict]:
+    res = await db.execute(
+        select(AuditRun).where(AuditRun.project_id == project_id).order_by(AuditRun.created_at.desc()).limit(25)
+    )
+    return [
+        {
+            "id": r.id,
+            "source_type": r.source_type,
+            "filename": r.filename,
+            "summary": json.loads(r.summary_json),
+            "findings": json.loads(r.findings_json),
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in res.scalars().all()
+    ]

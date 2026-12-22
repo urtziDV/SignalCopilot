@@ -1,0 +1,140 @@
+import logging
+from dataclasses import dataclass
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.models import PLCConnection, Signal
+from app.drivers.base import PLCDriver, SignalSpec
+from app.drivers.mock_driver import MockPLCDriver
+from app.drivers.omron_cip_driver import OmronCipDriver
+from app.drivers.opcua_driver import OpcUaDriver
+from app.drivers.siemens_s7_driver import SiemensS7Driver
+from app.services.polling_engine import PollingEngine
+from app.services.safety_watchdog import SafetyWatchdog
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class ProjectRuntime:
+    project_id: int
+    driver: PLCDriver
+    polling: PollingEngine
+
+
+def signal_model_to_spec(sig: Signal) -> SignalSpec:
+    return SignalSpec(
+        id=sig.id,
+        tag=sig.tag,
+        address=sig.address,
+        io_type=sig.io_type,
+        data_type=sig.data_type,
+        normal_state=sig.normal_state,
+        plc_vendor=sig.plc_vendor,
+        raw_min=sig.raw_min,
+        raw_max=sig.raw_max,
+        eng_min=sig.eng_min,
+        eng_max=sig.eng_max,
+        eng_unit=sig.eng_unit,
+        wire_break_ma=sig.wire_break_ma,
+    )
+
+
+class RuntimeRegistry:
+    """Manages active PLCDriver + PollingEngine instances per project and shared SafetyWatchdog."""
+
+    def __init__(self) -> None:
+        self._runtimes: dict[int, ProjectRuntime] = {}
+        self.watchdog = SafetyWatchdog(
+            driver_resolver=self.get_driver,
+            all_do_ids_resolver=self.get_do_ids,
+            on_state_change=self._broadcast_watchdog_state,
+        )
+
+    def get_runtime(self, project_id: int) -> ProjectRuntime | None:
+        return self._runtimes.get(project_id)
+
+    def get_driver(self, project_id: int) -> PLCDriver | None:
+        rt = self._runtimes.get(project_id)
+        return rt.driver if rt is not None else None
+
+    def get_do_ids(self, project_id: int) -> list[int]:
+        rt = self._runtimes.get(project_id)
+        if rt is None:
+            return []
+        if isinstance(rt.driver, MockPLCDriver):
+            return rt.driver.get_do_ids()
+        return [sid for sid, r in rt.polling.last_readings.items() if r.io_type == "DO"]
+
+    async def _broadcast_watchdog_state(self, project_id: int, leases: list[dict]) -> None:
+        rt = self._runtimes.get(project_id)
+        if rt is not None:
+            await rt.polling.broadcast(
+                {
+                    "type": "watchdog_state",
+                    "project_id": project_id,
+                    "leases": leases,
+                }
+            )
+
+    def _build_driver(self, project_id: int, conn: PLCConnection | None) -> PLCDriver:
+        if conn is None or conn.driver_type == "mock":
+            return MockPLCDriver(project_id=project_id)
+        if conn.driver_type == "opcua":
+            endpoint = conn.endpoint_url or f"opc.tcp://{conn.host}:{conn.port or 4840}"
+            return OpcUaDriver(endpoint_url=endpoint, vendor=conn.vendor)
+        if conn.driver_type == "siemens_s7":
+            return SiemensS7Driver(
+                host=conn.host,
+                rack=conn.rack,
+                slot=conn.slot,
+                port=conn.port or 102,
+            )
+        if conn.driver_type == "omron_cip":
+            return OmronCipDriver(host=conn.host, port=conn.port or 44818)
+        logger.warning("Unknown driver_type '%s' for project %s; using MockPLCDriver", conn.driver_type, project_id)
+        return MockPLCDriver(project_id=project_id)
+
+    async def ensure_runtime(self, project_id: int, db: AsyncSession) -> ProjectRuntime:
+        rt = self._runtimes.get(project_id)
+        if rt is None:
+            conn_result = await db.execute(
+                select(PLCConnection).where(PLCConnection.project_id == project_id, PLCConnection.is_active.is_(True))
+            )
+            conn = conn_result.scalars().first()
+            driver = self._build_driver(project_id, conn)
+            try:
+                await driver.connect()
+            except Exception as exc:
+                # Keep runtime alive with connected=False so polling retries with backoff.
+                logger.warning("Initial connect failed for project %s (%s): %s", project_id, driver.driver_type, exc)
+            polling = PollingEngine(project_id=project_id, driver=driver)
+            rt = ProjectRuntime(project_id=project_id, driver=driver, polling=polling)
+            self._runtimes[project_id] = rt
+
+        await self.sync_project_signals(project_id, db)
+        await rt.polling.start()
+        return rt
+
+    async def sync_project_signals(self, project_id: int, db: AsyncSession) -> None:
+        rt = self._runtimes.get(project_id)
+        if rt is None:
+            return
+        result = await db.execute(select(Signal).where(Signal.project_id == project_id).order_by(Signal.id))
+        signals = list(result.scalars().all())
+        rt.driver.sync_signals([signal_model_to_spec(s) for s in signals])
+
+    async def stop_project(self, project_id: int) -> None:
+        rt = self._runtimes.pop(project_id, None)
+        if rt is not None:
+            await rt.polling.stop()
+            await rt.driver.disconnect()
+
+    async def shutdown_all(self) -> None:
+        await self.watchdog.stop()
+        for pid in list(self._runtimes.keys()):
+            await self.stop_project(pid)
+
+
+registry = RuntimeRegistry()

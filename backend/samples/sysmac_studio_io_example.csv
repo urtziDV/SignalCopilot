@@ -1,0 +1,13 @@
+Name,Data Type,AT,Retain,Network Publish,Comment
+DI_ESTOP_MAIN,BOOL,I_ESTOP_MAIN,FALSE,Public,Seta emergencia principal (NC)
+DI_PRESS_AIR_OK,BOOL,I_PRESS_AIR_OK,FALSE,Public,Presostato aire mínimo 5 bar (NC)
+DI_PHOTO_ENTRY,BOOL,I_PHOTO_ENTRY,FALSE,Public,Fotocélula entrada producto
+DI_BTN_START,BOOL,I_BTN_START,FALSE,Public,Pulsador marcha pupitre
+DI_PUSHER_RET,BOOL,I_PUSHER_RET,FALSE,Public,Cilindro empujador retraído
+DI_PUSHER_EXT,BOOL,I_PUSHER_EXT,FALSE,Public,Cilindro empujador avanzado
+DO_CONVEYOR_KM1,BOOL,Q_CONVEYOR_KM1,FALSE,Public,Contactor cinta transportadora
+DO_PUSHER_YV1,BOOL,Q_PUSHER_YV1,FALSE,Public,Electroválvula empujador
+DO_ALARM_HORN,BOOL,Q_ALARM_HORN,FALSE,Public,Sirena aviso alarma
+AI_FLOW_COOL,INT,NX_AD_CH01,FALSE,Public,Caudal refrigeración 4-20 mA (0-50 L/min)
+AI_LEVEL_TANK,INT,NX_AD_CH02,FALSE,Public,Nivel depósito principal 4-20 mA (0-100 %)
+AO_VALVE_PROP,INT,NX_DA_CH01,FALSE,Public,Válvula proporcional salida 4-20 mA

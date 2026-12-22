@@ -1,0 +1,282 @@
+import socket
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
+from app.db.database import get_db
+from app.db.models import PLCConnection, Project
+from app.drivers.network_diag import check_tcp_port, extract_host_port
+from app.drivers.registry import registry
+from app.drivers.omron_cip_driver import HAS_PYCOMM3
+from app.drivers.opcua_driver import HAS_ASYNCUA
+from app.drivers.siemens_s7_driver import HAS_SNAP7
+from app.schemas.project import (
+    NetworkInfo,
+    PLCConnectionCreate,
+    PLCConnectionRead,
+    ProjectCreate,
+    ProjectRead,
+    ProjectUpdate,
+)
+from app.services.demo_seed import seed_demo_project
+
+router = APIRouter(prefix="/api", tags=["projects"])
+
+
+def _project_to_read(project: Project) -> ProjectRead:
+    total = len(project.signals)
+    checked = sum(1 for s in project.signals if s.check_status != "PENDING")
+    return ProjectRead(
+        id=project.id,
+        name=project.name,
+        description=project.description,
+        customer=project.customer,
+        machine_code=project.machine_code,
+        created_at=project.created_at,
+        updated_at=project.updated_at,
+        connections=[PLCConnectionRead.model_validate(c) for c in project.connections],
+        signal_count=total,
+        checked_count=checked,
+    )
+
+
+def _local_ipv4_addresses() -> list[str]:
+    ips: set[str] = set()
+    try:
+        hostname = socket.gethostname()
+        for info in socket.getaddrinfo(hostname, None, socket.AF_INET):
+            ip = info[4][0]
+            if not ip.startswith("127.") and not ip.startswith("169.254."):
+                ips.add(ip)
+    except OSError:
+        pass
+    if not ips:
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.settimeout(0.2)
+            sock.connect(("8.8.8.8", 80))
+            ip = sock.getsockname()[0]
+            if not ip.startswith("127."):
+                ips.add(ip)
+            sock.close()
+        except OSError:
+            pass
+    ordered = sorted(ips)
+    if not ordered:
+        ordered = ["127.0.0.1"]
+    return ordered
+
+
+@router.get("/health")
+async def health_check() -> dict:
+    return {
+        "status": "ok",
+        "app": settings.APP_NAME,
+        "version": settings.APP_VERSION,
+    }
+
+
+@router.get("/system/network-info", response_model=NetworkInfo)
+async def get_network_info() -> NetworkInfo:
+    ips = _local_ipv4_addresses()
+    urls = [f"http://{ip}:{settings.PORT}" for ip in ips]
+    return NetworkInfo(
+        hostname=socket.gethostname(),
+        port=settings.PORT,
+        addresses=ips,
+        urls=urls,
+    )
+
+
+@router.get("/projects", response_model=list[ProjectRead])
+async def list_projects(db: AsyncSession = Depends(get_db)) -> list[ProjectRead]:
+    result = await db.execute(select(Project).order_by(Project.updated_at.desc()))
+    projects = result.scalars().all()
+    return [_project_to_read(p) for p in projects]
+
+
+@router.post("/projects", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)
+async def create_project(payload: ProjectCreate, db: AsyncSession = Depends(get_db)) -> ProjectRead:
+    project = Project(
+        name=payload.name.strip(),
+        description=payload.description,
+        customer=payload.customer,
+        machine_code=payload.machine_code,
+    )
+    db.add(project)
+    await db.flush()
+
+    conn_data = payload.connection or PLCConnectionCreate()
+    conn = PLCConnection(
+        project_id=project.id,
+        **conn_data.model_dump(),
+    )
+    db.add(conn)
+    await db.commit()
+    await db.refresh(project)
+    await registry.ensure_runtime(project.id, db)
+    return _project_to_read(project)
+
+
+@router.post("/projects/demo", response_model=ProjectRead)
+async def create_or_load_demo_project(
+    force_new: bool = False,
+    db: AsyncSession = Depends(get_db),
+) -> ProjectRead:
+    project = await seed_demo_project(db, force_new=force_new)
+    await db.refresh(project)
+    return _project_to_read(project)
+
+
+@router.get("/projects/{project_id}", response_model=ProjectRead)
+async def get_project(project_id: int, db: AsyncSession = Depends(get_db)) -> ProjectRead:
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    return _project_to_read(project)
+
+
+@router.patch("/projects/{project_id}", response_model=ProjectRead)
+async def update_project(
+    project_id: int,
+    payload: ProjectUpdate,
+    db: AsyncSession = Depends(get_db),
+) -> ProjectRead:
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    for field, value in payload.model_dump(exclude_none=True).items():
+        setattr(project, field, value)
+    await db.commit()
+    await db.refresh(project)
+    return _project_to_read(project)
+
+
+@router.delete("/projects/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_project(project_id: int, db: AsyncSession = Depends(get_db)) -> None:
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    await registry.stop_project(project_id)
+    await db.delete(project)
+    await db.commit()
+
+
+@router.post("/projects/{project_id}/connections", response_model=PLCConnectionRead)
+async def upsert_connection(
+    project_id: int,
+    payload: PLCConnectionCreate,
+    db: AsyncSession = Depends(get_db),
+) -> PLCConnectionRead:
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    res = await db.execute(select(PLCConnection).where(PLCConnection.project_id == project_id))
+    existing = res.scalars().first()
+    if existing is not None:
+        for k, v in payload.model_dump().items():
+            setattr(existing, k, v)
+        conn = existing
+    else:
+        conn = PLCConnection(project_id=project_id, **payload.model_dump())
+        db.add(conn)
+    await db.commit()
+    await db.refresh(conn)
+    await registry.stop_project(project_id)
+    await registry.ensure_runtime(project_id, db)
+    return PLCConnectionRead.model_validate(conn)
+
+
+@router.get("/projects/{project_id}/driver-health")
+async def get_driver_health(project_id: int, db: AsyncSession = Depends(get_db)) -> dict:
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    rt = await registry.ensure_runtime(project_id, db)
+    h = rt.driver.health()
+    caps = rt.driver.capabilities()
+    return {
+        "driver_type": h.driver_type,
+        "connected": h.connected,
+        "latency_ms": h.latency_ms,
+        "last_error": h.last_error,
+        "last_read_at": h.last_read_at.isoformat() if h.last_read_at else None,
+        "extra": h.extra,
+        "capabilities": {
+            "can_write_do": caps.can_write_do,
+            "can_write_ao": caps.can_write_ao,
+            "can_simulate": caps.can_simulate,
+            "supports_symbolic_tags": caps.supports_symbolic_tags,
+        },
+    }
+
+
+def _driver_lib_available(driver_type: str) -> bool:
+    if driver_type == "mock":
+        return True
+    if driver_type == "opcua":
+        return HAS_ASYNCUA
+    if driver_type == "siemens_s7":
+        return HAS_SNAP7
+    if driver_type == "omron_cip":
+        return HAS_PYCOMM3
+    return False
+
+
+@router.post("/projects/{project_id}/connection/test")
+async def test_project_connection(project_id: int, db: AsyncSession = Depends(get_db)) -> dict:
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    res = await db.execute(select(PLCConnection).where(PLCConnection.project_id == project_id))
+    conn = res.scalars().first()
+    driver_type = conn.driver_type if conn else "mock"
+    vendor = conn.vendor if conn else "siemens"
+    lib_ok = _driver_lib_available(driver_type)
+
+    if driver_type == "mock":
+        tcp = {"reachable": True, "host": "127.0.0.1", "port": 0, "latency_ms": 0.5, "error": None}
+    else:
+        host, port = extract_host_port(
+            conn.host if conn else "127.0.0.1",
+            conn.port if conn else 102,
+            conn.endpoint_url if conn else "",
+            driver_type,
+        )
+        tcp = await check_tcp_port(host, port, timeout_sec=2.0)
+
+    rt = await registry.ensure_runtime(project_id, db)
+    h = rt.driver.health()
+    return {
+        "driver_type": driver_type,
+        "vendor": vendor,
+        "library_available": lib_ok,
+        "tcp": tcp,
+        "driver_health": {
+            "driver_type": h.driver_type,
+            "connected": h.connected,
+            "latency_ms": h.latency_ms,
+            "last_error": h.last_error,
+            "extra": h.extra,
+        },
+    }
+
+
+@router.post("/projects/{project_id}/connection/reconnect")
+async def reconnect_project_driver(project_id: int, db: AsyncSession = Depends(get_db)) -> dict:
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    await registry.stop_project(project_id)
+    rt = await registry.ensure_runtime(project_id, db)
+    h = rt.driver.health()
+    return {
+        "driver_type": h.driver_type,
+        "connected": h.connected,
+        "latency_ms": h.latency_ms,
+        "last_error": h.last_error,
+        "last_read_at": h.last_read_at.isoformat() if h.last_read_at else None,
+        "extra": h.extra,
+    }

@@ -1,0 +1,80 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.api import (
+    routes_audit,
+    routes_diagnostics,
+    routes_io_control,
+    routes_mock,
+    routes_projects,
+    routes_reports,
+    routes_signals,
+    ws_live,
+)
+from app.config import settings
+from app.db.database import init_db
+from app.drivers.registry import registry
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    await init_db()
+    await registry.watchdog.start()
+    try:
+        yield
+    finally:
+        await registry.shutdown_all()
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    version=settings.APP_VERSION,
+    description="Industrial PLC commissioning, I/O check, diagnostics, and FAT/SAT reporting tool.",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# API and WebSocket routers
+app.include_router(routes_projects.router)
+app.include_router(routes_signals.router)
+app.include_router(routes_io_control.router)
+app.include_router(routes_mock.router)
+app.include_router(routes_diagnostics.router)
+app.include_router(routes_audit.router)
+app.include_router(routes_reports.router)
+app.include_router(ws_live.router)
+
+# Static uploads for field photos
+settings.UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=str(settings.UPLOADS_DIR)), name="uploads")
+
+
+# Optional SPA serving when frontend is built
+@app.get("/{full_path:path}", include_in_schema=False)
+async def serve_spa(full_path: str):
+    if full_path.startswith(("api/", "ws/", "uploads/")):
+        raise HTTPException(status_code=404, detail="Not found")
+    dist_dir = settings.FRONTEND_DIST_DIR
+    index_file = dist_dir / "index.html"
+    if not index_file.exists():
+        return {
+            "app": settings.APP_NAME,
+            "version": settings.APP_VERSION,
+            "message": "Backend running. Build frontend (npm run build) to serve the web UI here.",
+        }
+    if full_path:
+        candidate = (dist_dir / full_path).resolve()
+        if str(candidate).startswith(str(dist_dir.resolve())) and candidate.is_file():
+            return FileResponse(candidate)
+    return FileResponse(index_file)

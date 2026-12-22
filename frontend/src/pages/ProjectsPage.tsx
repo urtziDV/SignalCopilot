@@ -1,0 +1,529 @@
+import { useState } from 'react';
+import {
+  Activity,
+  Cpu,
+  Plus,
+  Rocket,
+  Trash2,
+  CheckCircle2,
+  Database,
+  PlugZap,
+  RefreshCw,
+  Settings2,
+} from 'lucide-react';
+import { api } from '../api/client';
+import { useProjectStore, useUiStore } from '../store/stores';
+import type { ConnectionTestResult, DriverType, Project, VendorType } from '../types';
+
+export function ProjectsPage() {
+  const { projects, activeProjectId, setActiveProject, fetchProjects, loadDemo, loading } =
+    useProjectStore();
+  const { setActiveTab, showToast } = useUiStore();
+
+  const [name, setName] = useState('');
+  const [customer, setCustomer] = useState('');
+  const [machineCode, setMachineCode] = useState('');
+  const [vendor, setVendor] = useState<VendorType>('siemens');
+  const [driverType, setDriverType] = useState<DriverType>('mock');
+  const [host, setHost] = useState('192.168.0.1');
+  const [showForm, setShowForm] = useState(false);
+
+  // Connection editor state
+  const [editingProj, setEditingProj] = useState<Project | null>(null);
+  const [cDriver, setCDriver] = useState<DriverType>('mock');
+  const [cVendor, setCVendor] = useState<VendorType>('siemens');
+  const [cHost, setCHost] = useState('192.168.0.1');
+  const [cPort, setCPort] = useState(102);
+  const [cRack, setCRack] = useState(0);
+  const [cSlot, setCSlot] = useState(1);
+  const [cEndpoint, setCEndpoint] = useState('');
+  const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
+  const [busyConn, setBusyConn] = useState(false);
+
+  const openConnEditor = (p: Project) => {
+    const conn = p.connections[0];
+    setEditingProj(p);
+    setCDriver((conn?.driver_type || 'mock') as DriverType);
+    setCVendor((conn?.vendor || 'siemens') as VendorType);
+    setCHost(conn?.host || '192.168.0.1');
+    setCPort(conn?.port || 102);
+    setCRack(conn?.rack ?? 0);
+    setCSlot(conn?.slot ?? 1);
+    setCEndpoint(conn?.endpoint_url || `opc.tcp://${conn?.host || '192.168.0.1'}:4840`);
+    setTestResult(null);
+  };
+
+  const saveConnection = async () => {
+    if (!editingProj) return;
+    setBusyConn(true);
+    try {
+      await api.upsertConnection(editingProj.id, {
+        name: `PLC ${cVendor.toUpperCase()} (${cDriver})`,
+        driver_type: cDriver,
+        vendor: cVendor,
+        host: cHost,
+        port: cPort,
+        rack: cRack,
+        slot: cSlot,
+        endpoint_url: cEndpoint,
+      });
+      await fetchProjects();
+      showToast('Conexión PLC actualizada y driver reiniciado', 'ok');
+    } catch (e) {
+      showToast(`Error: ${(e as Error).message}`, 'error');
+    } finally {
+      setBusyConn(false);
+    }
+  };
+
+  const handleTestConn = async (pid: number) => {
+    setBusyConn(true);
+    try {
+      const res = await api.testConnection(pid);
+      setTestResult(res);
+      showToast(
+        res.tcp.reachable
+          ? `TCP OK (${res.tcp.latency_ms} ms)`
+          : `Sin respuesta TCP: ${res.tcp.error || 'timeout'}`,
+        res.tcp.reachable ? 'ok' : 'warn',
+      );
+    } catch (e) {
+      showToast(`Error: ${(e as Error).message}`, 'error');
+    } finally {
+      setBusyConn(false);
+    }
+  };
+
+  const handleReconnect = async (pid: number) => {
+    setBusyConn(true);
+    try {
+      await api.reconnectDriver(pid);
+      showToast('Reconexión solicitada al driver', 'info');
+    } finally {
+      setBusyConn(false);
+    }
+  };
+
+  const handleLoadDemo = async () => {
+    try {
+      const p = await loadDemo();
+      showToast(`Proyecto demo listo: ${p.name}`, 'ok');
+      setActiveTab('iocheck');
+    } catch (e) {
+      showToast(`Error cargando demo: ${(e as Error).message}`, 'error');
+    }
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    try {
+      const proj = await api.createProject({
+        name: name.trim(),
+        customer: customer.trim(),
+        machine_code: machineCode.trim(),
+        connection: {
+          name: `PLC ${vendor.toUpperCase()}`,
+          driver_type: driverType,
+          vendor,
+          host,
+          port: driverType === 'omron_cip' ? 44818 : driverType === 'opcua' ? 4840 : 102,
+          rack: 0,
+          slot: 1,
+          endpoint_url: driverType === 'opcua' ? `opc.tcp://${host}:4840` : '',
+        },
+      });
+      await fetchProjects();
+      await setActiveProject(proj.id);
+      setName('');
+      setCustomer('');
+      setMachineCode('');
+      setShowForm(false);
+      showToast(`Proyecto "${proj.name}" creado`, 'ok');
+    } catch (err) {
+      showToast(`Error: ${(err as Error).message}`, 'error');
+    }
+  };
+
+  const handleDelete = async (id: number, projName: string) => {
+    if (!window.confirm(`¿Eliminar el proyecto "${projName}" y todas sus señales?`)) return;
+    await api.deleteProject(id);
+    await fetchProjects();
+    showToast('Proyecto eliminado', 'info');
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl p-4 lg:p-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-white">Proyectos / Máquinas</h1>
+          <p className="text-sm text-slate-400">
+            Siemens S7-1200/1500, Omron NJ/NX, redes AS-Interface (ASi) e IO-Link en una sola herramienta local.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={handleLoadDemo}
+            disabled={loading}
+            className="min-h-[48px] px-4 flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-amber-500/20"
+          >
+            <Rocket className="h-5 w-5" />
+            Cargar Proyecto Demo
+          </button>
+          <button
+            onClick={() => setShowForm(!showForm)}
+            className="min-h-[48px] px-4 flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100 font-bold text-sm"
+          >
+            <Plus className="h-5 w-5 text-sky-400" />
+            Nuevo Proyecto
+          </button>
+        </div>
+      </div>
+
+      {showForm && (
+        <form onSubmit={handleCreate} className="rounded-2xl border border-slate-700 bg-slate-900 p-5 space-y-4">
+          <h2 className="text-base font-bold text-white">Crear proyecto y conexión PLC</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Nombre *</label>
+              <input
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ej: Línea Paletizado L02"
+                className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Cliente</label>
+              <input
+                value={customer}
+                onChange={(e) => setCustomer(e.target.value)}
+                placeholder="Ej: Planta Norte"
+                className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Código Máquina</label>
+              <input
+                value={machineCode}
+                onChange={(e) => setMachineCode(e.target.value)}
+                placeholder="Ej: PAL-02"
+                className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Plataforma PLC</label>
+              <select
+                value={vendor}
+                onChange={(e) => setVendor(e.target.value as VendorType)}
+                className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
+              >
+                <option value="siemens">Siemens (TIA Portal · 0–27648)</option>
+                <option value="omron">Omron (Sysmac · 0–8000)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Driver</label>
+              <select
+                value={driverType}
+                onChange={(e) => setDriverType(e.target.value as DriverType)}
+                className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
+              >
+                <option value="mock">MockPLCDriver (Simulador)</option>
+                <option value="opcua">OPC UA (Siemens / Omron)</option>
+                <option value="siemens_s7">Siemens S7 (snap7)</option>
+                <option value="omron_cip">Omron EtherNet/IP CIP (pycomm3)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">IP PLC</label>
+              <input
+                value={host}
+                onChange={(e) => setHost(e.target.value)}
+                className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              className="min-h-[44px] px-4 rounded-lg border border-slate-700 text-sm font-semibold text-slate-300"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="min-h-[44px] px-5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm"
+            >
+              Guardar Proyecto
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* PLC Connection Editor Modal */}
+      {editingProj && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setEditingProj(null)}
+        >
+          <div
+            className="w-full max-w-xl rounded-2xl border border-slate-700 bg-slate-900 p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
+                <Settings2 className="h-5 w-5 text-amber-400" />
+                Conexión PLC — {editingProj.name}
+              </h2>
+              <button
+                onClick={() => setEditingProj(null)}
+                className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Driver</label>
+                <select
+                  value={cDriver}
+                  onChange={(e) => {
+                    const d = e.target.value as DriverType;
+                    setCDriver(d);
+                    if (d === 'siemens_s7') setCPort(102);
+                    if (d === 'opcua') setCPort(4840);
+                    if (d === 'omron_cip') setCPort(44818);
+                  }}
+                  className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
+                >
+                  <option value="mock">MockPLCDriver (Simulador)</option>
+                  <option value="opcua">OPC UA (asyncua)</option>
+                  <option value="siemens_s7">Siemens S7 clásico (snap7)</option>
+                  <option value="omron_cip">Omron EtherNet/IP CIP (pycomm3)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Fabricante</label>
+                <select
+                  value={cVendor}
+                  onChange={(e) => setCVendor(e.target.value as VendorType)}
+                  className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
+                >
+                  <option value="siemens">Siemens (0–27648)</option>
+                  <option value="omron">Omron (0–8000)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Host / IP</label>
+                <input
+                  value={cHost}
+                  onChange={(e) => setCHost(e.target.value)}
+                  className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Puerto</label>
+                <input
+                  type="number"
+                  value={cPort}
+                  onChange={(e) => setCPort(Number(e.target.value))}
+                  className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
+                />
+              </div>
+              {cDriver === 'siemens_s7' && (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Rack</label>
+                    <input
+                      type="number"
+                      value={cRack}
+                      onChange={(e) => setCRack(Number(e.target.value))}
+                      className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Slot</label>
+                    <input
+                      type="number"
+                      value={cSlot}
+                      onChange={(e) => setCSlot(Number(e.target.value))}
+                      className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
+                    />
+                  </div>
+                </>
+              )}
+              {cDriver === 'opcua' && (
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Endpoint URL</label>
+                  <input
+                    value={cEndpoint}
+                    onChange={(e) => setCEndpoint(e.target.value)}
+                    placeholder="opc.tcp://192.168.0.1:4840"
+                    className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
+                  />
+                </div>
+              )}
+            </div>
+
+            {testResult && (
+              <div
+                className={`rounded-xl border p-3 text-xs font-mono-ind space-y-1 ${
+                  testResult.tcp.reachable
+                    ? 'border-emerald-500/50 bg-emerald-950/30 text-emerald-200'
+                    : 'border-amber-500/50 bg-amber-950/30 text-amber-200'
+                }`}
+              >
+                <div>
+                  Librería instalada: <b>{testResult.library_available ? 'SÍ' : 'NO'}</b> · TCP:{' '}
+                  <b>{testResult.tcp.reachable ? `OK (${testResult.tcp.latency_ms} ms)` : 'NO ALCANZABLE'}</b>
+                </div>
+                {testResult.tcp.error && <div>Error TCP: {testResult.tcp.error}</div>}
+                {testResult.driver_health.last_error && (
+                  <div>Driver: {testResult.driver_health.last_error}</div>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap justify-between gap-2 pt-2">
+              <div className="flex gap-2">
+                <button
+                  onClick={() => handleTestConn(editingProj.id)}
+                  disabled={busyConn}
+                  className="min-h-[42px] px-3 rounded-lg border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-bold flex items-center gap-1.5"
+                >
+                  <PlugZap className="h-4 w-4" /> Probar TCP / Driver
+                </button>
+                <button
+                  onClick={() => handleReconnect(editingProj.id)}
+                  disabled={busyConn}
+                  className="min-h-[42px] px-3 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5"
+                >
+                  <RefreshCw className="h-4 w-4" /> Reconectar
+                </button>
+              </div>
+              <button
+                onClick={saveConnection}
+                disabled={busyConn}
+                className="min-h-[42px] px-5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold"
+              >
+                Guardar y Aplicar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {projects.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/50 p-10 text-center space-y-4">
+          <Database className="mx-auto h-12 w-12 text-slate-600" />
+          <div className="text-lg font-bold text-slate-200">No hay proyectos todavía</div>
+          <p className="text-sm text-slate-400 max-w-md mx-auto">
+            Pulsa <b>Cargar Proyecto Demo</b> para probar Signal Hunter, cruces de cables, redes ASi / IO-Link,
+            salidas seguras, analógicas 4–20 mA, diagnóstico y auditoría XML al instante.
+          </p>
+          <button
+            onClick={handleLoadDemo}
+            className="min-h-[50px] px-6 inline-flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold"
+          >
+            <Rocket className="h-5 w-5" />
+            Empezar con Proyecto Demo
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {projects.map((p) => {
+            const isActive = p.id === activeProjectId;
+            const pct = p.signal_count > 0 ? Math.round((p.checked_count / p.signal_count) * 100) : 0;
+            const conn = p.connections[0];
+            return (
+              <div
+                key={p.id}
+                className={`rounded-2xl border p-5 flex flex-col gap-4 transition ${
+                  isActive
+                    ? 'border-amber-500/70 bg-slate-900 shadow-lg shadow-amber-500/5'
+                    : 'border-slate-800 bg-slate-900/60 hover:border-slate-700'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-lg font-extrabold text-white">{p.name}</h3>
+                      {isActive && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-300">
+                          <CheckCircle2 className="h-3 w-3" /> Activo
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-slate-400 mt-0.5">
+                      {p.customer || 'Sin cliente'} · <span className="font-mono-ind">{p.machine_code || '-'}</span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => handleDelete(p.id, p.name)}
+                    className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-rose-500/15 hover:text-rose-400"
+                    title="Eliminar proyecto"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-300 font-mono-ind">
+                    <Cpu className="h-3.5 w-3.5 text-sky-400" />
+                    {conn ? `${conn.vendor.toUpperCase()} · ${conn.driver_type}` : 'mock'}
+                  </span>
+                  <span className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-300 font-mono-ind">
+                    {p.checked_count}/{p.signal_count} señales
+                  </span>
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-xs text-slate-400 mb-1">
+                    <span>Progreso I/O Check</span>
+                    <span className="font-mono-ind font-bold text-slate-200">{pct}%</span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 mt-auto">
+                  <button
+                    onClick={async () => {
+                      await setActiveProject(p.id);
+                      setActiveTab('iocheck');
+                    }}
+                    className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm"
+                  >
+                    <Activity className="h-4 w-4" />
+                    I/O Check
+                  </button>
+                  <button
+                    onClick={() => openConnEditor(p)}
+                    className="min-h-[46px] px-3 rounded-xl border border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-200 font-semibold text-sm flex items-center gap-1.5"
+                    title="Configurar conexión PLC real"
+                  >
+                    <Settings2 className="h-4 w-4 text-amber-400" /> PLC
+                  </button>
+                  <button
+                    onClick={async () => {
+                      await setActiveProject(p.id);
+                      setActiveTab('import');
+                    }}
+                    className="min-h-[46px] px-3 rounded-xl border border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-200 font-semibold text-sm"
+                  >
+                    Importar
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

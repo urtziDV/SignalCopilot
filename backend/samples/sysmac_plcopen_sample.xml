@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<project xmlns="http://www.plcopen.org/xml/tc6_0201">
+  <types>
+    <pous>
+      <pou name="PRG_Pusher_Station" pouType="program">
+        <body>
+          <ST>
+            DO_CONVEYOR_KM1 := DI_ESTOP_MAIN AND DI_PRESS_AIR_OK AND DI_BTN_START;
+            DO_PUSHER_YV1 := DI_PHOTO_ENTRY AND DI_PUSHER_RET;
+          </ST>
+        </body>
+      </pou>
+      <pou name="PRG_Manual_Jog" pouType="program">
+        <body>
+          <ST>
+            DO_PUSHER_YV1 := DI_AUX_MANUAL_BTN;
+            DO_ALARM_HORN := NOT DI_ESTOP_MAIN;
+          </ST>
+        </body>
+      </pou>
+    </pous>
+  </types>
+</project>

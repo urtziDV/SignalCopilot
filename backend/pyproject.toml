@@ -1,0 +1,35 @@
+[project]
+name = "signalpilot-backend"
+version = "0.1.0"
+description = "SignalPilot backend for PLC commissioning, I/O check, diagnostics, and FAT/SAT reporting."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy[asyncio]>=2.0",
+    "aiosqlite>=0.20",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "openpyxl>=3.1",
+    "reportlab>=4.2",
+    "python-multipart>=0.0.12",
+    "pillow>=10.4",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+drivers = [
+    "asyncua>=1.1",
+    "python-snap7>=2.0",
+    "pycomm3>=1.2",
+]
+audit = [
+    "lxml>=5.3",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["."]

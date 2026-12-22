@@ -1,0 +1,167 @@
+from datetime import datetime, timezone
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.database import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Project(Base):
+    __tablename__ = "projects"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    customer: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    machine_code: Mapped[str] = mapped_column(String(100), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+    connections: Mapped[list["PLCConnection"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan", lazy="selectin"
+    )
+    signals: Mapped[list["Signal"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan", lazy="selectin"
+    )
+    events: Mapped[list["CheckEvent"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class PLCConnection(Base):
+    __tablename__ = "plc_connections"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(150), default="PLC Principal", nullable=False)
+    driver_type: Mapped[str] = mapped_column(String(32), default="mock", nullable=False)  # mock|opcua|siemens_s7|omron_cip
+    vendor: Mapped[str] = mapped_column(String(32), default="siemens", nullable=False)  # siemens|omron
+    host: Mapped[str] = mapped_column(String(255), default="192.168.0.1", nullable=False)
+    port: Mapped[int] = mapped_column(Integer, default=102, nullable=False)
+    rack: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    slot: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    endpoint_url: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    config_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+
+    project: Mapped["Project"] = relationship(back_populates="connections")
+
+
+class Signal(Base):
+    __tablename__ = "signals"
+    __table_args__ = (UniqueConstraint("project_id", "tag", name="uq_signal_project_tag"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    tag: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
+    address: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    io_type: Mapped[str] = mapped_column(String(8), nullable=False, index=True)  # DI|DO|AI|AO
+    data_type: Mapped[str] = mapped_column(String(16), default="BOOL", nullable=False)  # BOOL|INT|WORD|REAL
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    cabinet: Mapped[str] = mapped_column(String(100), default="", nullable=False)
+    module: Mapped[str] = mapped_column(String(100), default="", nullable=False)
+    channel: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    wire_number: Mapped[str] = mapped_column(String(100), default="", nullable=False)
+    normal_state: Mapped[str] = mapped_column(String(8), default="NO", nullable=False)  # NO|NC
+    plc_vendor: Mapped[str] = mapped_column(String(32), default="siemens", nullable=False)  # siemens|omron
+
+    # Fieldbus metadata (Hardwired / AS-Interface / IO-Link)
+    bus_type: Mapped[str] = mapped_column(String(24), default="HARDWIRED", nullable=False)  # HARDWIRED|ASI|IOLINK
+    bus_master: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    bus_node_address: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    bus_port_bit: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    device_model: Mapped[str] = mapped_column(String(160), default="", nullable=False)
+
+    raw_min: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    raw_max: Mapped[float] = mapped_column(Float, default=27648.0, nullable=False)
+    eng_min: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    eng_max: Mapped[float] = mapped_column(Float, default=100.0, nullable=False)
+    eng_unit: Mapped[str] = mapped_column(String(32), default="%", nullable=False)
+    wire_break_ma: Mapped[float] = mapped_column(Float, default=3.6, nullable=False)
+
+    check_status: Mapped[str] = mapped_column(String(16), default="PENDING", nullable=False, index=True)  # PENDING|OK|NOK|CROSSED
+    crossed_with_tag: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    photo_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+    measured_0: Mapped[float | None] = mapped_column(Float, nullable=True)
+    measured_50: Mapped[float | None] = mapped_column(Float, nullable=True)
+    measured_100: Mapped[float | None] = mapped_column(Float, nullable=True)
+    linearity_max_error_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    checked_by: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+
+    project: Mapped["Project"] = relationship(back_populates="signals")
+    events: Mapped[list["CheckEvent"]] = relationship(back_populates="signal")
+
+
+class CheckEvent(Base):
+    __tablename__ = "check_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    signal_id: Mapped[int | None] = mapped_column(ForeignKey("signals.id", ondelete="SET NULL"), nullable=True, index=True)
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    # CHECK_OK|CHECK_NOK|CROSS_WIRE|DO_PULSE|DO_STOP_ALL|LINEARITY_CAPTURE|NOTE
+    message: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    details_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    photo_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    project: Mapped["Project"] = relationship(back_populates="events")
+    signal: Mapped["Signal | None"] = relationship(back_populates="events")
+
+
+class Actuator(Base):
+    __tablename__ = "actuators"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    actuator_type: Mapped[str] = mapped_column(String(32), default="cylinder_single", nullable=False)
+    # cylinder_single | cylinder_double
+    do_extend_id: Mapped[int] = mapped_column(ForeignKey("signals.id", ondelete="CASCADE"), nullable=False)
+    do_retract_id: Mapped[int | None] = mapped_column(ForeignKey("signals.id", ondelete="SET NULL"), nullable=True)
+    di_retracted_id: Mapped[int | None] = mapped_column(ForeignKey("signals.id", ondelete="SET NULL"), nullable=True)
+    di_extended_id: Mapped[int | None] = mapped_column(ForeignKey("signals.id", ondelete="SET NULL"), nullable=True)
+    timeout_sec: Mapped[float] = mapped_column(Float, default=5.0, nullable=False)
+    last_extend_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    last_retract_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    last_result: Mapped[str] = mapped_column(String(32), default="UNTESTED", nullable=False)
+    last_message: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    last_tested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class InterlockTree(Base):
+    __tablename__ = "interlock_trees"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    tree_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+
+
+class AuditRun(Base):
+    __tablename__ = "audit_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_type: Mapped[str] = mapped_column(String(32), nullable=False)  # tia_xml|sysmac_xml|eplan_compare
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    summary_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    findings_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

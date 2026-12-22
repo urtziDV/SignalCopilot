@@ -1,0 +1,14 @@
+Name;Path;Data Type;Logical Address;Comment;HMI Visible;HMI Accessible
+DI_EStop_Line01;Safety;Bool;%I0.0;Seta de emergencia cabecera línea 01 (NC);True;True
+DI_GuardDoor_01;Safety;Bool;%I0.1;Final de carrera puerta frontal 01 (NC);True;True
+DI_Thermal_Motor01;Inputs;Bool;%I0.2;Relé térmico cinta transporte 01 (NC);True;True
+DI_Start_Button;Inputs;Bool;%I0.3;Pulsador verde marcha estación;True;True
+DI_Sensor_PartIn;Inputs;Bool;%I0.4;Detector inductivo entrada pieza;True;True
+DI_Cyl01_Home;Inputs;Bool;%I0.5;Sensor reed cilindro 01 retraído;True;True
+DI_Cyl01_Work;Inputs;Bool;%I0.6;Sensor reed cilindro 01 avanzado;True;True
+DO_Motor01_Run;Outputs;Bool;%Q0.0;Contactor motor cinta transporte 01;True;True
+DO_Cyl01_Valve;Outputs;Bool;%Q0.1;Electroválvula avance cilindro 01;True;True
+DO_Lamp_Running;Outputs;Bool;%Q0.2;Piloto verde máquina en automático;True;True
+AI_Pressure_Main;Analog;Int;%IW64;Transmisor presión aire red (0-10 bar);True;True
+AI_Temp_Oven;Analog;Int;%IW66;Temperatura horno secado (0-300 C);True;True
+AO_VFD_SpeedRef;Analog;Int;%QW64;Consigna frecuencia variador cinta (0-50 Hz);True;True

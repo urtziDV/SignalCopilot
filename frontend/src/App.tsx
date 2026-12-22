@@ -1,0 +1,60 @@
+import { useEffect } from 'react';
+import { useLiveSocket } from './api/useLiveSocket';
+import { QrModal } from './components/layout/QrModal';
+import { TopBar } from './components/layout/TopBar';
+import { MockSimulatorDrawer } from './components/mock/MockSimulatorDrawer';
+import { ImportPage } from './pages/ImportPage';
+import { IOCheckPage } from './pages/IOCheckPage';
+import { AuditPage } from './pages/AuditPage';
+import { DiagnosticsPage } from './pages/DiagnosticsPage';
+import { ProjectsPage } from './pages/ProjectsPage';
+import { ReportsPage } from './pages/ReportsPage';
+import { useProjectStore, useUiStore } from './store/stores';
+
+export function App() {
+  const { activeProjectId, fetchProjects } = useProjectStore();
+  const { activeTab, qrModalOpen, setQrModalOpen, toast, clearToast } = useUiStore();
+  const { sendMessage } = useLiveSocket(activeProjectId);
+
+  useEffect(() => {
+    fetchProjects();
+  }, [fetchProjects]);
+
+  const toastColor =
+    toast?.kind === 'ok'
+      ? 'border-emerald-500/60 bg-emerald-950 text-emerald-200'
+      : toast?.kind === 'warn'
+        ? 'border-amber-500/60 bg-amber-950 text-amber-200'
+        : toast?.kind === 'error'
+          ? 'border-rose-500/60 bg-rose-950 text-rose-200'
+          : 'border-sky-500/60 bg-slate-900 text-slate-100';
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+      <TopBar sendWs={sendMessage} />
+
+      <main className="flex-1 pb-10">
+        {activeTab === 'projects' && <ProjectsPage />}
+        {activeTab === 'import' && <ImportPage />}
+        {activeTab === 'iocheck' && <IOCheckPage sendWs={sendMessage} />}
+        {activeTab === 'diagnostics' && <DiagnosticsPage />}
+        {activeTab === 'audit' && <AuditPage />}
+        {activeTab === 'reports' && <ReportsPage />}
+      </main>
+
+      <MockSimulatorDrawer />
+      <QrModal open={qrModalOpen} onClose={() => setQrModalOpen(false)} />
+
+      {toast && (
+        <button
+          onClick={clearToast}
+          className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-50 rounded-xl border px-4 py-2.5 text-sm font-bold shadow-2xl ${toastColor}`}
+        >
+          {toast.message}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export default App;

@@ -1,0 +1,241 @@
+import { create } from 'zustand';
+import { api } from '../api/client';
+import type { DIEdgeEvent, LiveReading, Project, Signal, WatchdogLease } from '../types';
+
+export type AppTab = 'projects' | 'import' | 'iocheck' | 'diagnostics' | 'audit' | 'reports';
+
+interface ProjectState {
+  projects: Project[];
+  activeProjectId: number | null;
+  signals: Signal[];
+  loading: boolean;
+  error: string | null;
+  fetchProjects: () => Promise<void>;
+  setActiveProject: (projectId: number | null) => Promise<void>;
+  fetchSignals: (projectId: number) => Promise<void>;
+  upsertLocalSignal: (sig: Signal) => void;
+  loadDemo: () => Promise<Project>;
+}
+
+export const useProjectStore = create<ProjectState>((set, get) => ({
+  projects: [],
+  activeProjectId: null,
+  signals: [],
+  loading: false,
+  error: null,
+
+  fetchProjects: async () => {
+    set({ loading: true, error: null });
+    try {
+      const projects = await api.listProjects();
+      const current = get().activeProjectId;
+      let nextId = current;
+      if (!nextId || !projects.some((p) => p.id === nextId)) {
+        nextId = projects.length > 0 ? projects[0].id : null;
+      }
+      set({ projects, activeProjectId: nextId, loading: false });
+      if (nextId) {
+        await get().fetchSignals(nextId);
+      } else {
+        set({ signals: [] });
+      }
+    } catch (e) {
+      set({ loading: false, error: (e as Error).message });
+    }
+  },
+
+  setActiveProject: async (projectId) => {
+    set({ activeProjectId: projectId });
+    if (projectId) {
+      await get().fetchSignals(projectId);
+    } else {
+      set({ signals: [] });
+    }
+  },
+
+  fetchSignals: async (projectId) => {
+    try {
+      const signals = await api.listSignals(projectId);
+      set({ signals });
+      // Also update project counts in list
+      set((s) => ({
+        projects: s.projects.map((p) =>
+          p.id === projectId
+            ? {
+                ...p,
+                signal_count: signals.length,
+                checked_count: signals.filter((sig) => sig.check_status !== 'PENDING').length,
+              }
+            : p,
+        ),
+      }));
+    } catch (e) {
+      set({ error: (e as Error).message });
+    }
+  },
+
+  upsertLocalSignal: (sig) => {
+    set((s) => {
+      const next = s.signals.map((x) => (x.id === sig.id ? sig : x));
+      return {
+        signals: next,
+        projects: s.projects.map((p) =>
+          p.id === sig.project_id
+            ? {
+                ...p,
+                signal_count: next.length,
+                checked_count: next.filter((x) => x.check_status !== 'PENDING').length,
+              }
+            : p,
+        ),
+      };
+    });
+  },
+
+  loadDemo: async () => {
+    set({ loading: true, error: null });
+    try {
+      const proj = await api.loadDemoProject(false);
+      await get().fetchProjects();
+      await get().setActiveProject(proj.id);
+      set({ loading: false });
+      return proj;
+    } catch (e) {
+      set({ loading: false, error: (e as Error).message });
+      throw e;
+    }
+  },
+}));
+
+const MAX_HISTORY = 80;
+
+interface LiveState {
+  connected: boolean;
+  clientId: string | null;
+  driverType: string;
+  canSimulate: boolean;
+  readings: Record<number, LiveReading>;
+  analogHistory: Record<number, number[]>;
+  lastEdge: DIEdgeEvent | null;
+  recentEdges: DIEdgeEvent[];
+  leases: WatchdogLease[];
+  setConnected: (connected: boolean) => void;
+  applySnapshot: (payload: {
+    client_id: string;
+    driver_type: string;
+    can_simulate: boolean;
+    values: Record<string, LiveReading>;
+    leases: WatchdogLease[];
+  }) => void;
+  applyValues: (values: Record<string, LiveReading>) => void;
+  applyEdge: (edge: DIEdgeEvent) => void;
+  setLeases: (leases: WatchdogLease[]) => void;
+  resetLive: () => void;
+}
+
+export const useLiveStore = create<LiveState>((set) => ({
+  connected: false,
+  clientId: null,
+  driverType: 'mock',
+  canSimulate: true,
+  readings: {},
+  analogHistory: {},
+  lastEdge: null,
+  recentEdges: [],
+  leases: [],
+
+  setConnected: (connected) => set({ connected }),
+
+  applySnapshot: (payload) => {
+    const readings: Record<number, LiveReading> = {};
+    const analogHistory: Record<number, number[]> = {};
+    for (const [k, v] of Object.entries(payload.values)) {
+      const id = Number(k);
+      readings[id] = v;
+      if ((v.io_type === 'AI' || v.io_type === 'AO') && v.ma_value !== null) {
+        analogHistory[id] = [v.ma_value];
+      }
+    }
+    set({
+      connected: true,
+      clientId: payload.client_id,
+      driverType: payload.driver_type,
+      canSimulate: payload.can_simulate,
+      readings,
+      analogHistory,
+      leases: payload.leases || [],
+    });
+  },
+
+  applyValues: (values) =>
+    set((state) => {
+      const readings = { ...state.readings };
+      const analogHistory = { ...state.analogHistory };
+      for (const [k, v] of Object.entries(values)) {
+        const id = Number(k);
+        readings[id] = v;
+        if ((v.io_type === 'AI' || v.io_type === 'AO') && v.ma_value !== null) {
+          const prev = analogHistory[id] || [];
+          const next = prev.length >= MAX_HISTORY ? [...prev.slice(prev.length - MAX_HISTORY + 1), v.ma_value] : [...prev, v.ma_value];
+          analogHistory[id] = next;
+        }
+      }
+      return { readings, analogHistory };
+    }),
+
+  applyEdge: (edge) =>
+    set((state) => ({
+      lastEdge: edge,
+      recentEdges: [edge, ...state.recentEdges].slice(0, 20),
+    })),
+
+  setLeases: (leases) => set({ leases }),
+
+  resetLive: () =>
+    set({
+      connected: false,
+      clientId: null,
+      readings: {},
+      analogHistory: {},
+      lastEdge: null,
+      recentEdges: [],
+      leases: [],
+    }),
+}));
+
+interface UiState {
+  activeTab: AppTab;
+  soundEnabled: boolean;
+  mockDrawerOpen: boolean;
+  qrModalOpen: boolean;
+  expectedDiId: number | null;
+  toast: { message: string; kind: 'info' | 'ok' | 'warn' | 'error' } | null;
+  setActiveTab: (tab: AppTab) => void;
+  setSoundEnabled: (val: boolean) => void;
+  setMockDrawerOpen: (val: boolean) => void;
+  setQrModalOpen: (val: boolean) => void;
+  setExpectedDiId: (id: number | null) => void;
+  showToast: (message: string, kind?: 'info' | 'ok' | 'warn' | 'error') => void;
+  clearToast: () => void;
+}
+
+export const useUiStore = create<UiState>((set) => ({
+  activeTab: 'projects',
+  soundEnabled: true,
+  mockDrawerOpen: false,
+  qrModalOpen: false,
+  expectedDiId: null,
+  toast: null,
+  setActiveTab: (activeTab) => set({ activeTab }),
+  setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
+  setMockDrawerOpen: (mockDrawerOpen) => set({ mockDrawerOpen }),
+  setQrModalOpen: (qrModalOpen) => set({ qrModalOpen }),
+  setExpectedDiId: (expectedDiId) => set({ expectedDiId }),
+  showToast: (message, kind = 'info') => {
+    set({ toast: { message, kind } });
+    window.setTimeout(() => {
+      set((s) => (s.toast?.message === message ? { toast: null } : s));
+    }, 3500);
+  },
+  clearToast: () => set({ toast: null }),
+}));
