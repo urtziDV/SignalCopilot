@@ -1,4 +1,4 @@
-﻿# Starts SignalPilot backend (serving the built React frontend on http://0.0.0.0:8000)
+﻿# Starts SignalCopilot backend (serving the built React frontend on http://0.0.0.0:8000)
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $PSScriptRoot
@@ -19,7 +19,7 @@ if (-not (Test-Path (Join-Path $FrontendDir "dist\index.html"))) {
 
 Write-Host ""
 Write-Host "===============================================" -ForegroundColor Cyan
-Write-Host "  SignalPilot — PLC Commissioning & I/O Check  " -ForegroundColor Cyan
+Write-Host "  SignalCopilot — PLC Commissioning & I/O Check  " -ForegroundColor Cyan
 Write-Host "===============================================" -ForegroundColor Cyan
 Write-Host "Local:   http://127.0.0.1:8000" -ForegroundColor Green
 

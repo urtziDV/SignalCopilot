@@ -1,4 +1,4 @@
-# SignalPilot
+# SignalCopilot
 
 Aplicación web local tipo «navaja suiza» para la **puesta en marcha (commissioning)**, el **chequeo de señales (I/O Check)**, el **diagnóstico online** y la **auditoría estática offline** de PLCs **Siemens (TIA Portal: S7-1200 / S7-1500)** y **Omron (Sysmac Studio: NJ / NX)**, con soporte nativo para redes **AS-Interface (ASi-3 / ASi-5)** e **IO-Link**.
 
@@ -58,7 +58,7 @@ npm install
 npm run build
 cd ..
 
-# 3. Arrancar SignalPilot (local + Wi-Fi LAN en puerto 8000)
+# 3. Arrancar SignalCopilot (local + Wi-Fi LAN en puerto 8000)
 .\scripts\start-signalpilot.ps1
 ```
 

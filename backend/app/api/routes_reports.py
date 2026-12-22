@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/projects/{project_id}", tags=["reports"])
 
 def _safe_filename(name: str) -> str:
     cleaned = re.sub(r"[^a-zA-Z0-9_-]+", "_", name.strip()).strip("_")
-    return cleaned or "SignalPilot_FAT"
+    return cleaned or "SignalCopilot_FAT"
 
 
 async def _load_project_bundle(db: AsyncSession, project_id: int) -> tuple[Project, list[Signal], list[CheckEvent]]:

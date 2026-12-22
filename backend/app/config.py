@@ -8,7 +8,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="SIGNALPILOT_", extra="ignore")
 
-    APP_NAME: str = "SignalPilot"
+    APP_NAME: str = "SignalCopilot"
     APP_VERSION: str = "0.1.0"
     HOST: str = "0.0.0.0"
     PORT: int = 8000

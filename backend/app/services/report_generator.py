@@ -169,7 +169,7 @@ def generate_fat_excel(
     # Sheet 1: Resumen FAT
     ws = wb.active
     ws.title = "Resumen FAT"
-    ws.append(["ACTA DE VERIFICACIÓN FAT / SAT — SignalPilot"])
+    ws.append(["ACTA DE VERIFICACIÓN FAT / SAT — SignalCopilot"])
     ws["A1"].font = Font(size=14, bold=True, color="0F172A")
     ws.append([])
     ws.append(["Proyecto", project.name])
@@ -387,7 +387,7 @@ def generate_fat_pdf(
     )
 
     story: list[Any] = []
-    story.append(Paragraph(f"SignalPilot — Acta de Verificación FAT / SAT", title_style))
+    story.append(Paragraph(f"SignalCopilot — Acta de Verificación FAT / SAT", title_style))
     story.append(
         Paragraph(
             f"<b>Proyecto:</b> {project.name} &nbsp;&nbsp;|&nbsp;&nbsp; "

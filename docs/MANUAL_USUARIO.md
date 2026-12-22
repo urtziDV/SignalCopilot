@@ -1,6 +1,6 @@
-# Manual de Usuario — SignalPilot
+# Manual de Usuario — SignalCopilot
 
-**SignalPilot** es una aplicación web local pensada para agilizar la **puesta en marcha (commissioning)**, el **chequeo de señales (I/O Check)**, el **diagnóstico online**, la **puesta en marcha de servos/variadores** y la **auditoría estática offline** de instalaciones industriales con:
+**SignalCopilot** es una aplicación web local pensada para agilizar la **puesta en marcha (commissioning)**, el **chequeo de señales (I/O Check)**, el **diagnóstico online**, la **puesta en marcha de servos/variadores** y la **auditoría estática offline** de instalaciones industriales con:
 
 - **PLCs:** Siemens (TIA Portal: S7-1200 / S7-1500), Omron (Sysmac Studio: NJ / NX) y Rockwell (Studio 5000: ControlLogix / CompactLogix).
 - **Redes de campo:** Cableado directo, **AS-Interface (ASi-3 / ASi-5 / ASi Safety Fieldbus)** e **IO-Link**.
@@ -25,7 +25,7 @@
 
 ## 1. Requisitos y arranque rápido
 
-SignalPilot se ejecuta localmente en tu portátil Windows y almacena cada proyecto en una base **SQLite portable** (`backend/data/signalpilot.db`).
+SignalCopilot se ejecuta localmente en tu portátil Windows y almacena cada proyecto en una base **SQLite portable** (`backend/data/signalpilot.db`).
 
 Para arrancarlo:
 
@@ -92,7 +92,7 @@ En la pestaña **Importar** puedes arrastrar o seleccionar cualquier archivo `.c
 
 ### Modo Libro Resumen (`PSXXXX_RESUMEN.xlsm`)
 
-Si subes un libro multi-hoja tipo `PSXXXX_RESUMEN.xlsm` (con pestañas `IN`, `OUT` y al menos una de `Red Ethernet`, `IO PLC`, `IO ASI-3`, `IO ASI-5`, `EV`, `MOT`), SignalPilot activa automáticamente el **Modo Libro Resumen**:
+Si subes un libro multi-hoja tipo `PSXXXX_RESUMEN.xlsm` (con pestañas `IN`, `OUT` y al menos una de `Red Ethernet`, `IO PLC`, `IO ASI-3`, `IO ASI-5`, `EV`, `MOT`), SignalCopilot activa automáticamente el **Modo Libro Resumen**:
 
 - Lee **`Red Ethernet`** para detectar el PLC (Siemens, Omron o Rockwell), su IP y las pasarelas ASi (deduplicando filas sin IP).
 - Procesa **`IN` y `OUT`**, filtra reservas (`LIBRE` / `RESERVA`) opcionalmente, genera tags únicos y extrae variables simbólicas Omron (`IN_NODO0_0`, `OUT_NODO0_0`...) desde las columnas `MAPEO IN/OUT OMRON`.
@@ -224,7 +224,7 @@ Desde los botones superiores puedes descargar en vivo:
 
 ## 10. Consejos prácticos en planta
 
-- **Trabajo con dos personas:** lleva el portátil junto al armario PLC (conectado por cable Ethernet a la red de máquina) y abre SignalPilot desde el móvil/tablet por Wi-Fi usando el botón **QR Móvil** para pulsar `OK / NOK / Foto` caminando por la línea.
+- **Trabajo con dos personas:** lleva el portátil junto al armario PLC (conectado por cable Ethernet a la red de máquina) y abre SignalCopilot desde el móvil/tablet por Wi-Fi usando el botón **QR Móvil** para pulsar `OK / NOK / Foto` caminando por la línea.
 - **Primera prueba segura:** antes de conectar salidas reales a un PLC, valida tu lista importada con `MockPLCDriver` y utiliza el **Auditor XML** para cazar dobles bobinas.
 - **Copia de seguridad:** todo el proyecto (señales, fotos, auditorías y equipos) vive dentro de `backend/data/`; copiar esa carpeta te sirve como backup portable de la puesta en marcha.
 - **Servos con vibración en autotune:** revisa primero la **Relación de inercias** en **Servos / Variadores → Dimensionado**. Si supera `10:1`, no pierdas tiempo forzando ganancias: ajusta reductora o mecánica antes del autotune.

@@ -72,7 +72,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
             <Cpu className="h-6 w-6 stroke-[2.4]" />
           </div>
           <div className="hidden sm:block leading-tight">
-            <div className="text-base font-extrabold tracking-tight text-white">SignalPilot</div>
+            <div className="text-base font-extrabold tracking-tight text-white">SignalCopilot</div>
             <div className="text-[10px] font-semibold uppercase tracking-widest text-amber-400">
               Siemens · Omron · Rockwell
             </div>
