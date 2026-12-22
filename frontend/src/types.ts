@@ -539,3 +539,26 @@ export interface NetworkInfo {
   addresses: string[];
   urls: string[];
 }
+
+export interface SchematicDocument {
+  id: number;
+  project_id: number;
+  filename: string;
+  file_size_bytes: number;
+  page_count: number;
+  bookmark_count: number;
+  created_at: string | null;
+  file_url: string;
+}
+
+export interface SchematicMatch {
+  doc_id: number;
+  filename: string;
+  title: string;
+  page: number;
+  sheet_code: string;
+  section: string;
+  match_reason: string;
+  score: number;
+  file_url: string;
+}

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useLiveSocket } from './api/useLiveSocket';
 import { QrModal } from './components/layout/QrModal';
 import { TopBar } from './components/layout/TopBar';
+import { SchematicViewerModal } from './components/common/SchematicViewerModal';
 import { MockSimulatorDrawer } from './components/mock/MockSimulatorDrawer';
 import { ImportPage } from './pages/ImportPage';
 import { IOCheckPage } from './pages/IOCheckPage';
@@ -46,6 +47,7 @@ export function App() {
 
       <MockSimulatorDrawer />
       <QrModal open={qrModalOpen} onClose={() => setQrModalOpen(false)} />
+      <SchematicViewerModal />
 
       {toast && (
         <button

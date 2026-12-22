@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Cog,
+  FileText,
   Plus,
   Search,
   Trash2,
@@ -39,7 +40,7 @@ const SIZING_BADGE: Record<string, string> = {
 
 export function DrivesPage() {
   const { activeProjectId } = useProjectStore();
-  const { showToast } = useUiStore();
+  const { showToast, openSchematicViewer } = useUiStore();
 
   const [tab, setTab] = useState<SubTab>('assets');
   const [drives, setDrives] = useState<DriveAsset[]>([]);
@@ -368,10 +369,20 @@ export function DrivesPage() {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
+                          openSchematicViewer({ query: d.tag });
+                        }}
+                        className="min-h-[32px] px-2.5 flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300 text-[10px] font-bold ml-auto"
+                        title="Ver en esquema PDF"
+                      >
+                        <FileText className="h-3 w-3" /> Esquema
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
                           setSelectedDriveId(d.id);
                           setTab('sizing');
                         }}
-                        className="min-h-[32px] px-2.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold ml-auto"
+                        className="min-h-[32px] px-2.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold"
                       >
                         Dimensionar
                       </button>

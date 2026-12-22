@@ -203,18 +203,31 @@ export const useLiveStore = create<LiveState>((set) => ({
     }),
 }));
 
+interface SchematicViewerState {
+  open: boolean;
+  query: string;
+  wireNumber: string;
+  busType: string;
+  busNode: string;
+  docId?: number;
+  page?: number;
+}
+
 interface UiState {
   activeTab: AppTab;
   soundEnabled: boolean;
   mockDrawerOpen: boolean;
   qrModalOpen: boolean;
   expectedDiId: number | null;
+  schematicViewer: SchematicViewerState;
   toast: { message: string; kind: 'info' | 'ok' | 'warn' | 'error' } | null;
   setActiveTab: (tab: AppTab) => void;
   setSoundEnabled: (val: boolean) => void;
   setMockDrawerOpen: (val: boolean) => void;
   setQrModalOpen: (val: boolean) => void;
   setExpectedDiId: (id: number | null) => void;
+  openSchematicViewer: (opts?: Partial<Omit<SchematicViewerState, 'open'>>) => void;
+  closeSchematicViewer: () => void;
   showToast: (message: string, kind?: 'info' | 'ok' | 'warn' | 'error') => void;
   clearToast: () => void;
 }
@@ -225,12 +238,27 @@ export const useUiStore = create<UiState>((set) => ({
   mockDrawerOpen: false,
   qrModalOpen: false,
   expectedDiId: null,
+  schematicViewer: { open: false, query: '', wireNumber: '', busType: '', busNode: '' },
   toast: null,
   setActiveTab: (activeTab) => set({ activeTab }),
   setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
   setMockDrawerOpen: (mockDrawerOpen) => set({ mockDrawerOpen }),
   setQrModalOpen: (qrModalOpen) => set({ qrModalOpen }),
   setExpectedDiId: (expectedDiId) => set({ expectedDiId }),
+  openSchematicViewer: (opts = {}) =>
+    set({
+      schematicViewer: {
+        open: true,
+        query: opts.query || '',
+        wireNumber: opts.wireNumber || '',
+        busType: opts.busType || '',
+        busNode: opts.busNode || '',
+        docId: opts.docId,
+        page: opts.page,
+      },
+    }),
+  closeSchematicViewer: () =>
+    set((s) => ({ schematicViewer: { ...s.schematicViewer, open: false } })),
   showToast: (message, kind = 'info') => {
     set({ toast: { message, kind } });
     window.setTimeout(() => {

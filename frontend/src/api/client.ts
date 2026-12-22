@@ -24,6 +24,8 @@ import type {
   ResumenCommitResponse,
   ResumenPreview,
   SampleFileInfo,
+  SchematicDocument,
+  SchematicMatch,
   Signal,
   VendorType,
 } from '../types';
@@ -476,4 +478,34 @@ export const api = {
     request<DriveFaultEntry[]>(
       `/api/drives/faults?q=${encodeURIComponent(q)}&vendor=${encodeURIComponent(vendor)}&category=${encodeURIComponent(category)}`,
     ),
+
+  // Schematics (PDF indexer & viewer)
+  listSchematics: (projectId: number) =>
+    request<SchematicDocument[]>(`/api/projects/${projectId}/schematics`),
+  uploadSchematic: (projectId: number, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request<SchematicDocument>(`/api/projects/${projectId}/schematics`, {
+      method: 'POST',
+      body: fd,
+    });
+  },
+  deleteSchematic: (docId: number) =>
+    request<{ deleted: boolean; id: number }>(`/api/schematics/${docId}`, { method: 'DELETE' }),
+  listSchematicBookmarks: (docId: number, q = '', limit = 150) =>
+    request<SchematicMatch[]>(
+      `/api/schematics/${docId}/bookmarks?q=${encodeURIComponent(q)}&limit=${limit}`,
+    ),
+  lookupSchematics: (
+    projectId: number,
+    opts: { q?: string; wireNumber?: string; busType?: string; busNode?: string; limit?: number },
+  ) => {
+    const params = new URLSearchParams();
+    if (opts.q) params.set('q', opts.q);
+    if (opts.wireNumber) params.set('wire_number', opts.wireNumber);
+    if (opts.busType) params.set('bus_type', opts.busType);
+    if (opts.busNode) params.set('bus_node', opts.busNode);
+    if (opts.limit) params.set('limit', String(opts.limit));
+    return request<SchematicMatch[]>(`/api/projects/${projectId}/schematics/lookup?${params.toString()}`);
+  },
 };

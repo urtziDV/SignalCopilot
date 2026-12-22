@@ -13,6 +13,7 @@ from app.api import (
     routes_mock,
     routes_projects,
     routes_reports,
+    routes_schematics,
     routes_signals,
     ws_live,
 )
@@ -55,6 +56,7 @@ app.include_router(routes_diagnostics.router)
 app.include_router(routes_drives.router)
 app.include_router(routes_audit.router)
 app.include_router(routes_reports.router)
+app.include_router(routes_schematics.router)
 app.include_router(ws_live.router)
 
 # Static uploads for field photos
