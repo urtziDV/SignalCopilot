@@ -85,7 +85,7 @@ En la pestaña **Importar** puedes arrastrar o seleccionar cualquier archivo `.c
 - **TIA Portal (Siemens):** `Name`, `Logical Address`, `Data Type`, `Comment`.
 - **Sysmac Studio (Omron):** `Name`, `Data Type`, `AT`, `Comment`.
 - **Studio 5000 (Rockwell):** `NAME`, `DATATYPE`, `SPECIFIER`, `DESCRIPTION`.
-- **Listados eléctricos tipo Eplan:** `Armario`, `Módulo`, `Canal`, `Hilo`, `NO/NC`, rangos analógicos y metadatos de bus (`ASi` / `IO-Link`).
+- **Listados eléctricos tipo Eplan y SEE Electrical (IGE+XAO):** `Armario`/`Localización`, `Módulo`/`Tarjeta PLC`, `Canal`/`Borna PLC`, `Hilo`/`Equipotencial`, `Mnemónico`, `NO/NC`, rangos analógicos y metadatos de bus (`ASi` / `IO-Link`).
 - **Selector de hoja:** si subes un Excel multi-hoja genérico, aparece un desplegable para elegir la hoja exacta.
 
 ![Importador inteligente con plantilla TIA Portal y mapeo automático de columnas](screenshots/03_importador.png)
@@ -203,7 +203,7 @@ La pestaña **Auditoría** permite revisar el programa antes de llegar a planta 
   - **`UNUSED_IO` (`WARNING`):** señales declaradas en la tabla que no se usan en la lógica.
   - **`UNDECLARED_TAG` (`WARNING`):** variables tipo E/S usadas en la lógica que faltan en la tabla del proyecto.
   - **`MISSING_METADATA` (`INFO`):** señales usadas sin descripción o dirección.
-- **Cruce PLC vs. Eplan:** compara la tabla del proyecto contra el Excel eléctrico para detectar `MISSING_IN_PLC`, `MISSING_IN_EPLAN`, `ADDRESS_MISMATCH`, `IOTYPE_MISMATCH` y `LOGIC_MISMATCH`.
+- **Cruce PLC vs. Eplan / SEE Electrical:** compara la tabla del proyecto contra el listado eléctrico Excel/CSV exportado desde Eplan o SEE Electrical para detectar `MISSING_IN_PLC`, `MISSING_IN_EPLAN`, `ADDRESS_MISMATCH`, `IOTYPE_MISMATCH` y `LOGIC_MISMATCH`.
 - Incluye **archivos de ejemplo** listos para auditar en un clic y guarda el **historial de auditorías** en SQLite.
 
 ![Auditoría estática XML de TIA Portal detectando doble bobina, tag no declarado y E/S sin usar](screenshots/11_auditoria_xml.png)

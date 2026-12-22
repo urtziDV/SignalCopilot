@@ -165,7 +165,7 @@ export function ImportPage() {
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-white">Importador Inteligente de Señales</h1>
         <p className="text-sm text-slate-400">
-          Soporta libros completos <b>PSXXXX_RESUMEN.xlsm</b> (multi-hoja: Red Ethernet, IN, OUT, IO ASI-3/5, EV, MOT, PUERTA), CSV/Excel de <b>TIA Portal</b>, <b>Sysmac Studio</b> y <b>Eplan</b>.
+          Soporta libros completos <b>PSXXXX_RESUMEN.xlsm</b> (multi-hoja: Red Ethernet, IN, OUT, IO ASI-3/5, EV, MOT, PUERTA), CSV/Excel de <b>TIA Portal</b>, <b>Sysmac Studio</b>, <b>Studio 5000</b>, <b>Eplan</b> y <b>SEE Electrical</b>.
         </p>
       </div>
 

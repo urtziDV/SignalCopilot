@@ -42,6 +42,13 @@ FIELD_ALIASES: dict[str, list[str]] = {
         "symbol",
         "simbolo",
         "símbolo",
+        "mnemónico",
+        "mnemonico",
+        "plc symbol",
+        "símbolo plc",
+        "simbolo plc",
+        "marca",
+        "elemento",
         "identificador",
         "device tag",
         "dt",
@@ -51,6 +58,11 @@ FIELD_ALIASES: dict[str, list[str]] = {
     "address": [
         "logical address",
         "specifier",
+        "dirección plc",
+        "direccion plc",
+        "plc address",
+        "dirección e/s",
+        "direccion e/s",
         "address",
         "direccion",
         "dirección",
@@ -65,6 +77,9 @@ FIELD_ALIASES: dict[str, list[str]] = {
     "io_type": [
         "io_type",
         "io type",
+        "plc type",
+        "tipo plc",
+        "i/o type",
         "tipo io",
         "tipo e/s",
         "signal type",
@@ -87,10 +102,18 @@ FIELD_ALIASES: dict[str, list[str]] = {
     "description": [
         "comment",
         "comentario",
+        "comentario 1",
+        "comment 1",
         "description",
         "descripcion",
         "descripción",
+        "descripción 1",
+        "descripcion 1",
+        "designación",
+        "designacion",
         "function text",
+        "texto de función",
+        "texto de funcion",
         "texto funcion",
         "texto función",
         "label",
@@ -100,6 +123,9 @@ FIELD_ALIASES: dict[str, list[str]] = {
         "armario",
         "panel",
         "enclosure",
+        "localización",
+        "localizacion",
+        "folio",
         "location",
         "ubicacion",
         "ubicación",
@@ -110,10 +136,14 @@ FIELD_ALIASES: dict[str, list[str]] = {
         "module",
         "modulo",
         "módulo",
+        "tarjeta plc",
+        "plc card",
+        "módulo plc",
+        "modulo plc",
+        "rack/slot",
         "card",
         "tarjeta",
         "slot",
-        "plc card",
         "dispositivo",
         "device",
     ],
@@ -122,7 +152,9 @@ FIELD_ALIASES: dict[str, list[str]] = {
         "canal",
         "ch",
         "pin",
+        "borna plc",
         "connection point",
+        "punto conexión",
         "punto conexion",
         "borna",
         "terminal",
@@ -131,6 +163,10 @@ FIELD_ALIASES: dict[str, list[str]] = {
         "wire",
         "wire_number",
         "wire number",
+        "equipotencial",
+        "nº cable",
+        "numero cable",
+        "numero hilo",
         "hilo",
         "nº hilo",
         "num hilo",
@@ -279,6 +315,30 @@ def detect_profile_and_vendor(headers: list[str], rows: list[dict[str, str]]) ->
         return "tia_portal", "siemens"
     if "data type" in norm_headers and ("at" in norm_headers or "retain" in norm_headers or "network publish" in norm_headers):
         return "sysmac_studio", "omron"
+    if any(
+        k in norm_headers
+        for k in (
+            "mnemónico",
+            "mnemonico",
+            "equipotencial",
+            "tarjeta plc",
+            "plc card",
+            "borna plc",
+            "localización",
+            "localizacion",
+            "designación",
+            "designacion",
+        )
+    ):
+        sample_vals = " ".join(str(v) for r in rows[:15] for v in r.values())
+        vendor = (
+            "rockwell"
+            if ":I." in sample_vals or ":O." in sample_vals
+            else "siemens"
+            if re.search(r"%[IQ][WDXB]?\d+", sample_vals, re.IGNORECASE)
+            else "omron"
+        )
+        return "see_electrical", vendor
     if any(k in norm_headers for k in ("armario", "módulo", "modulo", "borna", "hilo", "no/nc")):
         # Check if addresses look Siemens (%I/%Q) or Omron
         sample_vals = " ".join(
@@ -332,9 +392,9 @@ def suggest_mapping(headers: list[str]) -> dict[str, str | None]:
 
 def _infer_io_type(address: str, data_type: str, tag: str, explicit: str) -> str:
     exp = (explicit or "").strip().upper()
-    if exp in ("DI", "ED", "INPUT_BOOL", "DIGITAL INPUT", "ENTRADA DIGITAL"):
+    if exp in ("DI", "ED", "INPUT", "ENTRADA", "INPUT_BOOL", "DIGITAL INPUT", "ENTRADA DIGITAL"):
         return "DI"
-    if exp in ("DO", "SD", "DQ", "OUTPUT_BOOL", "DIGITAL OUTPUT", "SALIDA DIGITAL"):
+    if exp in ("DO", "SD", "DQ", "OUTPUT", "SALIDA", "OUTPUT_BOOL", "DIGITAL OUTPUT", "SALIDA DIGITAL"):
         return "DO"
     if exp in ("AI", "EA", "ANALOG INPUT", "ENTRADA ANALOGICA", "ENTRADA ANALÓGICA"):
         return "AI"

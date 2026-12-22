@@ -21,6 +21,7 @@ async def list_audit_samples() -> list[dict]:
         "sysmac_plcopen_sample.xml": ("Sysmac PLCopen XML", "Bloque ST/LD Omron con doble escritura"),
         "rockwell_sample.L5X": ("Studio 5000 (.L5X)", "Programa Rockwell RLL con doble OTE y tag no declarado"),
         "eplan_signals_example.xlsx": ("Eplan Eléctrico (.xlsx)", "Listado eléctrico para cruzar contra el proyecto"),
+        "see_electrical_io_example.csv": ("SEE Electrical (.csv)", "Exportación IGE+XAO SEE Electrical para cruzar contra el PLC"),
     }
     out = []
     if settings.SAMPLES_DIR.exists():

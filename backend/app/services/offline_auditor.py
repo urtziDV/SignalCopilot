@@ -4,7 +4,7 @@ from collections import defaultdict
 from typing import Any
 
 from app.db.models import Signal
-from app.services.importer import parse_row_with_mapping, read_tabular_file, suggest_mapping
+from app.services.importer import detect_profile_and_vendor, parse_row_with_mapping, read_tabular_file, suggest_mapping
 
 
 IO_TAG_RE = re.compile(r"\b((?:DI|DO|AI|AO)_[A-Za-z0-9_]+)\b")
@@ -227,9 +227,12 @@ def audit_plc_xml(filename: str, content: bytes, project_signals: list[Signal]) 
 
 def compare_with_eplan(filename: str, content: bytes, project_signals: list[Signal]) -> dict[str, Any]:
     headers, rows, _sheets, _active = read_tabular_file(filename, content)
+    profile, _vendor = detect_profile_and_vendor(headers, rows)
+    ecad_label = "SEE Electrical" if profile == "see_electrical" else "Eplan"
+    ecad_fmt = "see_electrical_csv_xlsx" if profile == "see_electrical" else "eplan_xlsx_csv"
     mapping = suggest_mapping(headers)
     if not mapping.get("tag"):
-        raise ValueError("El archivo Eplan no contiene una columna de Tag/Nombre reconocible.")
+        raise ValueError(f"El archivo {ecad_label} no contiene una columna de Tag/Mnemónico reconocible.")
 
     eplan_by_tag: dict[str, dict[str, Any]] = {}
     for row in rows:
@@ -240,7 +243,7 @@ def compare_with_eplan(filename: str, content: bytes, project_signals: list[Sign
     plc_by_tag = {s.tag: s for s in project_signals}
     findings: list[dict[str, Any]] = []
 
-    # Check Eplan -> PLC
+    # Check ECAD (Eplan / SEE Electrical) -> PLC
     for tag, ep in sorted(eplan_by_tag.items()):
         plc = plc_by_tag.get(tag)
         if plc is None:
@@ -250,8 +253,8 @@ def compare_with_eplan(filename: str, content: bytes, project_signals: list[Sign
                     "category": "MISSING_IN_PLC",
                     "tag": tag,
                     "address": ep.get("address", ""),
-                    "locations": [ep.get("cabinet", "") or "Eplan"],
-                    "message": f"Presente en Eplan ({ep.get('address') or '-'}) pero falta en la tabla PLC.",
+                    "locations": [ep.get("cabinet", "") or ecad_label],
+                    "message": f"Presente en {ecad_label} ({ep.get('address') or '-'}) pero falta en la tabla PLC.",
                 }
             )
             continue
@@ -262,9 +265,9 @@ def compare_with_eplan(filename: str, content: bytes, project_signals: list[Sign
                     "severity": "CRITICAL",
                     "category": "ADDRESS_MISMATCH",
                     "tag": tag,
-                    "address": f"PLC {plc.address} vs Eplan {ep['address']}",
+                    "address": f"PLC {plc.address} vs {ecad_label} {ep['address']}",
                     "locations": [plc.cabinet or ep.get("cabinet", "") or "Cruce"],
-                    "message": f"Dirección distinta: PLC tiene {plc.address} y Eplan tiene {ep['address']}.",
+                    "message": f"Dirección distinta: PLC tiene {plc.address} y {ecad_label} tiene {ep['address']}.",
                 }
             )
 
@@ -276,7 +279,7 @@ def compare_with_eplan(filename: str, content: bytes, project_signals: list[Sign
                     "tag": tag,
                     "address": plc.address,
                     "locations": [plc.cabinet or "Cruce"],
-                    "message": f"Tipo E/S distinto: PLC es {plc.io_type} y Eplan es {ep['io_type']}.",
+                    "message": f"Tipo E/S distinto: PLC es {plc.io_type} y {ecad_label} es {ep['io_type']}.",
                 }
             )
 
@@ -288,11 +291,11 @@ def compare_with_eplan(filename: str, content: bytes, project_signals: list[Sign
                     "tag": tag,
                     "address": plc.address,
                     "locations": [plc.cabinet or "Cruce"],
-                    "message": f"Lógica NO/NC distinta: PLC es {plc.normal_state} y Eplan es {ep['normal_state']}.",
+                    "message": f"Lógica NO/NC distinta: PLC es {plc.normal_state} y {ecad_label} es {ep['normal_state']}.",
                 }
             )
 
-    # Check PLC -> Eplan
+    # Check PLC -> ECAD
     for tag, plc in sorted(plc_by_tag.items()):
         if tag not in eplan_by_tag:
             findings.append(
@@ -302,7 +305,7 @@ def compare_with_eplan(filename: str, content: bytes, project_signals: list[Sign
                     "tag": tag,
                     "address": plc.address,
                     "locations": [plc.cabinet or "PLC"],
-                    "message": f"Presente en la tabla PLC ({plc.address}) pero no aparece en el Excel eléctrico (Eplan).",
+                    "message": f"Presente en la tabla PLC ({plc.address}) pero no aparece en el listado eléctrico ({ecad_label}).",
                 }
             )
 
@@ -312,11 +315,12 @@ def compare_with_eplan(filename: str, content: bytes, project_signals: list[Sign
     summary = _build_summary(findings)
     summary["eplan_rows"] = len(eplan_by_tag)
     summary["plc_signals"] = len(plc_by_tag)
+    summary["ecad_profile"] = profile
 
     return {
         "source_type": "eplan_compare",
         "filename": filename,
-        "format": "eplan_xlsx_csv",
+        "format": ecad_fmt,
         "summary": summary,
         "findings": findings,
     }

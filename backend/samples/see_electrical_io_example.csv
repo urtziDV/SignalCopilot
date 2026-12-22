@@ -1,0 +1,10 @@
+Mnemónico;Dirección PLC;Tipo PLC;Designación;Localización;Tarjeta PLC;Borna PLC;Equipotencial;NO/NC;Red;Esclavo/Puerto
+DI_EStop_Cab01;%I0.0;ENTRADA;Seta de emergencia armario principal;+A1;DI16x24VDC_01;CH0;101;NC;HARDWIRED;
+DI_SafetyRelay_OK;%I0.1;ENTRADA;Relé de seguridad puertas;+A1;DI16x24VDC_01;CH1;102;NC;HARDWIRED;
+DI_Photo_BoxIn;%I0.6;ENTRADA;Fotocélula presencia caja entrada;+M1;ASi-M1_Slv3A;IN0;ASi-3A;NO;ASI;3A
+DI_Cyl01_Retracted;%I1.0;ENTRADA;Final de carrera cilindro retraído;+M1;ASi-M1_Slv4A;IN0;ASi-4A;NO;ASI;4A
+DI_Cyl01_Extended;%I1.1;ENTRADA;Final de carrera cilindro avanzado;+M1;ASi-M1_Slv4A;IN1;ASi-4A;NO;ASI;4A
+DI_Extra_SEE;%I2.0;ENTRADA;Sensor auxiliar solo en esquema SEE Electrical;+M2;DI16x24VDC_02;CH0;120;NO;HARDWIRED;
+DO_Conv01_Run;%Q0.0;SALIDA;Contactor marcha cinta entrada 01;+A1;DQ16x24VDC_01;CH0;201;NO;HARDWIRED;
+DO_Cyl01_Extend;%Q0.1;SALIDA;Electroválvula avance cilindro 01;+M1;ASi-M1_Slv4A;OUT0;ASi-4A;NO;ASI;4A
+AI_PT_MainAir;%IW64;AI;Transmisor presión aire principal IO-Link;+A1;IOL-M1_P1;P1;IOL-P1;NO;IOLINK;P1

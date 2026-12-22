@@ -67,3 +67,20 @@ async def test_commit_eplan_xlsx(tmp_path: Path):
         assert by_tag["AI_Press_Hyd"].eng_unit == "bar"
         assert by_tag["DI_EStop_Panel"].normal_state == "NC"
     await eng.dispose()
+
+
+def test_preview_see_electrical_csv():
+    sample = settings.SAMPLES_DIR / "see_electrical_io_example.csv"
+    preview = preview_import(sample.name, sample.read_bytes())
+    assert preview["detected_profile"] == "see_electrical"
+    assert preview["detected_vendor"] == "siemens"
+    assert preview["suggested_mapping"]["tag"] == "Mnemónico"
+    assert preview["suggested_mapping"]["cabinet"] == "Localización"
+    assert preview["suggested_mapping"]["module"] == "Tarjeta PLC"
+    assert preview["suggested_mapping"]["channel"] == "Borna PLC"
+    assert preview["suggested_mapping"]["wire_number"] == "Equipotencial"
+    by_tag = {p["tag"]: p for p in preview["parsed_preview"]}
+    assert by_tag["DI_Photo_BoxIn"]["bus_type"] == "ASI"
+    assert by_tag["DI_Photo_BoxIn"]["bus_node_address"] == "3A"
+    assert by_tag["DO_Conv01_Run"]["io_type"] == "DO"
+    assert by_tag["AI_PT_MainAir"]["bus_type"] == "IOLINK"

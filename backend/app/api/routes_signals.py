@@ -327,6 +327,7 @@ async def list_sample_files() -> list[dict]:
         "sysmac_studio_io_example.csv": ("Sysmac Studio (Omron)", "Exportación CSV de variables globales NJ/NX"),
         "rockwell_studio5000_example.csv": ("Studio 5000 (Rockwell)", "Exportación CSV de tags CompactLogix / ControlLogix"),
         "eplan_signals_example.xlsx": ("Eplan Eléctrico", "Listado Excel con Armario, Módulo, Canal, Hilo, NO/NC y Rango"),
+        "see_electrical_io_example.csv": ("SEE Electrical (IGE+XAO)", "Exportación CSV con Mnemónico, Tarjeta PLC, Borna PLC y Equipotencial"),
     }
     if settings.SAMPLES_DIR.exists():
         for p in sorted(settings.SAMPLES_DIR.iterdir()):

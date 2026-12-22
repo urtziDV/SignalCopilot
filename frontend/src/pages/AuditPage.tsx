@@ -65,7 +65,8 @@ export function AuditPage() {
 
   const handleSample = async (filename: string) => {
     const f = await api.fetchAuditSampleAsFile(filename);
-    const isXml = filename.toLowerCase().endsWith('.xml');
+    const lower = filename.toLowerCase();
+    const isXml = lower.endsWith('.xml') || lower.endsWith('.l5x');
     await runFile(f, isXml ? 'xml' : 'eplan');
   };
 
@@ -78,7 +79,7 @@ export function AuditPage() {
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-white">Auditoría Estática Offline</h1>
         <p className="text-sm text-slate-400">
-          Revisión previa a planta: dobles bobinas, E/S huérfanas y tags no declarados en XML (TIA Portal / Sysmac), más cruce contra Excel eléctrico (Eplan).
+          Revisión previa a planta: dobles bobinas, E/S huérfanas y tags no declarados en XML / <b>.L5X</b> (TIA Portal / Sysmac / Studio 5000), más cruce contra listados eléctricos (<b>Eplan</b> y <b>SEE Electrical</b>).
         </p>
       </div>
 
@@ -99,14 +100,14 @@ export function AuditPage() {
                 mode === 'eplan' ? 'bg-sky-500 text-slate-950' : 'text-slate-300'
               }`}
             >
-              <FileSpreadsheet className="h-4 w-4" /> Cruce PLC vs. Eplan
+              <FileSpreadsheet className="h-4 w-4" /> Cruce PLC vs. Eplan / SEE Electrical
             </button>
           </div>
 
           <label className="cursor-pointer rounded-xl border-2 border-dashed border-slate-700 hover:border-amber-400 bg-slate-950/60 p-6 flex flex-col items-center justify-center text-center gap-2 min-h-[140px]">
             <Upload className="h-8 w-8 text-amber-400" />
             <div className="text-sm font-bold text-slate-100">
-              {mode === 'xml' ? 'Subir XML de TIA Portal Openness / PLCopen Sysmac' : 'Subir listado Excel/CSV eléctrico (Eplan)'}
+              {mode === 'xml' ? 'Subir XML de TIA Portal Openness / PLCopen Sysmac / .L5X Rockwell' : 'Subir listado Excel/CSV eléctrico (Eplan / SEE Electrical)'}
             </div>
             <div className="text-xs text-slate-400">
               {busy ? 'Analizando...' : 'Toca aquí para elegir archivo'}

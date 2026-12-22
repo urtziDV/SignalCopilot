@@ -20,7 +20,7 @@ Diseñada para correr localmente en un portátil Windows conectado a la red de m
 
 1. **Proyectos e Importador Inteligente**
    - Gestión de proyectos y conexiones PLC con **prueba TCP/latencia** y **reconexión**.
-   - Importador CSV/Excel con auto-mapeo para **TIA Portal**, **Sysmac Studio** y **Eplan**.
+   - Importador CSV/Excel con auto-mapeo para **TIA Portal**, **Sysmac Studio**, **Studio 5000**, **Eplan** y **SEE Electrical (IGE+XAO)**.
    - **Importador nativo multi-hoja `PSXXXX_RESUMEN.xlsm`** (`Red Ethernet`, `IN`, `OUT`, `IO ASI-3`, `IO ASI-5`, `EV`, `MOT`, `PUERTA`).
    - Selector de hoja para libros Excel genéricos.
 
@@ -39,7 +39,7 @@ Diseñada para correr localmente en un portátil Windows conectado a la red de m
 
 4. **Auditoría estática offline**
    - Analizador XML (TIA Portal Openness / PLCopen XML de Sysmac) para detectar `DOUBLE_COIL`, `UNUSED_IO`, `UNDECLARED_TAG` y `MISSING_METADATA`.
-   - Comparador cruzado contra listado eléctrico (Eplan).
+   - Comparador cruzado contra listados eléctricos (**Eplan** y **SEE Electrical**).
 
 5. **Informes automáticos FAT / SAT**
    - Exportación directa a **PDF** (`reportlab` con miniaturas de fotos adjuntas) y **Excel** (`.xlsx` multi-pestaña) con KPIs y *Punch List* de incidencias.
