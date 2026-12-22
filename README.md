@@ -4,6 +4,8 @@ Aplicación web local tipo «navaja suiza» para la **puesta en marcha (commissi
 
 Diseñada para correr localmente en un portátil Windows conectado a la red de máquina y accesibles desde móvil/tablet por Wi-Fi local (con código QR integrado).
 
+> 📖 **Documentación:** Consulta el [Manual de Usuario en español (con capturas reales)](docs/MANUAL_USUARIO.md).
+
 ## Arquitectura
 
 - **Backend:** Python (FastAPI + WebSockets + `asyncio`) + SQLite (`aiosqlite` en modo `WAL`)
