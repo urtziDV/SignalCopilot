@@ -84,7 +84,12 @@ class RuntimeRegistry:
             return MockPLCDriver(project_id=project_id)
         if conn.driver_type == "opcua":
             endpoint = conn.endpoint_url or f"opc.tcp://{conn.host}:{conn.port or 4840}"
-            return OpcUaDriver(endpoint_url=endpoint, vendor=conn.vendor)
+            return OpcUaDriver(
+                endpoint_url=endpoint,
+                vendor=conn.vendor,
+                username=conn.username,
+                password=conn.password,
+            )
         if conn.driver_type == "siemens_s7":
             return SiemensS7Driver(
                 host=conn.host,

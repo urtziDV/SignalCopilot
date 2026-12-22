@@ -47,10 +47,19 @@ def build_opcua_node_id(spec: SignalSpec, vendor: str = "siemens") -> str:
 class OpcUaDriver(PLCDriver):
     driver_type = "opcua"
 
-    def __init__(self, endpoint_url: str, vendor: str = "siemens", timeout_sec: float = 4.0) -> None:
+    def __init__(
+        self,
+        endpoint_url: str,
+        vendor: str = "siemens",
+        timeout_sec: float = 4.0,
+        username: str = "",
+        password: str = "",
+    ) -> None:
         self.endpoint_url = endpoint_url or "opc.tcp://192.168.0.1:4840"
         self.vendor = vendor
         self.timeout_sec = timeout_sec
+        self.username = username
+        self.password = password
         self._client: Any = None
         self._connected = False
         self._last_error: str | None = None
@@ -83,6 +92,8 @@ class OpcUaDriver(PLCDriver):
                 "library_available": HAS_ASYNCUA,
                 "endpoint_url": self.endpoint_url,
                 "vendor": self.vendor,
+                "auth_mode": "username_password" if self.username else "anonymous",
+                "username": self.username,
             },
         )
 
@@ -97,6 +108,9 @@ class OpcUaDriver(PLCDriver):
         t0 = time.monotonic()
         try:
             self._client = OpcUaClient(url=self.endpoint_url, timeout=self.timeout_sec)
+            if self.username:
+                self._client.set_user(self.username)
+                self._client.set_password(self.password)
             await self._client.connect()
             self._connected = True
             self._last_error = None

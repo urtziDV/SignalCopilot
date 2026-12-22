@@ -2,6 +2,8 @@ import { useState } from 'react';
 import {
   Activity,
   Cpu,
+  Eye,
+  EyeOff,
   Plus,
   Rocket,
   Trash2,
@@ -26,6 +28,10 @@ export function ProjectsPage() {
   const [vendor, setVendor] = useState<VendorType>('siemens');
   const [driverType, setDriverType] = useState<DriverType>('mock');
   const [host, setHost] = useState('192.168.0.1');
+  const [newEndpoint, setNewEndpoint] = useState('');
+  const [newUser, setNewUser] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [showNewPass, setShowNewPass] = useState(false);
   const [showForm, setShowForm] = useState(false);
 
   // Connection editor state
@@ -37,6 +43,9 @@ export function ProjectsPage() {
   const [cRack, setCRack] = useState(0);
   const [cSlot, setCSlot] = useState(1);
   const [cEndpoint, setCEndpoint] = useState('');
+  const [cUsername, setCUsername] = useState('');
+  const [cPassword, setCPassword] = useState('');
+  const [showCPass, setShowCPass] = useState(false);
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
   const [busyConn, setBusyConn] = useState(false);
 
@@ -50,6 +59,9 @@ export function ProjectsPage() {
     setCRack(conn?.rack ?? 0);
     setCSlot(conn?.slot ?? 1);
     setCEndpoint(conn?.endpoint_url || `opc.tcp://${conn?.host || '192.168.0.1'}:4840`);
+    setCUsername(conn?.username || '');
+    setCPassword(conn?.password || '');
+    setShowCPass(false);
     setTestResult(null);
   };
 
@@ -66,6 +78,8 @@ export function ProjectsPage() {
         rack: cRack,
         slot: cSlot,
         endpoint_url: cEndpoint,
+        username: cUsername,
+        password: cPassword,
       });
       await fetchProjects();
       showToast('Conexión PLC actualizada y driver reiniciado', 'ok');
@@ -130,7 +144,9 @@ export function ProjectsPage() {
           port: driverType === 'omron_cip' ? 44818 : driverType === 'opcua' ? 4840 : 102,
           rack: 0,
           slot: 1,
-          endpoint_url: driverType === 'opcua' ? `opc.tcp://${host}:4840` : '',
+          endpoint_url: driverType === 'opcua' ? newEndpoint || `opc.tcp://${host}:4840` : '',
+          username: driverType === 'opcua' ? newUser : '',
+          password: driverType === 'opcua' ? newPass : '',
         },
       });
       await fetchProjects();
@@ -138,6 +154,9 @@ export function ProjectsPage() {
       setName('');
       setCustomer('');
       setMachineCode('');
+      setNewEndpoint('');
+      setNewUser('');
+      setNewPass('');
       setShowForm(false);
       showToast(`Proyecto "${proj.name}" creado`, 'ok');
     } catch (err) {
@@ -246,6 +265,49 @@ export function ProjectsPage() {
                 className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
               />
             </div>
+            {driverType === 'opcua' && (
+              <>
+                <div className="md:col-span-1">
+                  <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Endpoint OPC UA</label>
+                  <input
+                    value={newEndpoint}
+                    onChange={(e) => setNewEndpoint(e.target.value)}
+                    placeholder={`opc.tcp://${host}:4840`}
+                    className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Usuario OPC UA</label>
+                  <input
+                    value={newUser}
+                    onChange={(e) => setNewUser(e.target.value)}
+                    placeholder="Opcional (vacío = anónimo)"
+                    autoComplete="off"
+                    className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Contraseña OPC UA</label>
+                  <div className="relative">
+                    <input
+                      type={showNewPass ? 'text' : 'password'}
+                      value={newPass}
+                      onChange={(e) => setNewPass(e.target.value)}
+                      placeholder="Contraseña"
+                      autoComplete="new-password"
+                      className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 pl-3 pr-10 text-sm text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPass(!showNewPass)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white"
+                    >
+                      {showNewPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
           <div className="flex justify-end gap-2">
             <button
@@ -365,15 +427,47 @@ export function ProjectsPage() {
                 </>
               )}
               {cDriver === 'opcua' && (
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Endpoint URL</label>
-                  <input
-                    value={cEndpoint}
-                    onChange={(e) => setCEndpoint(e.target.value)}
-                    placeholder="opc.tcp://192.168.0.1:4840"
-                    className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
-                  />
-                </div>
+                <>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Endpoint URL</label>
+                    <input
+                      value={cEndpoint}
+                      onChange={(e) => setCEndpoint(e.target.value)}
+                      placeholder="opc.tcp://192.168.0.1:4840"
+                      className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Usuario OPC UA</label>
+                    <input
+                      value={cUsername}
+                      onChange={(e) => setCUsername(e.target.value)}
+                      placeholder="Opcional (vacío = anónimo)"
+                      autoComplete="off"
+                      className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Contraseña OPC UA</label>
+                    <div className="relative">
+                      <input
+                        type={showCPass ? 'text' : 'password'}
+                        value={cPassword}
+                        onChange={(e) => setCPassword(e.target.value)}
+                        placeholder="Contraseña"
+                        autoComplete="new-password"
+                        className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 pl-3 pr-10 text-sm text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCPass(!showCPass)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white"
+                      >
+                        {showCPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+                </>
               )}
             </div>
 

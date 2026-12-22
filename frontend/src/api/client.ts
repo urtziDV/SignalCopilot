@@ -63,6 +63,8 @@ export const api = {
       rack?: number;
       slot?: number;
       endpoint_url?: string;
+      username?: string;
+      password?: string;
     };
   }) =>
     request<Project>('/api/projects', {
@@ -87,6 +89,8 @@ export const api = {
       rack: number;
       slot: number;
       endpoint_url: string;
+      username?: string;
+      password?: string;
       is_active?: boolean;
     },
   ) =>

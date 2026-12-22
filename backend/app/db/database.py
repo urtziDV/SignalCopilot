@@ -48,6 +48,12 @@ _SIGNAL_EXTRA_COLUMNS = [
 ]
 
 
+_PLC_CONN_EXTRA_COLUMNS = [
+    ("username", "VARCHAR(150) NOT NULL DEFAULT ''"),
+    ("password", "VARCHAR(255) NOT NULL DEFAULT ''"),
+]
+
+
 async def init_db(target_engine: AsyncEngine | None = None) -> None:
     # Ensure models are imported so metadata is populated.
     from app.db import models  # noqa: F401
@@ -60,6 +66,11 @@ async def init_db(target_engine: AsyncEngine | None = None) -> None:
         for col_name, col_def in _SIGNAL_EXTRA_COLUMNS:
             if col_name not in existing_cols:
                 await conn.execute(text(f"ALTER TABLE signals ADD COLUMN {col_name} {col_def}"))
+        res_conn = await conn.execute(text("PRAGMA table_info(plc_connections)"))
+        existing_conn_cols = {row[1] for row in res_conn.fetchall()}
+        for col_name, col_def in _PLC_CONN_EXTRA_COLUMNS:
+            if col_name not in existing_conn_cols:
+                await conn.execute(text(f"ALTER TABLE plc_connections ADD COLUMN {col_name} {col_def}"))
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:

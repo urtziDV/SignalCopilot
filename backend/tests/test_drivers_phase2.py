@@ -60,3 +60,43 @@ async def test_real_drivers_fail_gracefully_when_offline():
     tcp = await check_tcp_port("127.0.0.1", 49996, timeout_sec=0.3)
     assert tcp["reachable"] is False
     assert tcp["error"] is not None
+
+
+def test_opcua_credentials_persisted_and_not_leaked_in_health():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    opc = OpcUaDriver("opc.tcp://127.0.0.1:49999", username="opcuser", password="super_secret_pw")
+    h = opc.health()
+    assert h.extra["auth_mode"] == "username_password"
+    assert h.extra["username"] == "opcuser"
+    assert "super_secret_pw" not in str(h.extra)
+
+    with TestClient(app) as client:
+        demo = client.post("/api/projects/demo").json()
+        pid = demo["id"]
+        saved = client.post(
+            f"/api/projects/{pid}/connections",
+            json={
+                "name": "PLC OPC UA",
+                "driver_type": "opcua",
+                "vendor": "siemens",
+                "host": "10.0.0.10",
+                "port": 4840,
+                "rack": 0,
+                "slot": 1,
+                "endpoint_url": "opc.tcp://10.0.0.10:4840",
+                "username": "commissioning",
+                "password": "my_opc_password",
+            },
+        )
+        assert saved.status_code == 200
+        proj = client.get(f"/api/projects/{pid}").json()
+        conn = proj["connections"][0]
+        assert conn["username"] == "commissioning"
+        assert conn["password"] == "my_opc_password"
+
+        # Verify health endpoint does not leak password
+        dh = client.get(f"/api/projects/{pid}/driver-health").json()
+        assert dh["extra"]["auth_mode"] == "username_password"
+        assert "my_opc_password" not in str(dh)

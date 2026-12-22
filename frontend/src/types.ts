@@ -18,6 +18,8 @@ export interface PLCConnection {
   rack: number;
   slot: number;
   endpoint_url: string;
+  username: string;
+  password: string;
   is_active: boolean;
   config_json: string;
 }

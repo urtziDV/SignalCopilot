@@ -16,6 +16,8 @@ class PLCConnectionBase(BaseModel):
     rack: int = 0
     slot: int = 1
     endpoint_url: str = ""
+    username: str = ""
+    password: str = ""
     is_active: bool = True
     config_json: str = "{}"
 

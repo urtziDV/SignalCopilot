@@ -53,6 +53,8 @@ class PLCConnection(Base):
     rack: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     slot: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     endpoint_url: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    username: Mapped[str] = mapped_column(String(150), default="", nullable=False)
+    password: Mapped[str] = mapped_column(String(255), default="", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     config_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
 
