@@ -32,3 +32,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
+
+# Compiled Windows launcher
+SignalCopilot.exe

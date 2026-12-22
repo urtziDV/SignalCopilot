@@ -28,6 +28,8 @@
 SignalCopilot se ejecuta localmente en tu portátil Windows y almacena cada proyecto en una base **SQLite portable** (`backend/data/signalcopilot.db`).
 
 Para arrancarlo:
+- **Forma más rápida (recomendada):** haz doble clic en **`SignalCopilot.exe`** (en la raíz del proyecto; puedes crear un acceso directo en el Escritorio). Arranca el servidor y abre automáticamente el navegador en `http://127.0.0.1:8000`. Si necesitas regenerarlo tras clonar el repo, ejecuta `.\scripts\build-launcher.ps1`.
+- **Desde PowerShell:**
 
 ```powershell
 .\scripts\start-signalcopilot.ps1

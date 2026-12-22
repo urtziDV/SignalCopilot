@@ -59,6 +59,11 @@ npm run build
 cd ..
 
 # 3. Arrancar SignalCopilot (local + Wi-Fi LAN en puerto 8000)
+# Opción A: doble clic en SignalCopilot.exe (arranca el servidor y abre el navegador automáticamente)
+.\scripts\build-launcher.ps1   # Genera SignalCopilot.exe en la raíz del proyecto
+.\SignalCopilot.exe
+
+# Opción B: script PowerShell
 .\scripts\start-signalcopilot.ps1
 ```
 
