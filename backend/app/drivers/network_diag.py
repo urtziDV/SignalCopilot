@@ -10,7 +10,7 @@ def extract_host_port(host: str, port: int, endpoint_url: str = "", driver_type:
         return parsed.hostname or host, parsed.port or port or 4840
     if driver_type == "siemens_s7":
         return host, port or 102
-    if driver_type == "omron_cip":
+    if driver_type in ("omron_cip", "rockwell_logix"):
         return host, port or 44818
     return host, port
 

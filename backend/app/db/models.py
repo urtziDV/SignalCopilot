@@ -165,3 +165,35 @@ class AuditRun(Base):
     summary_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
     findings_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class DriveAsset(Base):
+    __tablename__ = "drive_assets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    tag: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    drive_category: Mapped[str] = mapped_column(String(16), default="vfd", nullable=False)  # servo | vfd
+    vendor: Mapped[str] = mapped_column(String(32), default="siemens", nullable=False)  # siemens | omron | lenze
+    model: Mapped[str] = mapped_column(String(100), default="", nullable=False)
+    reference: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    ip_address: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+
+    # Motor & load sizing parameters
+    motor_power_kw: Mapped[float] = mapped_column(Float, default=0.75, nullable=False)
+    rated_torque_nm: Mapped[float] = mapped_column(Float, default=2.4, nullable=False)
+    peak_torque_nm: Mapped[float] = mapped_column(Float, default=7.2, nullable=False)
+    rated_rpm: Mapped[float] = mapped_column(Float, default=3000.0, nullable=False)
+    motor_inertia_kgcm2: Mapped[float] = mapped_column(Float, default=0.5, nullable=False)
+    load_inertia_kgcm2: Mapped[float] = mapped_column(Float, default=1.5, nullable=False)
+    gear_ratio: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
+    load_torque_nm: Mapped[float] = mapped_column(Float, default=0.5, nullable=False)
+    accel_time_sec: Mapped[float] = mapped_column(Float, default=0.3, nullable=False)
+    vertical_axis: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    commissioning_status: Mapped[str] = mapped_column(String(24), default="PENDING", nullable=False)
+    # PENDING | WIRING_OK | TUNED | FAULT
+    checklist_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)

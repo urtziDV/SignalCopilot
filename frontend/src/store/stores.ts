@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { api } from '../api/client';
 import type { DIEdgeEvent, LiveReading, Project, Signal, WatchdogLease } from '../types';
 
-export type AppTab = 'projects' | 'import' | 'iocheck' | 'diagnostics' | 'audit' | 'reports';
+export type AppTab = 'projects' | 'import' | 'iocheck' | 'drives' | 'diagnostics' | 'audit' | 'reports';
 
 interface ProjectState {
   projects: Project[];

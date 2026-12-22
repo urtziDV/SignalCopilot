@@ -244,13 +244,16 @@ async def import_commit_endpoint(
         raise HTTPException(status_code=400, detail="Debes mapear al menos la columna 'tag'")
 
     content = await file.read()
+    vendor_norm = vendor.lower()
+    if vendor_norm not in ("siemens", "omron", "rockwell"):
+        vendor_norm = "siemens"
     result = await commit_import(
         db=db,
         project_id=project_id,
         filename=file.filename or "signals.csv",
         content=content,
         mapping=mapping,
-        vendor="omron" if vendor.lower() == "omron" else "siemens",
+        vendor=vendor_norm,
         mode="replace" if mode == "replace" else "merge",
         sheet_name=sheet_name or None,
     )
@@ -322,6 +325,7 @@ async def list_sample_files() -> list[dict]:
     descriptions = {
         "tia_portal_tags_example.csv": ("TIA Portal (Siemens)", "Exportación CSV de tabla de variables PLC S7-1200/1500"),
         "sysmac_studio_io_example.csv": ("Sysmac Studio (Omron)", "Exportación CSV de variables globales NJ/NX"),
+        "rockwell_studio5000_example.csv": ("Studio 5000 (Rockwell)", "Exportación CSV de tags CompactLogix / ControlLogix"),
         "eplan_signals_example.xlsx": ("Eplan Eléctrico", "Listado Excel con Armario, Módulo, Canal, Hilo, NO/NC y Rango"),
     }
     if settings.SAMPLES_DIR.exists():

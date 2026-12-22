@@ -7,7 +7,7 @@ from openpyxl import load_workbook
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import CheckEvent, PLCConnection, Signal
+from app.db.models import CheckEvent, DriveAsset, PLCConnection, Signal
 from app.services.analog_scaling import default_raw_max
 
 
@@ -136,7 +136,12 @@ def _parse_red_ethernet(wb) -> dict[str, Any]:
         eq_up = equipo.upper()
         fab_up = fabricante.upper()
         if plc_info is None and ip and ("PLC" in eq_up or "CPU" in eq_up):
-            vendor = "omron" if "OMRON" in fab_up else "siemens"
+            if any(k in fab_up or k in eq_up for k in ("ROCKWELL", "ALLEN-BRADLEY", "ALLEN BRADLEY", "COMPACTLOGIX", "CONTROLLOGIX")) or fab_up == "AB":
+                vendor = "rockwell"
+            elif "OMRON" in fab_up:
+                vendor = "omron"
+            else:
+                vendor = "siemens"
             plc_info = {
                 "host": ip,
                 "vendor": vendor,
@@ -429,6 +434,65 @@ def _parse_io_sheet(
     return parsed, spares_skipped, asi_enriched
 
 
+def _parse_drives_sheets(wb) -> list[dict[str, Any]]:
+    sheet_specs = [
+        ("Servos SIEMENS", "servo", "siemens"),
+        ("Servos OMRON", "servo", "omron"),
+        ("Variadores SIEMENS", "vfd", "siemens"),
+        ("Variadores OMRON", "vfd", "omron"),
+        ("Variadores LENZE", "vfd", "lenze"),
+    ]
+    drives: list[dict[str, Any]] = []
+    for sh_name, cat, ven in sheet_specs:
+        if sh_name not in wb.sheetnames:
+            continue
+        ws = wb[sh_name]
+        rows = list(ws.iter_rows(min_row=1, max_row=40, max_col=16, values_only=True))
+        if not rows:
+            continue
+        header_idx = None
+        cols: dict[str, int] = {}
+        for i, r in enumerate(rows[:6]):
+            vals = [_norm_cell(c).upper() for c in r]
+            if "TAG" in vals:
+                header_idx = i
+                for ci, h in enumerate(vals):
+                    if h == "TAG":
+                        cols["tag"] = ci
+                    elif "MODELO" in h:
+                        cols["model"] = ci
+                    elif "REFERENCIA" in h:
+                        cols["ref"] = ci
+                    elif "DESCRIP" in h:
+                        cols["desc"] = ci
+                break
+        if header_idx is None:
+            continue
+        for r in rows[header_idx + 1 :]:
+            vals = [_norm_cell(c) for c in r]
+            if not any(vals):
+                continue
+            tag = vals[cols["tag"]] if cols.get("tag") is not None and cols["tag"] < len(vals) else ""
+            if not tag or tag.upper() in ("G120C", "MX2", "I550", "S200", "CONFIGURACIÓN DATOS MOTOR", "PARÁMETRO"):
+                break
+            model = vals[cols["model"]] if cols.get("model") is not None and cols["model"] < len(vals) else ""
+            ref = vals[cols["ref"]] if cols.get("ref") is not None and cols["ref"] < len(vals) else ""
+            desc = vals[cols["desc"]] if cols.get("desc") is not None and cols["desc"] < len(vals) else ""
+            if not (model or ref or desc):
+                continue
+            drives.append(
+                {
+                    "tag": tag,
+                    "name": desc or f"{cat.upper()} {tag}",
+                    "drive_category": cat,
+                    "vendor": ven,
+                    "model": model,
+                    "reference": ref,
+                }
+            )
+    return drives
+
+
 def parse_resumen_workbook(
     filename: str,
     content: bytes,
@@ -447,6 +511,7 @@ def parse_resumen_workbook(
         ev_count, ev_items = _count_elements(wb, "EV")
         mot_count, mot_items = _count_elements(wb, "MOT")
         puerta_count, _puerta_items = _count_elements(wb, "PUERTA")
+        drives_detected = _parse_drives_sheets(wb)
         sheet_names = list(wb.sheetnames)
     finally:
         wb.close()
@@ -467,7 +532,9 @@ def parse_resumen_workbook(
             "ev": ev_count,
             "mot": mot_count,
             "puerta": puerta_count,
+            "drives": len(drives_detected),
         },
+        "drives_detected": drives_detected,
         "ev_sample": ev_items,
         "mot_sample": mot_items,
         "preview_signals": all_signals[:30],
@@ -550,6 +617,17 @@ async def commit_resumen_import(
                 )
             )
 
+    # Import detected Servos / VFDs if not already present by tag
+    drives_imported = 0
+    existing_drv_res = await db.execute(select(DriveAsset).where(DriveAsset.project_id == project_id))
+    existing_drv_tags = {d.tag for d in existing_drv_res.scalars().all()}
+    for drv in parsed.get("drives_detected", []):
+        if drv["tag"] in existing_drv_tags:
+            continue
+        db.add(DriveAsset(project_id=project_id, **drv))
+        existing_drv_tags.add(drv["tag"])
+        drives_imported += 1
+
     db.add(
         CheckEvent(
             project_id=project_id,
@@ -557,7 +635,8 @@ async def commit_resumen_import(
             event_type="NOTE",
             message=(
                 f"Importado libro {filename}: {imported} nuevas, {updated} actualizadas "
-                f"({parsed['asi_enriched']} enriquecidas con ASi, {parsed['spares_skipped']} LIBRE omitidas)."
+                f"({parsed['asi_enriched']} enriquecidas con ASi, {drives_imported} servos/variadores, "
+                f"{parsed['spares_skipped']} LIBRE omitidas)."
             ),
         )
     )
@@ -573,6 +652,7 @@ async def commit_resumen_import(
         "spares_skipped": parsed["spares_skipped"],
         "total_project_signals": total,
         "asi_enriched": parsed["asi_enriched"],
+        "drives_imported": drives_imported,
         "plc_detected": plc_info,
         "elements_summary": parsed["elements_summary"],
     }

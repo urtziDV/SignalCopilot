@@ -50,6 +50,7 @@ FIELD_ALIASES: dict[str, list[str]] = {
     ],
     "address": [
         "logical address",
+        "specifier",
         "address",
         "direccion",
         "dirección",
@@ -272,6 +273,8 @@ def read_tabular_file(
 
 def detect_profile_and_vendor(headers: list[str], rows: list[dict[str, str]]) -> tuple[str, str]:
     norm_headers = {_norm(h) for h in headers}
+    if "specifier" in norm_headers and "scope" in norm_headers:
+        return "studio_5000", "rockwell"
     if "logical address" in norm_headers and ("path" in norm_headers or "hmi visible" in norm_headers):
         return "tia_portal", "siemens"
     if "data type" in norm_headers and ("at" in norm_headers or "retain" in norm_headers or "network publish" in norm_headers):
@@ -352,8 +355,14 @@ def _infer_io_type(address: str, data_type: str, tag: str, explicit: str) -> str
     if re.match(r"^%?Q\d+\.\d+", addr) or re.match(r"^%?A\d+\.\d+", addr):
         return "DO"
 
-    # Omron / symbolic conventions
+    # Rockwell Studio 5000 addresses (e.g. Local:1:I.Data.0, Local:3:I.Ch0Data, Local:2:O.Data.1)
     is_analog = dt in ("INT", "UINT", "DINT", "WORD", "REAL", "LREAL")
+    if ":I." in addr or ":I:" in addr:
+        return "AI" if (is_analog or "CH" in addr) else "DI"
+    if ":O." in addr or ":O:" in addr:
+        return "AO" if (is_analog or "CH" in addr) else "DO"
+
+    # Omron / symbolic conventions
     if addr.startswith(("AI", "IN_ANA")) or t.startswith(("AI_", "TT_", "PT_", "LT_", "FT_", "WT_")):
         return "AI"
     if addr.startswith(("AO", "OUT_ANA")) or t.startswith(("AO_", "SP_", "CV_", "AO")):

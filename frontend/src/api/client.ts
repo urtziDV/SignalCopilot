@@ -4,6 +4,13 @@ import type {
   ChatteringReport,
   CheckStatus,
   ConnectionTestResult,
+  DriveAsset,
+  DriveCategory,
+  DriveFaultEntry,
+  DrivePlaybook,
+  DriveSizingResult,
+  DriveStatus,
+  DriveVendor,
   DriverType,
   FieldbusDiagnostics,
   ImportPreview,
@@ -369,4 +376,88 @@ export const api = {
   },
   listAuditHistory: (projectId: number) =>
     request<AuditReport[]>(`/api/projects/${projectId}/audit/history`),
+
+  // Drives (Servos & VFDs)
+  listDrives: (projectId: number) => request<DriveAsset[]>(`/api/projects/${projectId}/drives`),
+  createDrive: (
+    projectId: number,
+    payload: {
+      tag: string;
+      name: string;
+      drive_category: DriveCategory;
+      vendor: DriveVendor;
+      model: string;
+      reference?: string;
+      ip_address?: string;
+      motor_power_kw?: number;
+      rated_torque_nm?: number;
+      peak_torque_nm?: number;
+      rated_rpm?: number;
+      motor_inertia_kgcm2?: number;
+      load_inertia_kgcm2?: number;
+      gear_ratio?: number;
+      load_torque_nm?: number;
+      accel_time_sec?: number;
+      vertical_axis?: boolean;
+    },
+  ) =>
+    request<DriveAsset>(`/api/projects/${projectId}/drives`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  updateDrive: (
+    driveId: number,
+    payload: Partial<{
+      name: string;
+      model: string;
+      reference: string;
+      ip_address: string;
+      motor_power_kw: number;
+      rated_torque_nm: number;
+      peak_torque_nm: number;
+      rated_rpm: number;
+      motor_inertia_kgcm2: number;
+      load_inertia_kgcm2: number;
+      gear_ratio: number;
+      load_torque_nm: number;
+      accel_time_sec: number;
+      vertical_axis: boolean;
+      commissioning_status: DriveStatus;
+      checklist: Record<string, boolean>;
+      notes: string;
+    }>,
+  ) =>
+    request<DriveAsset>(`/api/drives/${driveId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteDrive: (driveId: number) =>
+    request<void>(`/api/drives/${driveId}`, { method: 'DELETE' }),
+  evaluateSizing: (payload: {
+    motor_power_kw: number;
+    rated_torque_nm: number;
+    peak_torque_nm: number;
+    rated_rpm: number;
+    motor_inertia_kgcm2: number;
+    load_inertia_kgcm2: number;
+    gear_ratio: number;
+    load_torque_nm: number;
+    accel_time_sec: number;
+    vertical_axis: boolean;
+  }) =>
+    request<DriveSizingResult>('/api/drives/sizing/evaluate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  getDrivePlaybook: (category: DriveCategory, vendor: DriveVendor, model = '') =>
+    request<DrivePlaybook>(
+      `/api/drives/playbook?category=${encodeURIComponent(category)}&vendor=${encodeURIComponent(vendor)}&model=${encodeURIComponent(model)}`,
+    ),
+  searchDriveFaults: (q = '', vendor = '', category = '') =>
+    request<DriveFaultEntry[]>(
+      `/api/drives/faults?q=${encodeURIComponent(q)}&vendor=${encodeURIComponent(vendor)}&category=${encodeURIComponent(category)}`,
+    ),
 };

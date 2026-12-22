@@ -1,8 +1,11 @@
 export type IOType = 'DI' | 'DO' | 'AI' | 'AO';
 export type CheckStatus = 'PENDING' | 'OK' | 'NOK' | 'CROSSED';
-export type VendorType = 'siemens' | 'omron';
-export type DriverType = 'mock' | 'opcua' | 'siemens_s7' | 'omron_cip';
+export type VendorType = 'siemens' | 'omron' | 'rockwell';
+export type DriverType = 'mock' | 'opcua' | 'siemens_s7' | 'omron_cip' | 'rockwell_logix';
 export type BusType = 'HARDWIRED' | 'ASI' | 'IOLINK';
+export type DriveVendor = 'siemens' | 'omron' | 'lenze';
+export type DriveCategory = 'servo' | 'vfd';
+export type DriveStatus = 'PENDING' | 'WIRING_OK' | 'TUNED' | 'FAULT';
 
 export interface PLCConnection {
   id: number;
@@ -318,6 +321,69 @@ export interface AuditReport {
   };
   findings: AuditFinding[];
   created_at: string;
+}
+
+export interface DriveSizingResult {
+  reflected_inertia_kgcm2: number;
+  total_inertia_kgcm2: number;
+  inertia_ratio: number;
+  inertia_status: 'OK' | 'WARNING' | 'CRITICAL';
+  recommended_min_gear_ratio: number;
+  accel_torque_nm: number;
+  continuous_required_torque_nm: number;
+  peak_required_torque_nm: number;
+  continuous_torque_pct: number;
+  peak_torque_pct: number;
+  torque_status: 'OK' | 'WARNING' | 'CRITICAL';
+  regen_brake_recommended: boolean;
+  overall_status: 'OK' | 'WARNING' | 'CRITICAL';
+  recommendations: string[];
+}
+
+export interface DriveAsset {
+  id: number;
+  project_id: number;
+  tag: string;
+  name: string;
+  drive_category: DriveCategory;
+  vendor: DriveVendor;
+  model: string;
+  reference: string;
+  ip_address: string;
+  motor_power_kw: number;
+  rated_torque_nm: number;
+  peak_torque_nm: number;
+  rated_rpm: number;
+  motor_inertia_kgcm2: number;
+  load_inertia_kgcm2: number;
+  gear_ratio: number;
+  load_torque_nm: number;
+  accel_time_sec: number;
+  vertical_axis: boolean;
+  commissioning_status: DriveStatus;
+  checklist: Record<string, boolean>;
+  notes: string;
+  sizing: DriveSizingResult;
+  updated_at: string | null;
+}
+
+export interface DrivePlaybook {
+  title: string;
+  category: DriveCategory;
+  vendor: DriveVendor;
+  models: string[];
+  wiring_steps: Array<{ id: string; label: string }>;
+  autotune_steps: string[];
+  key_params: Array<{ param: string; desc: string }>;
+}
+
+export interface DriveFaultEntry {
+  vendor: DriveVendor;
+  category: DriveCategory;
+  code: string;
+  title: string;
+  cause: string;
+  action: string;
 }
 
 export interface ImportPreview {

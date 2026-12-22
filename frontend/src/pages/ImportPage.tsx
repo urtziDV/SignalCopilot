@@ -439,6 +439,7 @@ export function ImportPage() {
                 >
                   <option value="siemens">Escala Siemens (0–27648)</option>
                   <option value="omron">Escala Omron (0–8000)</option>
+                  <option value="rockwell">Escala Rockwell (0–16383)</option>
                 </select>
                 <select
                   value={mode}

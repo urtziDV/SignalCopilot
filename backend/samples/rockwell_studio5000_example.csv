@@ -1,0 +1,11 @@
+TYPE,SCOPE,NAME,DESCRIPTION,DATATYPE,SPECIFIER,ATTRIBUTES
+ALIAS,,DI_EStop_Main,"Seta de emergencia principal (NC)",BOOL,Local:1:I.Data.0,
+ALIAS,,DI_SafetyRelay_OK,"Rele de seguridad sano (NC)",BOOL,Local:1:I.Data.1,
+ALIAS,,DI_Start_PB,"Pulsador marcha estacion",BOOL,Local:1:I.Data.2,
+ALIAS,,DI_Photo_PartIn,"Fotocelula presencia pieza",BOOL,Local:1:I.Data.3,
+ALIAS,,DI_Cyl01_Ret,"Cilindro 01 retraido",BOOL,Local:1:I.Data.4,
+ALIAS,,DI_Cyl01_Ext,"Cilindro 01 avanzado",BOOL,Local:1:I.Data.5,
+ALIAS,,DO_Conveyor_Run,"Contactor cinta entrada",BOOL,Local:2:O.Data.0,
+ALIAS,,DO_Cyl01_Extend,"Electrovalvula avance cilindro 01",BOOL,Local:2:O.Data.1,
+ALIAS,,AI_AirPressure,"Presion aire general 4-20 mA (0-10 bar)",INT,Local:3:I.Ch0Data,
+ALIAS,,AO_VFD_Speed,"Consigna velocidad variador (0-60 Hz)",INT,Local:4:O.Ch0Data,

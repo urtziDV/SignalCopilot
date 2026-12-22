@@ -10,6 +10,9 @@ from app.services.importer import parse_row_with_mapping, read_tabular_file, sug
 IO_TAG_RE = re.compile(r"\b((?:DI|DO|AI|AO)_[A-Za-z0-9_]+)\b")
 ADDR_RE = re.compile(r"(%[IQ][WDXB]?\d+(?:\.\d+)?)")
 ST_ASSIGN_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*:=")
+L5X_WRITE_RE = re.compile(r"\b(?:OTE|OTL|OTU)\(\s*([A-Za-z_][A-Za-z0-9_.:]*)\s*\)")
+L5X_MOV_RE = re.compile(r"\bMOV\(\s*[^,]+,\s*([A-Za-z_][A-Za-z0-9_.:]*)\s*\)")
+L5X_READ_RE = re.compile(r"\b(?:XIC|XIO|ONS|OSR|OSF)\(\s*([A-Za-z_][A-Za-z0-9_.:]*)\s*\)")
 
 
 def _strip_ns(tag: str) -> str:
@@ -26,10 +29,11 @@ def _extract_xml_references(content: bytes) -> tuple[str, dict[str, set[str]], d
     root = ET.fromstring(text)
     root_name = _strip_ns(root.tag).lower()
 
+    is_l5x = "rslogix5000content" in root_name
     is_plcopen = "project" in root_name or any(_strip_ns(el.tag).lower() in ("pou", "pous", "body") for el in root.iter())
     is_tia = "document" in root_name or any(_strip_ns(el.tag).lower() in ("sw.blocks.fb", "sw.blocks.fc", "sw.blocks.ob", "flgnet", "compileunit") for el in root.iter())
 
-    fmt = "tia_openness_xml" if is_tia else "plcopen_xml" if is_plcopen else "generic_xml"
+    fmt = "rockwell_l5x" if is_l5x else "tia_openness_xml" if is_tia else "plcopen_xml" if is_plcopen else "generic_xml"
     writes: dict[str, set[str]] = defaultdict(set)
     reads: dict[str, set[str]] = defaultdict(set)
 
@@ -40,15 +44,21 @@ def _extract_xml_references(content: bytes) -> tuple[str, dict[str, set[str]], d
         cur_block = block
         cur_net = network
 
-        if tag_l in ("sw.blocks.fb", "sw.blocks.fc", "sw.blocks.ob", "pou"):
+        if tag_l in ("sw.blocks.fb", "sw.blocks.fc", "sw.blocks.ob", "pou", "routine"):
             cur_block = elem.attrib.get("name") or elem.attrib.get("Name") or cur_block
             for ch in elem:
                 if _strip_ns(ch.tag).lower() == "attributelist":
                     for sub in ch:
                         if _strip_ns(sub.tag).lower() == "name" and sub.text:
                             cur_block = sub.text.strip()
-        elif tag_l in ("sw.blocks.compileunit", "compileunit", "network"):
-            cur_net = elem.attrib.get("name") or elem.attrib.get("Name") or elem.attrib.get("ID") or cur_net
+        elif tag_l in ("sw.blocks.compileunit", "compileunit", "network", "rung"):
+            cur_net = (
+                elem.attrib.get("name")
+                or elem.attrib.get("Name")
+                or (f"Rung {elem.attrib['Number']}" if "Number" in elem.attrib else None)
+                or elem.attrib.get("ID")
+                or cur_net
+            )
             for ch in elem:
                 if _strip_ns(ch.tag).lower() == "attributelist":
                     for sub in ch:
@@ -87,13 +97,23 @@ def _extract_xml_references(content: bytes) -> tuple[str, dict[str, set[str]], d
         if tag_l == "variable" and elem.text and elem.text.strip():
             reads[elem.text.strip()].add(loc)
 
-        # 5) ST / SCL text blocks inside <st>, <xhtml>, <text>, <structuredtext>
+        # 5) ST / SCL / Rockwell L5X Rung text blocks
         if tag_l in ("st", "structuredtext", "scl", "text", "xhtml") and elem.text and elem.text.strip():
             body = elem.text
             for m in ST_ASSIGN_RE.finditer(body):
                 lhs = m.group(1)
                 writes[lhs].add(loc)
                 reads[lhs].add(loc)
+            for m in L5X_WRITE_RE.finditer(body):
+                sym = m.group(1)
+                writes[sym].add(loc)
+                reads[sym].add(loc)
+            for m in L5X_MOV_RE.finditer(body):
+                sym = m.group(1)
+                writes[sym].add(loc)
+                reads[sym].add(loc)
+            for m in L5X_READ_RE.finditer(body):
+                reads[m.group(1)].add(loc)
             for m in IO_TAG_RE.finditer(body):
                 reads[m.group(1)].add(loc)
             for m in ADDR_RE.finditer(body):
@@ -197,7 +217,7 @@ def audit_plc_xml(filename: str, content: bytes, project_signals: list[Signal]) 
     summary["write_symbols"] = len(writes)
 
     return {
-        "source_type": "tia_xml" if fmt == "tia_openness_xml" else "sysmac_xml",
+        "source_type": "rockwell_l5x" if fmt == "rockwell_l5x" else "tia_xml" if fmt == "tia_openness_xml" else "sysmac_xml",
         "filename": filename,
         "format": fmt,
         "summary": summary,

@@ -4,7 +4,12 @@ AnalogFault = Literal["WIRE_BREAK", "SATURATION"] | None
 
 
 def default_raw_max(vendor: str) -> float:
-    return 8000.0 if vendor.lower() == "omron" else 27648.0
+    v = vendor.lower()
+    if v == "omron":
+        return 8000.0
+    if v == "rockwell":
+        return 16383.0
+    return 27648.0
 
 
 def raw_to_ma(raw: float, raw_min: float = 0.0, raw_max: float = 27648.0) -> float:

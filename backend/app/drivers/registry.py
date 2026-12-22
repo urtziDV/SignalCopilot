@@ -9,6 +9,7 @@ from app.drivers.base import PLCDriver, SignalSpec
 from app.drivers.mock_driver import MockPLCDriver
 from app.drivers.omron_cip_driver import OmronCipDriver
 from app.drivers.opcua_driver import OpcUaDriver
+from app.drivers.rockwell_logix_driver import RockwellLogixDriver
 from app.drivers.siemens_s7_driver import SiemensS7Driver
 from app.services.polling_engine import PollingEngine
 from app.services.safety_watchdog import SafetyWatchdog
@@ -93,6 +94,8 @@ class RuntimeRegistry:
             )
         if conn.driver_type == "omron_cip":
             return OmronCipDriver(host=conn.host, port=conn.port or 44818)
+        if conn.driver_type == "rockwell_logix":
+            return RockwellLogixDriver(host=conn.host, slot=conn.slot, port=conn.port or 44818)
         logger.warning("Unknown driver_type '%s' for project %s; using MockPLCDriver", conn.driver_type, project_id)
         return MockPLCDriver(project_id=project_id)
 

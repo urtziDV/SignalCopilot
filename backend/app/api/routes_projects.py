@@ -220,7 +220,7 @@ def _driver_lib_available(driver_type: str) -> bool:
         return HAS_ASYNCUA
     if driver_type == "siemens_s7":
         return HAS_SNAP7
-    if driver_type == "omron_cip":
+    if driver_type in ("omron_cip", "rockwell_logix"):
         return HAS_PYCOMM3
     return False
 

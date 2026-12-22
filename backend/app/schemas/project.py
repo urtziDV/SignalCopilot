@@ -3,8 +3,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
-DriverType = Literal["mock", "opcua", "siemens_s7", "omron_cip"]
-VendorType = Literal["siemens", "omron"]
+DriverType = Literal["mock", "opcua", "siemens_s7", "omron_cip", "rockwell_logix"]
+VendorType = Literal["siemens", "omron", "rockwell"]
 
 
 class PLCConnectionBase(BaseModel):

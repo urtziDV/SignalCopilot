@@ -3,7 +3,7 @@ import json
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Actuator, CheckEvent, InterlockTree, PLCConnection, Project, Signal
+from app.db.models import Actuator, CheckEvent, DriveAsset, InterlockTree, PLCConnection, Project, Signal
 from app.drivers.mock_driver import MockPLCDriver
 from app.drivers.registry import registry
 
@@ -446,6 +446,7 @@ async def seed_demo_project(db: AsyncSession, force_new: bool = False) -> Projec
         if existing is not None:
             rt = await registry.ensure_runtime(existing.id, db)
             await _ensure_demo_diagnostics(existing.id, db)
+            await _ensure_demo_drives(existing.id, db)
             await _configure_demo_cylinder(existing.id, db, rt.driver)
             return existing
 
@@ -487,6 +488,7 @@ async def seed_demo_project(db: AsyncSession, force_new: bool = False) -> Projec
     await db.refresh(project)
 
     await _ensure_demo_diagnostics(project.id, db)
+    await _ensure_demo_drives(project.id, db)
     rt = await registry.ensure_runtime(project.id, db)
     await _configure_demo_cylinder(project.id, db, rt.driver)
     return project
@@ -578,6 +580,102 @@ async def _ensure_demo_diagnostics(project_id: int, db: AsyncSession) -> None:
                     tree_json=json.dumps(tree),
                 )
             )
+    await db.commit()
+
+
+async def _ensure_demo_drives(project_id: int, db: AsyncSession) -> None:
+    res = await db.execute(select(DriveAsset).where(DriveAsset.project_id == project_id))
+    if res.scalars().first() is not None:
+        return
+    demo_drives = [
+        DriveAsset(
+            project_id=project_id,
+            tag="316M1",
+            name="Servo Garra Principal",
+            drive_category="servo",
+            vendor="siemens",
+            model="S200",
+            reference="6SL5510-1BE10-4AF0",
+            ip_address="10.61.0.51",
+            motor_power_kw=0.75,
+            rated_torque_nm=2.39,
+            peak_torque_nm=7.16,
+            rated_rpm=3000.0,
+            motor_inertia_kgcm2=0.88,
+            load_inertia_kgcm2=22.0,
+            gear_ratio=5.0,
+            load_torque_nm=1.5,
+            accel_time_sec=0.25,
+            vertical_axis=False,
+            commissioning_status="PENDING",
+        ),
+        DriveAsset(
+            project_id=project_id,
+            tag="320M1",
+            name="Servo Eje Z Elevador",
+            drive_category="servo",
+            vendor="omron",
+            model="1S",
+            reference="R88D-1SN08H-ECT",
+            ip_address="10.61.0.55",
+            motor_power_kw=0.75,
+            rated_torque_nm=2.39,
+            peak_torque_nm=7.16,
+            rated_rpm=3000.0,
+            motor_inertia_kgcm2=0.65,
+            load_inertia_kgcm2=55.0,
+            gear_ratio=3.0,
+            load_torque_nm=4.8,
+            accel_time_sec=0.2,
+            vertical_axis=True,
+            commissioning_status="FAULT",
+            notes="Relación de inercia alta — revisar reductora y freno vertical.",
+        ),
+        DriveAsset(
+            project_id=project_id,
+            tag="181A1",
+            name="Variador Cinta Entrada 181M1",
+            drive_category="vfd",
+            vendor="siemens",
+            model="G120C",
+            reference="6SL3210-1KE11-8UF2",
+            ip_address="10.61.0.71",
+            motor_power_kw=0.75,
+            rated_torque_nm=5.0,
+            peak_torque_nm=7.5,
+            rated_rpm=1420.0,
+            motor_inertia_kgcm2=12.0,
+            load_inertia_kgcm2=180.0,
+            gear_ratio=10.0,
+            load_torque_nm=12.0,
+            accel_time_sec=1.5,
+            vertical_axis=False,
+            commissioning_status="WIRING_OK",
+        ),
+        DriveAsset(
+            project_id=project_id,
+            tag="176A1",
+            name="Variador Transporte L1 (Motec)",
+            drive_category="vfd",
+            vendor="lenze",
+            model="i550",
+            reference="55AE155F1AV1000MS",
+            ip_address="10.61.0.72",
+            motor_power_kw=0.55,
+            rated_torque_nm=3.7,
+            peak_torque_nm=5.5,
+            rated_rpm=1410.0,
+            motor_inertia_kgcm2=9.5,
+            load_inertia_kgcm2=140.0,
+            gear_ratio=12.0,
+            load_torque_nm=10.0,
+            accel_time_sec=1.2,
+            vertical_axis=False,
+            commissioning_status="TUNED",
+        ),
+    ]
+    for drv in demo_drives:
+        db.add(drv)
     await db.commit()
 
 

@@ -7,6 +7,7 @@ import { ImportPage } from './pages/ImportPage';
 import { IOCheckPage } from './pages/IOCheckPage';
 import { AuditPage } from './pages/AuditPage';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
+import { DrivesPage } from './pages/DrivesPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { useProjectStore, useUiStore } from './store/stores';
@@ -37,6 +38,7 @@ export function App() {
         {activeTab === 'projects' && <ProjectsPage />}
         {activeTab === 'import' && <ImportPage />}
         {activeTab === 'iocheck' && <IOCheckPage sendWs={sendMessage} />}
+        {activeTab === 'drives' && <DrivesPage />}
         {activeTab === 'diagnostics' && <DiagnosticsPage />}
         {activeTab === 'audit' && <AuditPage />}
         {activeTab === 'reports' && <ReportsPage />}

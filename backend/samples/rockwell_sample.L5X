@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision="34.00" TargetName="MainProgram" TargetType="Program">
+  <Controller Name="CompactLogix_Demo">
+    <Programs>
+      <Program Name="MainProgram">
+        <Routines>
+          <Routine Name="Auto_Sequence" Type="RLL">
+            <RLLContent>
+              <Rung Number="0" Type="N">
+                <Text><![CDATA[XIC(DI_EStop_Cab01)XIC(DI_SafetyRelay_OK)XIC(DI_Btn_Start)OTE(DO_Conv01_Run);]]></Text>
+              </Rung>
+              <Rung Number="1" Type="N">
+                <Text><![CDATA[XIC(DI_Photo_BoxIn)XIC(DI_Cyl01_Retracted)XIC(DI_Guard_Extra)OTE(DO_Cyl01_Extend);]]></Text>
+              </Rung>
+            </RLLContent>
+          </Routine>
+          <Routine Name="Manual_Override" Type="RLL">
+            <RLLContent>
+              <Rung Number="0" Type="N">
+                <Text><![CDATA[XIC(DI_Btn_Reset)OTE(DO_Cyl01_Extend);]]></Text>
+              </Rung>
+            </RLLContent>
+          </Routine>
+        </Routines>
+      </Program>
+    </Programs>
+  </Controller>
+</RSLogix5000Content>

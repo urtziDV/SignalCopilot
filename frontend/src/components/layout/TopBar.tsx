@@ -1,5 +1,6 @@
 import {
   Activity,
+  Cog,
   Cpu,
   FileSpreadsheet,
   FileText,
@@ -20,6 +21,7 @@ const NAV_ITEMS: Array<{ id: AppTab; label: string; icon: typeof FolderKanban }>
   { id: 'projects', label: 'Proyectos', icon: FolderKanban },
   { id: 'import', label: 'Importar', icon: Upload },
   { id: 'iocheck', label: 'I/O Check', icon: Activity },
+  { id: 'drives', label: 'Servos / Variadores', icon: Cog },
   { id: 'diagnostics', label: 'Diagnóstico', icon: Wrench },
   { id: 'audit', label: 'Auditoría', icon: FileSpreadsheet },
   { id: 'reports', label: 'Informes FAT', icon: FileText },
@@ -72,7 +74,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
           <div className="hidden sm:block leading-tight">
             <div className="text-base font-extrabold tracking-tight text-white">SignalPilot</div>
             <div className="text-[10px] font-semibold uppercase tracking-widest text-amber-400">
-              Siemens · Omron
+              Siemens · Omron · Rockwell
             </div>
           </div>
         </div>
@@ -103,7 +105,17 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
           <span className={`h-2.5 w-2.5 rounded-full ${connected ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
           <span className="hidden md:inline">
             {connected
-              ? `Online · ${driverType === 'opcua' ? 'OPC UA' : driverType === 'siemens_s7' ? 'S7' : driverType === 'omron_cip' ? 'CIP' : 'Mock'}`
+              ? `Online · ${
+                  driverType === 'opcua'
+                    ? 'OPC UA'
+                    : driverType === 'siemens_s7'
+                      ? 'S7'
+                      : driverType === 'omron_cip'
+                        ? 'Omron CIP'
+                        : driverType === 'rockwell_logix'
+                          ? 'Logix'
+                          : 'Mock'
+                }`
               : 'Offline'}
           </span>
         </div>

@@ -221,6 +221,7 @@ export function ProjectsPage() {
               >
                 <option value="siemens">Siemens (TIA Portal · 0–27648)</option>
                 <option value="omron">Omron (Sysmac · 0–8000)</option>
+                <option value="rockwell">Rockwell (Studio 5000 · 0–16383)</option>
               </select>
             </div>
             <div>
@@ -234,6 +235,7 @@ export function ProjectsPage() {
                 <option value="opcua">OPC UA (Siemens / Omron)</option>
                 <option value="siemens_s7">Siemens S7 (snap7)</option>
                 <option value="omron_cip">Omron EtherNet/IP CIP (pycomm3)</option>
+                <option value="rockwell_logix">Rockwell Logix CIP (pycomm3)</option>
               </select>
             </div>
             <div>
@@ -296,7 +298,7 @@ export function ProjectsPage() {
                     setCDriver(d);
                     if (d === 'siemens_s7') setCPort(102);
                     if (d === 'opcua') setCPort(4840);
-                    if (d === 'omron_cip') setCPort(44818);
+                    if (d === 'omron_cip' || d === 'rockwell_logix') setCPort(44818);
                   }}
                   className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
                 >
@@ -304,6 +306,7 @@ export function ProjectsPage() {
                   <option value="opcua">OPC UA (asyncua)</option>
                   <option value="siemens_s7">Siemens S7 clásico (snap7)</option>
                   <option value="omron_cip">Omron EtherNet/IP CIP (pycomm3)</option>
+                <option value="rockwell_logix">Rockwell Logix CIP (pycomm3)</option>
                 </select>
               </div>
               <div>
@@ -315,6 +318,7 @@ export function ProjectsPage() {
                 >
                   <option value="siemens">Siemens (0–27648)</option>
                   <option value="omron">Omron (0–8000)</option>
+                  <option value="rockwell">Rockwell (0–16383)</option>
                 </select>
               </div>
               <div>
@@ -334,19 +338,23 @@ export function ProjectsPage() {
                   className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
                 />
               </div>
-              {cDriver === 'siemens_s7' && (
+              {(cDriver === 'siemens_s7' || cDriver === 'rockwell_logix') && (
                 <>
+                  {cDriver === 'siemens_s7' && (
+                    <div>
+                      <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Rack</label>
+                      <input
+                        type="number"
+                        value={cRack}
+                        onChange={(e) => setCRack(Number(e.target.value))}
+                        className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
+                      />
+                    </div>
+                  )}
                   <div>
-                    <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Rack</label>
-                    <input
-                      type="number"
-                      value={cRack}
-                      onChange={(e) => setCRack(Number(e.target.value))}
-                      className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Slot</label>
+                    <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
+                      Slot {cDriver === 'rockwell_logix' ? '(0 CompactLogix)' : ''}
+                    </label>
                     <input
                       type="number"
                       value={cSlot}
