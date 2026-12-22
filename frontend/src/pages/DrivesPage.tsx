@@ -389,6 +389,14 @@ export function DrivesPage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-4">
             <h2 className="text-base font-extrabold text-white">Datos de motor y carga</h2>
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-950/30 p-3 text-xs text-amber-200">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
+              <p>
+                <b>Importante:</b> obtén los datos directamente de la{' '}
+                <b>chapa de características del propio motor</b>. Los datos que figuran en el
+                esquema eléctrico no son válidos para el dimensionado ni la parametrización.
+              </p>
+            </div>
             <div className="grid grid-cols-2 gap-3 text-xs">
               {[
                 { label: 'Potencia motor (kW)', val: szPower, set: setSzPower, step: 0.1 },
