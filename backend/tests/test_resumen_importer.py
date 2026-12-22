@@ -96,6 +96,52 @@ async def test_synthetic_resumen_import(tmp_path: Path):
     await eng.dispose()
 
 
+def test_resumen_fieldbus_omron_nc_and_gateway_dedup():
+    wb = Workbook()
+
+    ws_net = wb.active
+    ws_net.title = "Red Ethernet"
+    ws_net.append(["Boca", "NOMBRE", "IP", "PUERTOS", "N", "Equipo", "Fabricante", "Referencia", "SW", "V", "TAG"])
+    ws_net.append(["P1", "PROF1", "192.168.101.1", "", "", "PLC", "OMRON", "NX102-9000", "", "", "396A1"])
+    ws_net.append(["P2", "PROF2", "192.168.101.2", "", "", "PASARELA ASI", "BIHL-WIEDEMANN", "BWU3953", "", "", "806A1"])
+    ws_net.append(["P3", "PROF3", "", "", "", "PASARELA ASI", "BIHL-WIEDEMANN", "BWU3953", "", "", "806A1"])
+
+    ws_in = wb.create_sheet("IN")
+    ws_in.append(["IN", "ENTRADAS"])
+    ws_in.append(["NÚMERO", "DIRECCIÓN", "NOMBRE", "DESCRIPCION", "PROG. PLC", "TEST I/O", "TEST PROG.", "PROG. HMI", "NIVEL", "MAPEO IN SIEMENS", "MAPEO IN OMRON"])
+    ws_in.append([1, "I0.0", "230R1", "RESISTENCIA FRENADO OK", "IN_W0", "", "", "", "", "", "FC_DET_INDEX[1](TRUE,P_First_Run, IN_NODO0_0,1);"])
+    ws_in.append([2, "I0.1", "226Q1", "DIS CARRO OK", "IN_W0", "", "", "", "", "", "FC_DET_INDEX[2](TRUE,P_First_Run, IN_NODO0_1,2);"])
+    ws_in.append([3, "I1000.0", "FB1", "EMERGENCIAS", "IN_W0", "", "", "", "", "", ""])
+    ws_in.append([4, "I0.2", "SP1", "RESERVA", "IN_W0", "", "", "", "", "", ""])
+
+    ws_out = wb.create_sheet("OUT")
+    ws_out.append(["OUT", "SALIDAS"])
+    ws_out.append(["NÚMERO", "DIRECCIÓN", "NOMBRE", "DESCRIPCION", "PROG. PLC", "TEST I/O", "TEST PROG.", "PROG. HMI", "TEST HMI", "MAPEO OUT SIEMENS", "MAPEO OUT OMRON"])
+    ws_out.append([1, "Q0.0", "439S1", "MARCHA GENERAL", "OUT_W0", "", "", "", "", "", "OUT_NODO0_0:= PLC.OUT[1];"])
+
+    ws_fb = wb.create_sheet("IO ASI FIELDBUS")
+    ws_fb.append(["Name", "Path", "Data Type", "Logical Address", "Comment"])
+    ws_fb.append(["Fieldbus bit output: EMERGENCIAS", "806A1", "Bool", "%I1000.0", "EMERGENCIAS"])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    parsed = parse_resumen_workbook("OMRON_RESUMEN.xlsm", buf.getvalue(), include_spares=False)
+
+    assert len(parsed["asi_gateways"]) == 1
+    assert parsed["asi_gateways"][0]["ip"] == "192.168.101.2"
+    assert parsed["spares_skipped"] == 1
+    assert parsed["asi_enriched"] == 1
+
+    by_tag = {s["tag"]: s for s in parsed["signals"]}
+    assert by_tag["IN001_230R1"]["normal_state"] == "NO"
+    assert by_tag["IN001_230R1"]["address"] == "IN_NODO0_0"
+    assert by_tag["IN002_226Q1"]["normal_state"] == "NC"
+    assert by_tag["IN002_226Q1"]["address"] == "IN_NODO0_1"
+    assert by_tag["IN003_FB1"]["bus_type"] == "ASI"
+    assert by_tag["IN003_FB1"]["bus_node_address"] == "FIELDBUS"
+    assert by_tag["OUT001_439S1"]["address"] == "OUT_NODO0_0"
+
+
 _ENV_RESUMEN_PATH = os.environ.get("SIGNALPILOT_TEST_RESUMEN_PATH", "").strip()
 REAL_RESUMEN_PATH = Path(_ENV_RESUMEN_PATH) if _ENV_RESUMEN_PATH else None
 

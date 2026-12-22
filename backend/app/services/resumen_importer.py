@@ -14,13 +14,15 @@ from app.services.analog_scaling import default_raw_max
 IPV4_RE = re.compile(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b")
 ASI5_NAME_RE = re.compile(r"^(\d+-\d+)\s+([A-Za-z0-9_-]+)\s+(.*)$")
 ASI3_NAME_RE = re.compile(r"^(\d+-\d+)\s+([IO]\d+)\s+([A-Za-z0-9_-]+)\s*(.*)$")
+OMRON_IN_SYM_RE = re.compile(r",\s*([A-Za-z_][A-Za-z0-9_]*)\s*,\s*\d+\s*\)")
+OMRON_OUT_SYM_RE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:=")
 
-NC_KEYWORDS = (
+NC_WORD_RE = re.compile(r"(?<![A-Z0-9])(?:NC|N\.C\.|EDM|DIS|DISY|PARO)(?![A-Z0-9])")
+
+NC_SUBSTRINGS = (
     "SETA",
     "EMERG",
-    "EDM",
     "PRESOST",
-    "DISY",
     "TERMICO",
     "TÉRMICO",
     "THERM",
@@ -31,9 +33,6 @@ NC_KEYWORDS = (
     "SAFETY",
     "BARRERA",
     "PUERTA",
-    "PARO",
-    "NC",
-    "N.C.",
 )
 
 
@@ -60,7 +59,9 @@ def _infer_normal_state(nombre: str, descripcion: str, io_type: str) -> str:
     if io_type != "DI":
         return "NO"
     hay = f"{nombre} {descripcion}".upper()
-    for kw in NC_KEYWORDS:
+    if NC_WORD_RE.search(hay):
+        return "NC"
+    for kw in NC_SUBSTRINGS:
         if kw in hay:
             return "NC"
     return "NO"
@@ -147,6 +148,26 @@ def _parse_red_ethernet(wb) -> dict[str, Any]:
         if "ASI" in eq_up or "AS-I" in eq_up:
             asi_gateways.append(dev)
 
+    # Deduplicate ASi gateways: prefer rows with IP; fallback to unique (tag, referencia).
+    with_ip = [g for g in asi_gateways if g.get("ip")]
+    if with_ip:
+        seen_ips: set[str] = set()
+        dedup_gw: list[dict[str, Any]] = []
+        for g in with_ip:
+            if g["ip"] not in seen_ips:
+                seen_ips.add(g["ip"])
+                dedup_gw.append(g)
+        asi_gateways = dedup_gw
+    else:
+        seen_keys: set[tuple[str, str]] = set()
+        dedup_gw = []
+        for g in asi_gateways:
+            k = (g.get("tag", ""), g.get("referencia", ""))
+            if k not in seen_keys:
+                seen_keys.add(k)
+                dedup_gw.append(g)
+        asi_gateways = dedup_gw
+
     return {
         "plc": plc_info,
         "asi_gateways": asi_gateways,
@@ -155,10 +176,10 @@ def _parse_red_ethernet(wb) -> dict[str, Any]:
 
 
 def _parse_asi_index(wb) -> dict[str, dict[str, str]]:
-    """Build address_key -> ASi metadata map from IO ASI-5 and IO ASI-3 sheets."""
+    """Build address_key -> ASi metadata map from IO ASI-5, IO ASI-3, and IO ASI FIELDBUS sheets."""
     index: dict[str, dict[str, str]] = {}
 
-    for sheet_name, is_asi5 in (("IO ASI-5", True), ("IO ASI-3", False)):
+    for sheet_name, mode in (("IO ASI-5", "asi5"), ("IO ASI-3", "asi3"), ("IO ASI FIELDBUS", "fieldbus")):
         if sheet_name not in wb.sheetnames:
             continue
         ws = wb[sheet_name]
@@ -174,7 +195,7 @@ def _parse_asi_index(wb) -> dict[str, dict[str, str]]:
             if not key or not re.match(r"^[IQ]\d+\.\d+$", key):
                 continue
 
-            if is_asi5:
+            if mode == "asi5":
                 m = ASI5_NAME_RE.match(name)
                 if m:
                     node, dev_code, _rest = m.groups()
@@ -186,7 +207,7 @@ def _parse_asi_index(wb) -> dict[str, dict[str, str]]:
                         "module": comment or dev_code,
                         "device_model": f"ASi-5 {dev_code}",
                     }
-                elif name.upper().startswith("ASi-5".upper()):
+                elif name.upper().startswith("ASI-5"):
                     index[key] = {
                         "bus_type": "ASI",
                         "bus_master": f"{path or 'ASi-5'} (ASi-5)",
@@ -195,7 +216,7 @@ def _parse_asi_index(wb) -> dict[str, dict[str, str]]:
                         "module": path or "ASi-5",
                         "device_model": "Diagnóstico maestro ASi-5",
                     }
-            else:
+            elif mode == "asi3":
                 m = ASI3_NAME_RE.match(name)
                 if m:
                     node, bit, dev_code, _rest = m.groups()
@@ -207,6 +228,15 @@ def _parse_asi_index(wb) -> dict[str, dict[str, str]]:
                         "module": comment or dev_code,
                         "device_model": f"ASi-3 {dev_code}",
                     }
+            else:
+                index[key] = {
+                    "bus_type": "ASI",
+                    "bus_master": f"{path or 'ASi-FB'} (ASi-FB)",
+                    "bus_node_address": "FIELDBUS",
+                    "bus_port_bit": "FB",
+                    "module": comment or path,
+                    "device_model": "ASi Safety Fieldbus",
+                }
     return index
 
 
@@ -244,9 +274,17 @@ def _parse_io_sheet(
 
     ws = wb[sheet_name]
     header_row_idx: int | None = None
-    col_map = {"num": 0, "addr": 1, "nombre": 2, "desc": 3, "prog": 4, "test_io": 5}
+    col_map: dict[str, int | None] = {
+        "num": 0,
+        "addr": 1,
+        "nombre": 2,
+        "desc": 3,
+        "prog": 4,
+        "test_io": 5,
+        "omron_map": None,
+    }
 
-    rows = list(ws.iter_rows(max_col=12, values_only=True))
+    rows = list(ws.iter_rows(max_col=14, values_only=True))
     for i, row in enumerate(rows[:15]):
         joined = [_norm_cell(c).upper() for c in row]
         if any(h in ("NÚMERO", "NUMERO") for h in joined) and any(h in ("DIRECCIÓN", "DIRECCION") for h in joined):
@@ -264,6 +302,8 @@ def _parse_io_sheet(
                     col_map["prog"] = ci
                 elif h == "TEST I/O":
                     col_map["test_io"] = ci
+                elif "MAPEO" in h and "OMRON" in h:
+                    col_map["omron_map"] = ci
             break
 
     if header_row_idx is None:
@@ -281,7 +321,9 @@ def _parse_io_sheet(
             continue
         def get_col(k: str) -> str:
             idx = col_map[k]
-            return _norm_cell(row[idx]) if idx < len(row) else ""
+            if idx is None or idx >= len(row):
+                return ""
+            return _norm_cell(row[idx])
 
         raw_num = get_col("num")
         raw_addr = get_col("addr")
@@ -289,6 +331,7 @@ def _parse_io_sheet(
         desc = get_col("desc")
         prog = get_col("prog")
         test_io = get_col("test_io")
+        omron_map = get_col("omron_map")
 
         if not raw_addr:
             continue
@@ -296,7 +339,11 @@ def _parse_io_sheet(
         if "-" in raw_num and not re.search(r"[IQ]\d", raw_addr.upper()):
             continue
 
-        is_spare = desc.upper() == "LIBRE" or (not desc and "LIBRE" in nombre.upper())
+        desc_up = desc.upper()
+        nombre_up = nombre.upper()
+        is_spare = desc_up in ("LIBRE", "RESERVA") or (
+            not desc and ("LIBRE" in nombre_up or "RESERVA" in nombre_up)
+        )
         if is_spare and not include_spares:
             spares_skipped += 1
             continue
@@ -318,6 +365,11 @@ def _parse_io_sheet(
 
         addr_fmt = _format_plc_addr(raw_addr, vendor)
         io_type = _infer_io_type(sheet_name, addr_fmt)
+        if vendor == "omron" and omron_map:
+            sym_re = OMRON_IN_SYM_RE if sheet_name == "IN" else OMRON_OUT_SYM_RE
+            sym_m = sym_re.search(omron_map)
+            if sym_m:
+                addr_fmt = sym_m.group(1)
         data_type = "BOOL" if io_type in ("DI", "DO") else "INT"
         normal_state = _infer_normal_state(nombre, desc, io_type)
 
