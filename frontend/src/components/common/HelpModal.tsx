@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BookOpen, Cpu, HelpCircle, Plug, Radar, ShieldAlert, Wifi, X } from 'lucide-react';
+import { BookOpen, Cpu, HelpCircle, Network, Plug, Radar, ShieldAlert, Wifi, X } from 'lucide-react';
 
 export function HelpModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   useEffect(() => {
@@ -163,6 +163,20 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
                 <b>Conectar al PLC real</b> (o usa <b>Probar TCP / Driver</b> dentro de la ventana de PLC).
               </li>
             </ol>
+          </section>
+
+          {/* Layer-2 Real-Plant Scanner Note */}
+          <section className="rounded-xl border border-sky-500/40 bg-sky-500/10 p-4 space-y-2">
+            <h3 className="text-sm font-extrabold uppercase tracking-wider text-sky-300 flex items-center gap-2">
+              <Network className="h-4 w-4" /> Escáner de red (IP / PROFINET DCP / EtherCAT)
+            </h3>
+            <p className="text-xs text-slate-200 leading-relaxed">
+              <b>Uso real en planta (Layer-2):</b> para escaneos reales de <b>PROFINET DCP</b> y <b>EtherCAT</b> en{' '}
+              <b>Diagnóstico → Escáner / PN / ECAT</b>, desactiva la casilla <b>Simular</b>, selecciona la{' '}
+              <b>tarjeta Ethernet</b> conectada a la red de máquina y asegúrate de ejecutar <b>SignalCopilot</b> con permisos
+              suficientes para abrir la interfaz en <b>Npcap</b> (normalmente como <b>Administrador</b> en Windows si Npcap está en
+              modo <i>Admin-only</i>).
+            </p>
           </section>
 
           {/* Quick Reference Cards */}

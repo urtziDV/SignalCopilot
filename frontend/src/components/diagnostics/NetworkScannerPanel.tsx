@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Cpu,
+  Info,
   Lightbulb,
   Network,
   Plus,
@@ -387,6 +388,18 @@ export function NetworkScannerPanel({ projectId, adapters, onDeviceAdded }: Netw
           </div>
         </div>
       </div>
+
+      {(mode === 'profinet' || mode === 'ethercat') && (
+        <div className="rounded-xl border border-sky-500/35 bg-sky-500/10 px-3.5 py-2.5 text-xs text-slate-200 flex items-start gap-2.5">
+          <Info className="h-4 w-4 text-sky-400 shrink-0 mt-0.5" />
+          <div>
+            <b>Uso real en planta (Layer-2):</b> para escaneos reales de <b>PROFINET DCP</b> y <b>EtherCAT</b>, desactiva la casilla{' '}
+            <b>Simular</b>, selecciona la <b>tarjeta Ethernet</b> conectada a la red de máquina y asegúrate de ejecutar{' '}
+            <b>SignalCopilot</b> con permisos suficientes para abrir la interfaz en <b>Npcap</b> (normalmente como{' '}
+            <b>Administrador</b> en Windows si Npcap está en modo <i>Admin-only</i>).
+          </div>
+        </div>
+      )}
 
       {/* ================== IP SCANNER ================== */}
       {mode === 'ip' && (
