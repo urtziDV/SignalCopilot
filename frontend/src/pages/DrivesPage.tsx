@@ -45,6 +45,7 @@ export function DrivesPage() {
   const { showToast, openSchematicViewer } = useUiStore();
 
   const [tab, setTab] = useState<SubTab>('assets');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'servo' | 'vfd'>('all');
   const [drives, setDrives] = useState<DriveAsset[]>([]);
   const [selectedDriveId, setSelectedDriveId] = useState<number | null>(null);
   const [showAdd, setShowAdd] = useState(false);
@@ -237,7 +238,40 @@ export function DrivesPage() {
       {/* ================== ASSETS ================== */}
       {tab === 'assets' && (
         <div className="space-y-4">
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
+              {[
+                {
+                  id: 'all' as const,
+                  label: `Todos (${drives.length})`,
+                  activeCls: 'bg-slate-700 text-white',
+                },
+                {
+                  id: 'servo' as const,
+                  label: `Servos (${drives.filter((x) => x.drive_category === 'servo').length})`,
+                  activeCls: 'bg-violet-600 text-white',
+                },
+                {
+                  id: 'vfd' as const,
+                  label: `Variadores (${drives.filter((x) => x.drive_category !== 'servo').length})`,
+                  activeCls: 'bg-sky-500 text-slate-950',
+                },
+              ].map((f) => {
+                const active = categoryFilter === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setCategoryFilter(f.id)}
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-bold transition ${
+                      active ? f.activeCls : 'text-slate-400 hover:text-slate-100'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
+            </div>
             <button
               onClick={() => setShowAdd(!showAdd)}
               disabled={!activeProjectId}
@@ -303,30 +337,49 @@ export function DrivesPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {drives.map((d) => {
-                const isSel = d.id === selectedDriveId;
-                return (
-                  <div
-                    key={d.id}
-                    onClick={() => setSelectedDriveId(d.id)}
-                    className={`cursor-pointer rounded-2xl border p-5 space-y-3 transition ${
-                      isSel
-                        ? 'border-amber-500 bg-slate-900 shadow-lg shadow-amber-500/10'
-                        : 'border-slate-800 bg-slate-900/70 hover:border-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono-ind text-base font-black text-white">{d.tag}</span>
-                          {d.plc_ref && (
-                            <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 font-mono-ind text-[10px] font-extrabold text-violet-300">
-                              {d.plc_ref}
+              {drives
+                .filter((d) =>
+                  categoryFilter === 'all'
+                    ? true
+                    : categoryFilter === 'servo'
+                      ? d.drive_category === 'servo'
+                      : d.drive_category !== 'servo',
+                )
+                .map((d) => {
+                  const isSel = d.id === selectedDriveId;
+                  const isServo = d.drive_category === 'servo';
+                  return (
+                    <div
+                      key={d.id}
+                      onClick={() => setSelectedDriveId(d.id)}
+                      className={`cursor-pointer rounded-2xl border border-l-4 p-5 space-y-3 transition ${
+                        isServo
+                          ? isSel
+                            ? 'border-amber-500 border-l-violet-500 ring-1 ring-amber-400/50 bg-violet-950/25 shadow-lg shadow-amber-500/10'
+                            : 'border-violet-500/45 border-l-violet-500 bg-violet-950/25 hover:border-violet-400'
+                          : isSel
+                            ? 'border-amber-500 border-l-sky-500/70 bg-slate-900 shadow-lg shadow-amber-500/10'
+                            : 'border-slate-800 border-l-sky-500/70 bg-slate-900/70 hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono-ind text-base font-black text-white">{d.tag}</span>
+                            {d.plc_ref && (
+                              <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 font-mono-ind text-[10px] font-extrabold text-violet-300">
+                                {d.plc_ref}
+                              </span>
+                            )}
+                            <span
+                              className={
+                                isServo
+                                  ? 'rounded border border-violet-500/50 bg-violet-500/20 px-2 py-0.5 text-[10px] font-extrabold uppercase text-violet-200'
+                                  : 'rounded border border-sky-500/35 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-sky-300'
+                              }
+                            >
+                              {isServo ? 'SERVO' : 'VFD'} · {d.vendor} {d.model}
                             </span>
-                          )}
-                          <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase text-sky-300">
-                            {d.drive_category === 'servo' ? 'SERVO' : 'VFD'} · {d.vendor} {d.model}
-                          </span>
                           {d.vertical_axis && (
                             <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
                               VERTICAL
