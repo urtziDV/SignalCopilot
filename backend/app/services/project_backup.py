@@ -19,6 +19,7 @@ from app.db.models import (
     Actuator,
     ChecklistItem,
     DriveAsset,
+    HardwareModuleDesignation,
     InterlockTree,
     NetworkDevice,
     PLCConnection,
@@ -64,6 +65,17 @@ async def export_project_zip(db: AsyncSession, project_id: int) -> tuple[str, by
     checklist = list((await db.execute(select(ChecklistItem).where(ChecklistItem.project_id == project_id).order_by(ChecklistItem.sort_order, ChecklistItem.id))).scalars().all())
     schematics = list((await db.execute(select(SchematicDocument).where(SchematicDocument.project_id == project_id).order_by(SchematicDocument.id))).scalars().all())
     robots = list((await db.execute(select(RobotAsset).where(RobotAsset.project_id == project_id).order_by(RobotAsset.id))).scalars().all())
+    hw_designations = list(
+        (
+            await db.execute(
+                select(HardwareModuleDesignation)
+                .where(HardwareModuleDesignation.project_id == project_id)
+                .order_by(HardwareModuleDesignation.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -271,6 +283,10 @@ async def export_project_zip(db: AsyncSession, project_id: int) -> tuple[str, by
                 }
                 for r in robots
             ],
+            "hardware_designations": [
+                {"module_key": h.module_key, "designation": h.designation}
+                for h in hw_designations
+            ],
             "schematics": schem_payload,
         }
         zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
@@ -419,6 +435,18 @@ async def import_project_zip(db: AsyncSession, content: bytes) -> Project:
                     variables_json=r.get("variables_json", "[]"),
                 )
             )
+
+        for hd in manifest.get("hardware_designations") or []:
+            module_key = str(hd.get("module_key") or "").strip()
+            designation = str(hd.get("designation") or "").strip()
+            if module_key and designation:
+                db.add(
+                    HardwareModuleDesignation(
+                        project_id=proj.id,
+                        module_key=module_key,
+                        designation=designation,
+                    )
+                )
 
         for t in manifest.get("interlocks") or []:
             try:

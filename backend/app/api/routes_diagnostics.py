@@ -7,7 +7,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
-from app.db.models import Actuator, DriveAsset, InterlockTree, NetworkDevice, PLCConnection, Project, Signal
+from app.db.models import (
+    Actuator,
+    DriveAsset,
+    HardwareModuleDesignation,
+    InterlockTree,
+    NetworkDevice,
+    PLCConnection,
+    Project,
+    Signal,
+)
 from app.drivers.registry import registry
 from app.services.actuator_sync import sync_actuators_from_project
 from app.services.plc_refs import infer_signal_plc_ref
@@ -22,6 +31,11 @@ from app.services.diagnostics import (
 )
 
 router = APIRouter(prefix="/api/projects/{project_id}/diagnostics", tags=["diagnostics"])
+
+
+class HardwareDesignationRequest(BaseModel):
+    module_key: str = Field(..., min_length=1, max_length=255)
+    designation: str = Field(default="", max_length=80)
 
 
 class ActuatorCreate(BaseModel):
@@ -171,7 +185,7 @@ async def hardware_config(project_id: int, db: AsyncSession = Depends(get_db)) -
     health = rt.driver.health() if rt.driver is not None else None
     plc_connected = bool(health.connected) if health is not None else False
     plc_error = health.last_error if health is not None else None
-    return get_hardware_config(
+    config = get_hardware_config(
         project=project,
         conn=conn,
         signals=signals,
@@ -182,6 +196,53 @@ async def hardware_config(project_id: int, db: AsyncSession = Depends(get_db)) -
         plc_connected=plc_connected,
         plc_error=plc_error,
     )
+    designation_rows = (
+        await db.execute(
+            select(HardwareModuleDesignation).where(HardwareModuleDesignation.project_id == project_id)
+        )
+    ).scalars().all()
+    designation_map = {row.module_key: row.designation for row in designation_rows}
+    for rack in config.get("racks", []):
+        for module in rack.get("modules", []):
+            module["designation"] = designation_map.get(module.get("module_key", ""), "")
+    return config
+
+
+@router.put("/hardware/designation")
+async def set_hardware_module_designation(
+    project_id: int,
+    payload: HardwareDesignationRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Save the electrical module number/designator (e.g. 550A1) for a hardware module."""
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    module_key = payload.module_key.strip()
+    designation = payload.designation.strip()
+    row = (
+        await db.execute(
+            select(HardwareModuleDesignation).where(
+                HardwareModuleDesignation.project_id == project_id,
+                HardwareModuleDesignation.module_key == module_key,
+            )
+        )
+    ).scalars().first()
+    if designation:
+        if row is None:
+            db.add(
+                HardwareModuleDesignation(
+                    project_id=project_id,
+                    module_key=module_key,
+                    designation=designation,
+                )
+            )
+        else:
+            row.designation = designation
+    elif row is not None:
+        await db.delete(row)
+    await db.commit()
+    return {"module_key": module_key, "designation": designation}
 
 
 @router.get("/actuators")

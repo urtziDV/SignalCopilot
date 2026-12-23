@@ -201,6 +201,7 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
   const [hwOnlyErrors, setHwOnlyErrors] = useState(false);
   const [hwSearch, setHwSearch] = useState('');
   const [hwFaultBusy, setHwFaultBusy] = useState(false);
+  const [hwDesignationBusy, setHwDesignationBusy] = useState(false);
   const [ncReport, setNcReport] = useState<NCRestReport | null>(null);
   const [chatter, setChatter] = useState<ChatteringReport | null>(null);
   const [fieldbus, setFieldbus] = useState<FieldbusDiagnostics | null>(null);
@@ -501,9 +502,35 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
     }
   };
 
+  const handleSaveHwDesignation = async (moduleKey: string, value: string) => {
+    if (!activeProjectId) return;
+    setHwDesignationBusy(true);
+    try {
+      const res = await api.setHardwareDesignation(activeProjectId, moduleKey, value);
+      setHwConfig((prev) =>
+        prev
+          ? {
+              ...prev,
+              racks: prev.racks.map((rack) => ({
+                ...rack,
+                modules: rack.modules.map((mod) =>
+                  mod.module_key === moduleKey ? { ...mod, designation: res.designation } : mod,
+                ),
+              })),
+            }
+          : prev,
+      );
+      showToast(res.designation ? `Designación ${res.designation} guardada` : 'Designación eliminada', 'ok');
+    } catch (e) {
+      showToast(`Error guardando designación: ${(e as Error).message}`, 'error');
+    } finally {
+      setHwDesignationBusy(false);
+    }
+  };
+
   if (!activeProjectId) {
     return (
-      <div className="mx-auto max-w-3xl p-8 text-center text-slate-400">
+      <div className="mx-auto max-w-3xl py-4 text-center text-slate-400">
         Selecciona o carga un proyecto en <b>Proyectos</b> para acceder al diagnóstico online.
       </div>
     );
@@ -1054,11 +1081,21 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
 
                                   <div className="p-2.5 flex-1 flex flex-col justify-between gap-2">
                                     {/* Slot + Status LED */}
-                                    <div className="flex items-center justify-between gap-1">
-                                      <span className="font-mono-ind text-[10px] font-bold uppercase text-slate-400">
-                                        SLOT {mod.slot}
-                                      </span>
-                                      <div className="flex items-center gap-1">
+                                    <div className="flex items-start justify-between gap-1">
+                                      <div className="flex min-w-0 flex-wrap items-center gap-1">
+                                        <span className="font-mono-ind text-[10px] font-bold uppercase text-slate-400">
+                                          SLOT {mod.slot}
+                                        </span>
+                                        {mod.designation && (
+                                          <span
+                                            title="Designación eléctrica del módulo"
+                                            className="rounded border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 font-mono-ind text-[9px] font-extrabold text-amber-200"
+                                          >
+                                            {mod.designation}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="flex items-center gap-1 shrink-0">
                                         <span className={`text-[9px] font-extrabold uppercase ${isErr ? 'text-rose-300' : isWarn ? 'text-amber-300' : 'text-emerald-300'}`}>
                                           {isErr ? 'SF' : isWarn ? 'WARN' : 'RUN'}
                                         </span>
@@ -1153,6 +1190,28 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
                             SLOT {selectedMod.slot}
                           </span>
                           <h3 className="font-mono-ind text-xl font-black text-white">{selectedMod.label}</h3>
+                          <label className="flex items-center gap-1.5 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[10px] font-bold uppercase text-slate-400">
+                            Nº módulo
+                            <input
+                              key={`${selectedMod.module_key}:${selectedMod.designation || ''}`}
+                              defaultValue={selectedMod.designation || ''}
+                              placeholder="550A1"
+                              disabled={hwDesignationBusy}
+                              onBlur={(e) => {
+                                const value = e.target.value.trim();
+                                if (value !== (selectedMod.designation || '')) {
+                                  void handleSaveHwDesignation(selectedMod.module_key, value);
+                                }
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  (e.target as HTMLInputElement).blur();
+                                }
+                              }}
+                              title="Designación eléctrica del módulo (ej. 550A1)"
+                              className="w-24 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono-ind text-xs normal-case font-extrabold text-amber-200 disabled:opacity-50"
+                            />
+                          </label>
                           <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-bold uppercase text-sky-300">
                             {selectedMod.module_type}
                           </span>

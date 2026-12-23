@@ -719,6 +719,7 @@ export interface HardwareModule {
   module_key: string;
   slot: number;
   label: string;
+  designation?: string;
   subtitle: string;
   cabinet: string;
   module_type: string;

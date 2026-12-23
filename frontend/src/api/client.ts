@@ -417,6 +417,15 @@ export const api = {
     request<FieldbusDiagnostics>(`/api/projects/${projectId}/diagnostics/fieldbus`),
   getHardwareConfig: (projectId: number) =>
     request<HardwareConfigResponse>(`/api/projects/${projectId}/diagnostics/hardware`),
+  setHardwareDesignation: (projectId: number, moduleKey: string, designation: string) =>
+    request<{ module_key: string; designation: string }>(
+      `/api/projects/${projectId}/diagnostics/hardware/designation`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ module_key: moduleKey, designation }),
+      },
+    ),
   mockHwFault: (projectId: number, moduleKey: string, fault: string | null) =>
     request<MockSimState>(`/api/projects/${projectId}/mock/hw-fault`, {
       method: 'POST',

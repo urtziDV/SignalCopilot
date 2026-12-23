@@ -306,6 +306,18 @@ class RobotAsset(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
 
 
+class HardwareModuleDesignation(Base):
+    __tablename__ = "hardware_module_designations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    module_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    designation: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+    __table_args__ = (UniqueConstraint("project_id", "module_key", name="uq_hw_module_designation"),)
+
+
 class TopologySnapshot(Base):
     __tablename__ = "topology_snapshots"
 

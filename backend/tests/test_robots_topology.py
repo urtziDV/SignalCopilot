@@ -448,3 +448,54 @@ def test_kawasaki_template_defaults_to_port_23():
             assert body["port"] == 23
     finally:
         asyncio.run(registry.shutdown_all())
+
+
+def test_hardware_module_designation_persists_and_exports():
+    try:
+        with TestClient(app) as client:
+            demo = client.post("/api/projects/demo")
+            assert demo.status_code == 200
+            pid = demo.json()["id"]
+            hw = client.get(f"/api/projects/{pid}/diagnostics/hardware").json()
+            mod = hw["racks"][0]["modules"][1]
+            key = mod["module_key"]
+
+            saved = client.put(
+                f"/api/projects/{pid}/diagnostics/hardware/designation",
+                json={"module_key": key, "designation": "550A1"},
+            )
+            assert saved.status_code == 200, saved.text
+            assert saved.json()["designation"] == "550A1"
+
+            hw2 = client.get(f"/api/projects/{pid}/diagnostics/hardware").json()
+            mod2 = next(
+                m
+                for rack in hw2["racks"]
+                for m in rack["modules"]
+                if m["module_key"] == key
+            )
+            assert mod2["designation"] == "550A1"
+
+            exp = client.get(f"/api/projects/{pid}/export-zip")
+            assert exp.status_code == 200
+            manifest = json.loads(zipfile.ZipFile(io.BytesIO(exp.content)).read("manifest.json"))
+            assert any(
+                d.get("module_key") == key and d.get("designation") == "550A1"
+                for d in manifest.get("hardware_designations", [])
+            )
+
+            cleared = client.put(
+                f"/api/projects/{pid}/diagnostics/hardware/designation",
+                json={"module_key": key, "designation": ""},
+            )
+            assert cleared.status_code == 200
+            hw3 = client.get(f"/api/projects/{pid}/diagnostics/hardware").json()
+            mod3 = next(
+                m
+                for rack in hw3["racks"]
+                for m in rack["modules"]
+                if m["module_key"] == key
+            )
+            assert mod3["designation"] == ""
+    finally:
+        asyncio.run(registry.shutdown_all())
