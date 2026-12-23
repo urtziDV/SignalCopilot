@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  AlertTriangle,
   Check,
   Cog,
   FileText,
@@ -120,11 +119,8 @@ export function MotorCheckPanel() {
   const total = drives.length;
   const okCount = drives.filter((d) => d.rotation_status === 'OK').length;
   const invCount = drives.filter((d) => d.rotation_status === 'INVERTED').length;
-  const overCount = drives.filter(
-    (d) =>
-      d.rated_current_a != null &&
-      d.measured_current_a != null &&
-      d.measured_current_a > d.rated_current_a * 1.05,
+  const placaCount = drives.filter(
+    (d) => d.motor_power_kw > 0 && d.rated_rpm > 0 && d.rated_current_a != null,
   ).length;
 
   const filtered = drives.filter((d) => {
@@ -157,9 +153,11 @@ export function MotorCheckPanel() {
           <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Invertidos</div>
           <div className={`text-2xl font-black font-mono-ind mt-0.5 ${invCount > 0 ? 'text-rose-400' : 'text-slate-300'}`}>{invCount}</div>
         </div>
-        <div className={`rounded-xl border p-3 ${overCount > 0 ? 'border-amber-500/60 bg-amber-950/25' : 'border-slate-700 bg-slate-900'}`}>
-          <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Sobrecorriente</div>
-          <div className={`text-2xl font-black font-mono-ind mt-0.5 ${overCount > 0 ? 'text-amber-300' : 'text-emerald-400'}`}>{overCount}</div>
+        <div className={`rounded-xl border p-3 ${placaCount === total && total > 0 ? 'border-emerald-500/40 bg-slate-900' : 'border-amber-500/40 bg-slate-900'}`}>
+          <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Con datos de placa</div>
+          <div className={`text-2xl font-black font-mono-ind mt-0.5 ${placaCount === total && total > 0 ? 'text-emerald-400' : 'text-amber-300'}`}>
+            {placaCount}/{total}
+          </div>
         </div>
       </div>
 
@@ -230,8 +228,10 @@ export function MotorCheckPanel() {
             <tr>
               <th className="px-3.5 py-2.5">Motor / Eje</th>
               <th className="px-3.5 py-2.5">Sentido de giro</th>
-              <th className="px-3.5 py-2.5">In placa (A)</th>
-              <th className="px-3.5 py-2.5">I medida (A)</th>
+              <th className="px-3.5 py-2.5">
+                <div>Placa motor</div>
+                <div className="text-[9px] font-normal normal-case tracking-normal text-slate-500">kW · RPM · A</div>
+              </th>
               <th className="px-3.5 py-2.5">Freno / Térmico</th>
               <th className="px-3.5 py-2.5">Notas de campo</th>
             </tr>
@@ -239,7 +239,7 @@ export function MotorCheckPanel() {
           <tbody className="divide-y divide-slate-800">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
                   <Cog className="h-7 w-7 mx-auto mb-2 opacity-40" />
                   Sin motores ni variadores en este proyecto. Añádelos en <b>Servos & Variadores</b> o importa un <b>RESUMEN.xlsm</b>.
                 </td>
@@ -248,10 +248,6 @@ export function MotorCheckPanel() {
               filtered.map((d) => {
                 const rot = d.rotation_status || 'PENDING';
                 const isServo = d.drive_category === 'servo';
-                const overcurrent =
-                  d.rated_current_a != null &&
-                  d.measured_current_a != null &&
-                  d.measured_current_a > d.rated_current_a * 1.05;
                 const det = detections[d.id];
                 const detSchematic = det?.schematic;
                 return (
@@ -260,11 +256,9 @@ export function MotorCheckPanel() {
                     className={
                       rot === 'INVERTED'
                         ? 'bg-rose-950/20'
-                        : overcurrent
-                          ? 'bg-amber-950/20'
-                          : isServo
-                            ? 'bg-violet-950/15 hover:bg-violet-950/25'
-                            : 'hover:bg-slate-800/40'
+                        : isServo
+                          ? 'bg-violet-950/15 hover:bg-violet-950/25'
+                          : 'hover:bg-slate-800/40'
                     }
                   >
                     <td className="px-3.5 py-2.5">
@@ -350,47 +344,55 @@ export function MotorCheckPanel() {
                     </td>
 
                     <td className="px-3.5 py-2.5">
-                      <input
-                        type="number"
-                        step="0.1"
-                        defaultValue={d.rated_current_a ?? ''}
-                        placeholder="ej. 1.8"
-                        onBlur={(e) => {
-                          const v = e.target.value.trim();
-                          const next = v === '' ? null : Number(v);
-                          if (next !== (d.rated_current_a ?? null)) {
-                            patchDrive(d.id, { rated_current_a: next });
-                          }
-                        }}
-                        className="w-20 min-h-[32px] rounded-lg border border-slate-700 bg-slate-950 px-2 font-mono-ind text-xs text-white"
-                      />
-                    </td>
-
-                    <td className="px-3.5 py-2.5">
                       <div className="flex items-center gap-1.5">
                         <input
                           type="number"
+                          step="0.01"
+                          min="0"
+                          defaultValue={d.motor_power_kw > 0 ? d.motor_power_kw : ''}
+                          placeholder="kW"
+                          title="Potencia nominal de placa (kW)"
+                          onBlur={(e) => {
+                            const v = e.target.value.trim();
+                            const next = v === '' ? 0 : Number(v);
+                            if (Number.isFinite(next) && next !== d.motor_power_kw) {
+                              patchDrive(d.id, { motor_power_kw: next });
+                            }
+                          }}
+                          className="w-16 min-h-[32px] rounded-lg border border-slate-700 bg-slate-950 px-2 font-mono-ind text-xs text-white"
+                        />
+                        <input
+                          type="number"
+                          step="1"
+                          min="0"
+                          defaultValue={d.rated_rpm > 0 ? d.rated_rpm : ''}
+                          placeholder="RPM"
+                          title="Velocidad nominal de placa (RPM)"
+                          onBlur={(e) => {
+                            const v = e.target.value.trim();
+                            const next = v === '' ? 0 : Number(v);
+                            if (Number.isFinite(next) && next !== d.rated_rpm) {
+                              patchDrive(d.id, { rated_rpm: next });
+                            }
+                          }}
+                          className="w-20 min-h-[32px] rounded-lg border border-slate-700 bg-slate-950 px-2 font-mono-ind text-xs text-white"
+                        />
+                        <input
+                          type="number"
                           step="0.1"
-                          defaultValue={d.measured_current_a ?? ''}
-                          placeholder="ej. 1.4"
+                          min="0"
+                          defaultValue={d.rated_current_a ?? ''}
+                          placeholder="A"
+                          title="Corriente nominal de placa (A)"
                           onBlur={(e) => {
                             const v = e.target.value.trim();
                             const next = v === '' ? null : Number(v);
-                            if (next !== (d.measured_current_a ?? null)) {
-                              patchDrive(d.id, { measured_current_a: next });
+                            if (next !== (d.rated_current_a ?? null)) {
+                              patchDrive(d.id, { rated_current_a: next });
                             }
                           }}
-                          className={`w-20 min-h-[32px] rounded-lg border px-2 font-mono-ind text-xs text-white ${
-                            overcurrent
-                              ? 'border-amber-400 bg-amber-950/40'
-                              : 'border-slate-700 bg-slate-950'
-                          }`}
+                          className="w-16 min-h-[32px] rounded-lg border border-slate-700 bg-slate-950 px-2 font-mono-ind text-xs text-white"
                         />
-                        {overcurrent && (
-                          <span title="Corriente medida superior al 105% de placa" className="inline-flex shrink-0">
-                            <AlertTriangle className="h-4 w-4 text-amber-400" />
-                          </span>
-                        )}
                       </div>
                     </td>
 
