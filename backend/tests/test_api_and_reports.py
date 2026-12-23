@@ -65,10 +65,10 @@ def test_api_demo_check_photo_reports_and_ws():
         r_xlsx = client.get(f"/api/projects/{pid}/reports/excel")
         assert r_xlsx.status_code == 200
         wb = load_workbook(io.BytesIO(r_xlsx.content))
-        assert "Resumen FAT" in wb.sheetnames
+        assert "Resumen PEM" in wb.sheetnames
         assert "Listado IO" in wb.sheetnames
         assert "Analógicas" in wb.sheetnames
-        assert "Punch List" in wb.sheetnames
+        assert "Incidencias" in wb.sheetnames
         wb.close()
 
         # PDF report valid

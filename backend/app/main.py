@@ -54,7 +54,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    description="Industrial PLC commissioning, I/O check, diagnostics, and FAT/SAT reporting tool.",
+    description="Industrial PLC commissioning, I/O check, diagnostics, and PEM start-up reporting tool.",
     lifespan=lifespan,
 )
 

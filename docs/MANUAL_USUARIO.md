@@ -18,7 +18,7 @@
 6. [Servos y Variadores (Dimensionado, Autotune y Fallos)](#6-servos-y-variadores)
 7. [Diagnóstico online y redes ASi / IO-Link](#7-diagnóstico-online-y-redes-asi--io-link)
 8. [Auditoría estática offline (XML / `.L5X` / Eplan)](#8-auditoría-estática-offline)
-9. [Informes automáticos FAT / SAT y Punch List](#9-informes-automáticos-fat--sat-y-punch-list)
+9. [Informe de pruebas de inicio PEM e incidencias](#9-informe-de-pruebas-de-inicio-pem-e-incidencias)
 10. [Consejos prácticos en planta](#10-consejos-prácticos-en-planta)
 
 ---
@@ -212,15 +212,15 @@ La pestaña **Auditoría** permite revisar el programa antes de llegar a planta 
 
 ---
 
-## 9. Informes automáticos FAT / SAT y Punch List
+## 9. Informe de pruebas de inicio PEM e incidencias
 
-En la pestaña **Informes FAT** ves el resumen ejecutivo de avance (Total, OK, NOK, Cruces, Pendientes y % progreso), el **Punch List de incidencias** (con ubicación, hilo, cruce detectado y miniaturas de fotos adjuntas) y la tabla de **linealidad analógica**.
+En la pestaña **Informe PEM** ves el resumen ejecutivo de avance (Total, OK, NOK, Cruces, Pendientes y % progreso), las **incidencias** (con ubicación, hilo, cruce detectado y miniaturas de fotos adjuntas) y la tabla de **linealidad analógica**.
 
-![Pantalla de informes FAT/SAT con KPIs, Punch List e incidencias](screenshots/12_informes_fat.png)
+![Pantalla del informe de pruebas de inicio PEM con KPIs e incidencias](screenshots/12_informes_fat.png)
 
 Desde los botones superiores puedes descargar en vivo:
-- **Exportar Excel (`.xlsx`):** libro estilizado con 4 pestañas (`Resumen FAT`, `Listado IO` incluyendo columna `Red / Nodo`, `Analógicas` y `Punch List`).
-- **Acta FAT (`.pdf`):** informe profesional apaisado listo para imprimir o firmar (con bloques de firma de puesta en marcha, eléctrico y cliente) e incrustación automática de las fotos subidas.
+- **Exportar Excel (`.xlsx`):** libro estilizado con 4 pestañas (`Resumen PEM`, `Listado IO` incluyendo columna `Red / Nodo`, `Analógicas` e `Incidencias`).
+- **Informe PEM (`.pdf`):** informe profesional apaisado listo para imprimir o firmar (con bloques de firma de puesta en marcha, eléctrico y cliente) e incrustación automática de las fotos subidas.
 
 ---
 

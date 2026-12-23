@@ -42,7 +42,7 @@ export function ReportsPage() {
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-white">{t('reports.title')}</h1>
           <p className="text-sm text-slate-400">
-            Resumen ejecutivo de verificación de señales, valores analógicos y listado de incidencias para taller.
+            Resultados de las pruebas de inicio PEM: elementos, E/S, analógicas, motores, variadores, robots, topología y checklist.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -73,7 +73,7 @@ export function ReportsPage() {
             className="min-h-[46px] px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm flex items-center gap-2"
           >
             <FileText className="h-5 w-5" />
-            Acta FAT (.pdf)
+            {t('reports.exportPdf')}
           </a>
         </div>
       </div>
@@ -122,12 +122,12 @@ export function ReportsPage() {
             ))}
           </div>
 
-          {/* Punch List */}
+          {/* Incidencias */}
           <div className="rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden">
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
               <div className="flex items-center gap-2 font-bold text-slate-100">
                 <AlertTriangle className="h-5 w-5 text-amber-400" />
-                Punch List de Incidencias ({summary.punch_list.length})
+                {t('reports.issues')} ({summary.punch_list.length})
               </div>
             </div>
             {summary.punch_list.length === 0 ? (

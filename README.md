@@ -4,9 +4,9 @@
 
 # SignalCopilot
 
-### La «navaja suiza» local para puesta en marcha de PLCs, I/O Check, diagnóstico online, servos/variadores y auditoría FAT/SAT
+### La «navaja suiza» local para puesta en marcha de PLCs, I/O Check, diagnóstico online, servos/variadores y informe de pruebas de inicio PEM
 
-[![Versión](https://img.shields.io/badge/versión-v0.4.8-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot/releases)
+[![Versión](https://img.shields.io/badge/versión-v0.4.9-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot/releases)
 [![Plataforma](https://img.shields.io/badge/Windows-Setup.exe_%2B_Wi--Fi_LAN-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#-arranque-rápido-en-windows)
 [![Tests](https://img.shields.io/badge/pytest-34_passed-10b981?style=for-the-badge&logo=pytest&logoColor=white)](#-tests-y-validación)
 [![Licencia](https://img.shields.io/badge/Licencia-Propietaria_(No_copia_%2F_No_comercial)-e11d48?style=for-the-badge)](LICENSE)
@@ -43,14 +43,14 @@
 
 **SignalCopilot** se ejecuta **localmente en tu portátil Windows** conectado a la red de máquina (sin nube ni dependencias externas pesadas) y publica una **interfaz web responsive con modo oscuro y modo claro de alto contraste**, accesible también desde **móvil o tablet por Wi-Fi local** escaneando el **código QR** integrado.
 
-Pensada para el día a día real en planta y FAT/SAT:
+Pensada para el día a día real en planta y para las pruebas de inicio PEM:
 
 - **Sin cables cruzados sin detectar:** *Signal Hunter* canta cada flanco con audio sintetizado, ofrece un **selector con buscador y comentario completo de cada señal** (`SETA EMERGENCIA...`) y avisa al instante si probando la señal `X` conmuta la señal `Y`.
 - **Seguridad real frente a errores:** distinción automática **Safety (`F-DI` / `F-DO`)** con **bloqueo de forzado en `F-DO`** (HTTP `403`), **badges IEC `-| |- NO` y `-|/|- NC`** de alta visibilidad, pulsos/Deadman vigilados por `SafetyWatchdog` y botón fijo **STOP ALL DO**.
 - **Estado de conexión honesto en 1 clic:** la cabecera muestra si estás en **`PLC Online`**, **`Simulador`**, **`Sin PLC`** (con error exacto) o **`Desconectado`**, permitiendo alternar sin perder tu IP ni credenciales OPC UA.
 - **Sin buscar en 15 pestañas de Excel ni 500 páginas de PDF:** importador nativo multi-hoja `PSXXXX_RESUMEN.xlsm` (`PS1`/`PS2`/`PS3`, `IP PROFINET`, `Red Campo*`, `IO INTRA`, `DETECTORES`, `MOTORES` y **extracción de variadores/servos desde `Red Ethernet` + `MOT`**) e **indexador/visor de esquemas eléctricos PDF** para saltar a la página del tag, servo o nodo ASi.
 - **Sin peleas con servos y variadores:** calculadora de relación de inercias y par, aviso de obtención de datos desde la **chapa de características del motor**, checklists de cableado, guías de autotune y base de fallos buscable.
-- **Sin actas hechas a mano e instalador listo:** exportación instantánea de **informe FAT/SAT** en **PDF** (con fotos) y **Excel**, **instalador GUI `SignalCopilot-Setup-<versión>.exe`**, icono propio y **auto-actualización en segundo plano** desde GitHub Releases.
+- **Sin actas hechas a mano e instalador listo:** exportación instantánea de **informe de pruebas de inicio PEM** en **PDF** (con fotos) y **Excel**, **instalador GUI `SignalCopilot-Setup-<versión>.exe`**, icono propio y **auto-actualización en segundo plano** desde GitHub Releases.
 
 ---
 
@@ -64,7 +64,7 @@ Pensada para el día a día real en planta y FAT/SAT:
 | **4. Diagnóstico Online & Actuadores** | Estado de pasarelas **ASi** (con alerta de **Dirección 0**) y puertos **IO-Link**, chequeo de reposo **NC** en un clic, detector de rebotes (*chattering*), banco de cilindros (tiempos en `ms` y sensores invertidos) y árbol lógico **«¿Por qué no arranca?»** (`AND`/`OR`). |
 | **5. Servos y Variadores** | Activos del proyecto, calculadora de **inercia y par** con relación de reductora recomendada y aviso de freno/regenerativa en ejes verticales, recordatorio de lectura desde **chapa de características del motor**, guías de cableado/autotune y diagnóstico de fallos (**Siemens S200/S210/S120/V90/G120C**, **Omron 1S/G5/MX2**, **Lenze i550/Motec**). |
 | **6. Auditoría Estática Offline** | Analizador de **TIA Portal Openness XML**, **PLCopen XML (Sysmac)** y **Studio 5000 `.L5X`** para detectar `DOUBLE_COIL`, `UNUSED_IO`, `UNDECLARED_TAG` y `MISSING_METADATA`, además de cruce contra **EPLAN** y **SEE Electrical**. |
-| **7. Informes FAT / SAT** | Exportación directa a **PDF** (`reportlab` con miniaturas de fotos adjuntas) y **Excel** (`.xlsx` multi-pestaña: Resumen FAT, Listado IO, Analógicas y *Punch List* de incidencias). |
+| **7. Informe de pruebas de inicio PEM** | Exportación directa a **PDF** (`reportlab` con miniaturas de fotos adjuntas) y **Excel** (`.xlsx` multi-pestaña: Resumen PEM, Listado IO, Analógicas e Incidencias). |
 | **8. Experiencia, Instalador & Updates** | **Modo oscuro / claro** de alto contraste con botón Sol/Luna persistido, **icono propio** en EXEs/accesos directos/favicon, **instalador GUI `SignalCopilot-Setup-<versión>.exe`**, lanzador **`SignalCopilot.exe`** con apertura automática del navegador, CI de **GitHub Releases** y **auto-actualizador en segundo plano**. |
 
 ---
@@ -118,7 +118,7 @@ Pensada para el día a día real en planta y FAT/SAT:
 </table>
 
 <details>
-<summary><b>Ver más capturas (Proyectos, Conexión OPC UA, Importador, Autotune e Informes FAT/SAT)</b></summary>
+<summary><b>Ver más capturas (Proyectos, Conexión OPC UA, Importador, Autotune e Informe PEM)</b></summary>
 <br/>
 <table>
   <tr>
@@ -143,8 +143,8 @@ Pensada para el día a día real en planta y FAT/SAT:
   </tr>
   <tr>
     <td colspan="2" align="center">
-      <img src="docs/screenshots/12_informes_fat.png" alt="Informes FAT/SAT PDF y Excel" width="60%"/>
-      <br/><sub><b>Informes automáticos FAT/SAT</b> (PDF con fotos + Excel multi-pestaña)</sub>
+      <img src="docs/screenshots/12_informes_fat.png" alt="Informe PEM PDF y Excel" width="60%"/>
+      <br/><sub><b>Informe de pruebas de inicio PEM</b> (PDF con fotos + Excel multi-pestaña)</sub>
     </td>
   </tr>
 </table>
@@ -162,7 +162,7 @@ flowchart LR
     API --> DB[("SQLite WAL\n(signalcopilot.db)")]
     API --> WD["SafetyWatchdog\n(Pulse / Deadman / STOP ALL)"]
     API --> IMP["Importadores & Auditoría\n(RESUMEN.xlsm / XML / L5X / ECAD)"]
-    API --> REP["Generador FAT/SAT\n(PDF reportlab + Excel openpyxl)"]
+    API --> REP["Generador PEM\n(PDF reportlab + Excel openpyxl)"]
     API --> DRV["Capa abstracta PLCDriver"]
     DRV --> M["MockPLCDriver\n(Simulador)"]
     DRV --> O["OpcUaDriver\n(asyncua)"]
@@ -300,7 +300,7 @@ Consulta el texto completo en el archivo [LICENSE](LICENSE).
 
 <div align="center">
 
-Hecho para ahorrar horas en planta durante la puesta en marcha y las pruebas FAT/SAT 🛠️
+Hecho para ahorrar horas en planta durante la puesta en marcha y las pruebas de inicio PEM 🛠️
 
 **[⬆️ Volver arriba](#signalcopilot)** · **[📖 Leer Manual de Usuario](docs/MANUAL_USUARIO.md)** · **[🔒 Licencia](LICENSE)**
 

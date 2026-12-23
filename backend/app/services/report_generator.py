@@ -282,10 +282,10 @@ def generate_fat_excel(
     summary = compute_project_summary(project, signals, events)
     wb = Workbook()
 
-    # Sheet 1: Resumen FAT
+    # Sheet 1: Resumen PEM
     ws = wb.active
-    ws.title = "Resumen FAT"
-    ws.append(["ACTA DE VERIFICACIÓN FAT / SAT — SignalCopilot"])
+    ws.title = "Resumen PEM"
+    ws.append(["INFORME DE PRUEBAS DE INICIO PEM — SignalCopilot"])
     ws["A1"].font = Font(size=14, bold=True, color="0F172A")
     ws.append([])
     ws.append(["Proyecto", project.name])
@@ -408,8 +408,8 @@ def generate_fat_excel(
     ws_ai.freeze_panes = "A2"
     _autosize_columns(ws_ai)
 
-    # Sheet 4: Punch List
-    ws_pl = wb.create_sheet("Punch List")
+    # Sheet 4: Incidencias
+    ws_pl = wb.create_sheet("Incidencias")
     pl_headers = ["Tag", "Dirección", "Tipo", "Armario", "Módulo", "Canal", "Hilo", "Estado", "Cruce con", "Descripción incidencia"]
     ws_pl.append(pl_headers)
     _style_header_row(ws_pl, 1, len(pl_headers))
@@ -685,7 +685,7 @@ def generate_fat_pdf(
         rightMargin=12 * mm,
         topMargin=12 * mm,
         bottomMargin=12 * mm,
-        title=f"Acta FAT - {project.name}",
+        title=f"Informe PEM - {project.name}",
     )
 
     styles = getSampleStyleSheet()
@@ -719,7 +719,7 @@ def generate_fat_pdf(
     )
 
     story: list[Any] = []
-    story.append(Paragraph(f"SignalCopilot — Acta de Verificación FAT / SAT", title_style))
+    story.append(Paragraph(f"SignalCopilot — Informe de pruebas de inicio PEM", title_style))
     story.append(
         Paragraph(
             f"<b>Proyecto:</b> {project.name} &nbsp;&nbsp;|&nbsp;&nbsp; "
@@ -859,9 +859,9 @@ def generate_fat_pdf(
         )
         story.append(an_table)
 
-    # Punch List
+    # Incidencias
     punch_signals = [s for s in signals if s.check_status in ("NOK", "CROSSED")]
-    story.append(Paragraph(f"3. Punch List de incidencias ({len(punch_signals)})", section_style))
+    story.append(Paragraph(f"3. Incidencias ({len(punch_signals)})", section_style))
     if not punch_signals:
         story.append(Paragraph("Sin incidencias registradas (NOK / CRUCE).", styles["Normal"]))
     else:
@@ -1074,7 +1074,7 @@ def generate_fat_pdf(
     story.append(Spacer(1, 8 * mm))
     sig_table = Table(
         [
-            ["Firma Técnico Puesta en Marcha", "Firma Responsable Eléctrico", "Firma Cliente / FAT"],
+            ["Firma Técnico Puesta en Marcha", "Firma Responsable Eléctrico", "Firma Cliente / PEM"],
             ["", "", ""],
         ],
         colWidths=[90 * mm, 90 * mm, 90 * mm],

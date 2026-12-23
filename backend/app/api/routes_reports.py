@@ -31,7 +31,7 @@ router = APIRouter(prefix="/api/projects/{project_id}", tags=["reports"])
 
 def _safe_filename(name: str) -> str:
     cleaned = re.sub(r"[^a-zA-Z0-9_-]+", "_", name.strip()).strip("_")
-    return cleaned or "SignalCopilot_FAT"
+    return cleaned or "SignalCopilot_PEM"
 
 
 async def _load_project_bundle(db: AsyncSession, project_id: int) -> tuple[Project, list[Signal], list[CheckEvent]]:
@@ -122,7 +122,7 @@ async def download_excel_report(
     data = generate_fat_excel(
         project, signals, events, checklist=checklist, drives=drives, robots=robots, topology=topology
     )
-    fname = f"FAT_{_safe_filename(project.name)}.xlsx"
+    fname = f"PEM_{_safe_filename(project.name)}.xlsx"
     return Response(
         content=data,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -172,7 +172,7 @@ async def download_pdf_report(
         robots=robots,
         topology=topology,
     )
-    fname = f"FAT_{_safe_filename(project.name)}.pdf"
+    fname = f"PEM_{_safe_filename(project.name)}.pdf"
     return Response(
         content=data,
         media_type="application/pdf",
