@@ -6,9 +6,10 @@
 
 ### La «navaja suiza» local para puesta en marcha de PLCs, I/O Check, diagnóstico online, servos/variadores y auditoría FAT/SAT
 
-[![Versión](https://img.shields.io/badge/versión-v0.1.0-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot)
-[![Plataforma](https://img.shields.io/badge/Windows-Local_%2B_Wi--Fi_LAN-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#-arranque-rápido-en-windows)
-[![Tests](https://img.shields.io/badge/pytest-26_passed-10b981?style=for-the-badge&logo=pytest&logoColor=white)](#-tests-y-validación)
+[![Versión](https://img.shields.io/badge/versión-v0.1.0-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot/releases)
+[![Plataforma](https://img.shields.io/badge/Windows-Setup.exe_%2B_Wi--Fi_LAN-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#-arranque-rápido-en-windows)
+[![Tests](https://img.shields.io/badge/pytest-34_passed-10b981?style=for-the-badge&logo=pytest&logoColor=white)](#-tests-y-validación)
+[![Licencia](https://img.shields.io/badge/Licencia-Propietaria_(No_copia_%2F_No_comercial)-e11d48?style=for-the-badge)](LICENSE)
 [![Manual](https://img.shields.io/badge/Docs-Manual_en_Español-f59e0b?style=for-the-badge&logo=readthedocs&logoColor=white)](docs/MANUAL_USUARIO.md)
 
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)](backend/pyproject.toml)
@@ -28,7 +29,7 @@
 
 <br/>
 
-**[Características](#-características-principales)** · **[Capturas](#-capturas-de-la-interfaz)** · **[Compatibilidad](#-matriz-de-compatibilidad)** · **[Arquitectura](#-arquitectura)** · **[Arranque Rápido](#-arranque-rápido-en-windows)** · **[Manual de Usuario](docs/MANUAL_USUARIO.md)**
+**[Características](#-características-principales)** · **[Capturas](#-capturas-de-la-interfaz)** · **[Compatibilidad](#-matriz-de-compatibilidad)** · **[Arquitectura](#-arquitectura)** · **[Arranque Rápido](#-arranque-rápido-en-windows)** · **[Licencia](#-licencia-y-propiedad-intelectual)** · **[Manual](docs/MANUAL_USUARIO.md)**
 
 <br/>
 
@@ -40,15 +41,16 @@
 
 ## 🎯 ¿Qué resuelve SignalCopilot?
 
-**SignalCopilot** se ejecuta **localmente en tu portátil Windows** conectado a la red de máquina (sin nube ni dependencias externas pesadas) y publica una **interfaz web responsive oscura** accesible también desde **móvil o tablet por Wi-Fi local** escaneando el **código QR** integrado.
+**SignalCopilot** se ejecuta **localmente en tu portátil Windows** conectado a la red de máquina (sin nube ni dependencias externas pesadas) y publica una **interfaz web responsive con modo oscuro y modo claro de alto contraste**, accesible también desde **móvil o tablet por Wi-Fi local** escaneando el **código QR** integrado.
 
 Pensada para el día a día real en planta y FAT/SAT:
 
-- **Sin cables cruzados sin detectar:** *Signal Hunter* canta cada flanco con audio sintetizado y avisa al instante si probando la señal `X` conmuta la señal `Y`.
-- **Sin salidas forzadas por olvido:** pulsos temporizados, modo *Deadman* vigilado por `SafetyWatchdog` en backend (auto-apagado si cae el WebSocket) y botón fijo **STOP ALL DO**.
-- **Sin buscar en 15 pestañas de Excel:** importador nativo multi-hoja para libros `PSXXXX_RESUMEN.xlsm` (incluyendo intralogística `PS3`, `IP PROFINET`, `Red Campo*`, `IO INTRA`, `DETECTORES` y `MOTORES`).
+- **Sin cables cruzados sin detectar:** *Signal Hunter* canta cada flanco con audio sintetizado, ofrece un **selector con buscador y comentario completo de cada señal** (`SETA EMERGENCIA...`) y avisa al instante si probando la señal `X` conmuta la señal `Y`.
+- **Seguridad real frente a errores:** distinción automática **Safety (`F-DI` / `F-DO`)** con **bloqueo de forzado en `F-DO`** (HTTP `403`), **badges IEC `-| |- NO` y `-|/|- NC`** de alta visibilidad, pulsos/Deadman vigilados por `SafetyWatchdog` y botón fijo **STOP ALL DO**.
+- **Estado de conexión honesto en 1 clic:** la cabecera muestra si estás en **`PLC Online`**, **`Simulador`**, **`Sin PLC`** (con error exacto) o **`Desconectado`**, permitiendo alternar sin perder tu IP ni credenciales OPC UA.
+- **Sin buscar en 15 pestañas de Excel ni 500 páginas de PDF:** importador nativo multi-hoja `PSXXXX_RESUMEN.xlsm` (`PS1`/`PS2`/`PS3`, `IP PROFINET`, `Red Campo*`, `IO INTRA`, `DETECTORES`, `MOTORES` y **extracción de variadores/servos desde `Red Ethernet` + `MOT`**) e **indexador/visor de esquemas eléctricos PDF** para saltar a la página del tag, servo o nodo ASi.
 - **Sin peleas con servos y variadores:** calculadora de relación de inercias y par, aviso de obtención de datos desde la **chapa de características del motor**, checklists de cableado, guías de autotune y base de fallos buscable.
-- **Sin actas hechas a mano:** exportación instantánea de **informe FAT/SAT profesional** en **PDF** (con miniaturas de fotos) y **Excel** multi-hoja con *Punch List*.
+- **Sin actas hechas a mano e instalador listo:** exportación instantánea de **informe FAT/SAT** en **PDF** (con fotos) y **Excel**, **instalador GUI `SignalCopilot-Setup.exe`**, icono propio y **auto-actualización en segundo plano** desde GitHub Releases.
 
 ---
 
@@ -56,13 +58,14 @@ Pensada para el día a día real en planta y FAT/SAT:
 
 | Módulo | Capacidades clave |
 | --- | --- |
-| **1. Proyectos y Conexión PLC** | Gestión multi-proyecto en SQLite portable (`WAL`), prueba TCP/latencia, reconexión y credenciales **OPC UA** (usuario y contraseña persistidas en BD, ocultas en endpoints de salud). |
-| **2. Importador Inteligente** | Auto-detección de **TIA Portal**, **Sysmac Studio**, **Studio 5000**, **EPLAN**, **SEE Electrical (IGE+XAO)** y libros multi-hoja **`PSXXXX_RESUMEN.xlsm`** (cruza `Red Ethernet`, `IP PROFINET`, `Red Campo*`, `IN`, `OUT`, `IO ASI-3/5/FIELDBUS`, `IO INTRA`, `DETECTORES`, `MOTORES`, `EV`, `MOT`, `PUERTA` y hojas visibles de drives). |
-| **3. I/O Check & Signal Hunter** | Escucha de flancos DI en tiempo real con **Web Audio API**, detección de cruces, registro `OK / NOK / Cruce / Nota + Foto`, salidas DO seguras con `SafetyWatchdog`, verificador de analógicas AI/AO (`mA`, crudo, `%`, ingeniería, rotura de hilo, saturación, linealidad 0/50/100%) y filtros por **Cable**, **ASi**, **IO-Link** y **ConveyLinx**. |
+| **1. Proyectos, Conexión y Esquemas PDF** | Gestión multi-proyecto en SQLite portable (`WAL`), prueba TCP/latencia, credenciales **OPC UA** persistidas (ocultas en endpoints de salud), **conmutador `PLC real / Simulador / Desconectar` en 1 clic** e **indexador/visor de esquemas eléctricos PDF** (`pypdf` con salto por tag, hoja IEC y bus; botones ocultos automáticamente si el proyecto no tiene PDF). |
+| **2. Importador Inteligente** | Auto-detección de **TIA Portal**, **Sysmac Studio**, **Studio 5000**, **EPLAN**, **SEE Electrical (IGE+XAO)** y libros multi-hoja **`PSXXXX_RESUMEN.xlsm`** (cruza `Red Ethernet` con celdas combinadas para variadores/IPs, `IP PROFINET`, `Red Campo*`, `IN`, `OUT`, `IO ASI-3/5/FIELDBUS`, `IO INTRA`, `DETECTORES`, `MOTORES`, `EV`, `MOT`, `PUERTA` y hojas visibles de drives). |
+| **3. I/O Check, Signal Hunter & Safety** | Escucha de flancos DI con **Web Audio API**, **selector de señal esperada con buscador por comentario/tag/hilo**, **badges IEC `-| |- NO` y `-|/|- NC`**, detección automática **Safety (`F-DI` / `F-DO`)** con filtro `Todas / Estándar / Safety` y **bloqueo de forzado en `F-DO`**, pestaña **`Salidas (DO)`** con `SafetyWatchdog` (pulso/deadman), analógicas AI/AO (`mA`, crudo, `%`, ingeniería, rotura de hilo, saturación, linealidad 0/50/100%) y filtros por **Cable**, **ASi**, **IO-Link** y **ConveyLinx**. |
 | **4. Diagnóstico Online & Actuadores** | Estado de pasarelas **ASi** (con alerta de **Dirección 0**) y puertos **IO-Link**, chequeo de reposo **NC** en un clic, detector de rebotes (*chattering*), banco de cilindros (tiempos en `ms` y sensores invertidos) y árbol lógico **«¿Por qué no arranca?»** (`AND`/`OR`). |
 | **5. Servos y Variadores** | Activos del proyecto, calculadora de **inercia y par** con relación de reductora recomendada y aviso de freno/regenerativa en ejes verticales, recordatorio de lectura desde **chapa de características del motor**, guías de cableado/autotune y diagnóstico de fallos (**Siemens S200/S210/S120/V90/G120C**, **Omron 1S/G5/MX2**, **Lenze i550/Motec**). |
 | **6. Auditoría Estática Offline** | Analizador de **TIA Portal Openness XML**, **PLCopen XML (Sysmac)** y **Studio 5000 `.L5X`** para detectar `DOUBLE_COIL`, `UNUSED_IO`, `UNDECLARED_TAG` y `MISSING_METADATA`, además de cruce contra **EPLAN** y **SEE Electrical**. |
 | **7. Informes FAT / SAT** | Exportación directa a **PDF** (`reportlab` con miniaturas de fotos adjuntas) y **Excel** (`.xlsx` multi-pestaña: Resumen FAT, Listado IO, Analógicas y *Punch List* de incidencias). |
+| **8. Experiencia, Instalador & Updates** | **Modo oscuro / claro** de alto contraste con botón Sol/Luna persistido, **icono propio** en EXEs/accesos directos/favicon, **instalador GUI `SignalCopilot-Setup.exe`**, lanzador **`SignalCopilot.exe`** con apertura automática del navegador, CI de **GitHub Releases** y **auto-actualizador en segundo plano**. |
 
 ---
 
@@ -171,30 +174,37 @@ flowchart LR
 
 ```text
 SignalCopilot/
+├── .github/workflows/
+│   └── release.yml         # CI en GitHub Actions: compila y publica Releases (v*.*.*)
+├── assets/                 # Icono maestro (signalcopilot.ico multiresolución y PNGs 256/512)
 ├── backend/
 │   ├── app/
-│   │   ├── api/            # Endpoints REST (proyectos, señales, E/S, diagnóstico, drives, auditoría, informes) + WebSocket
-│   │   ├── db/             # Modelos SQLAlchemy async y conexión SQLite WAL
+│   │   ├── api/            # REST (proyectos, señales, E/S, diagnóstico, drives, esquemas PDF, updates, auditoría, informes) + WS
+│   │   ├── db/             # Modelos SQLAlchemy async y auto-migración SQLite WAL
 │   │   ├── drivers/        # PLCDriver abstracto + Mock, OPC UA, S7, Omron CIP, Rockwell Logix
-│   │   ├── schemas/        # Esquemas Pydantic v2 (incluye HARDWIRED | ASI | IOLINK | CONVEYLINX)
-│   │   └── services/       # Scaling, Watchdog, Polling, Importadores, Auditor XML/L5X/ECAD, Drives, PDF/Excel
+│   │   ├── schemas/        # Esquemas Pydantic v2 (HARDWIRED | ASI | IOLINK | CONVEYLINX + is_safety)
+│   │   └── services/       # Scaling, Watchdog, Polling, Importadores, Esquemas PDF, Updater, Auditor XML/L5X/ECAD, Drives, PDF/Excel
 │   ├── samples/            # Plantillas de ejemplo (TIA Portal, Sysmac Studio, Studio 5000, EPLAN, SEE Electrical)
-│   ├── tests/              # Suite pytest (unitarios + integración)
+│   ├── tests/              # Suite pytest (34 passed, 1 skipped opcional)
 │   └── pyproject.toml
 ├── frontend/
+│   ├── public/             # Favicon y touch-icons para móvil/tablet
 │   └── src/
-│       ├── api/            # Cliente HTTP tipado
-│       ├── components/     # TopBar, QR Wi-Fi, badges (ASi / IO-Link / ConveyLinx), simulador lateral
+│       ├── api/            # Cliente HTTP tipado y hook WebSocket
+│       ├── components/     # TopBar (estado real PLC + modo claro/oscuro + updates), ExpectedSignalPicker, SchematicViewerModal, badges IEC/Safety/Bus
 │       ├── pages/          # Projects, Import, IOCheck, Diagnostics, Drives, Audit, Reports
-│       ├── store/          # Estado global con Zustand
+│       ├── store/          # Estado global con Zustand (proyectos, señales, esquemas, tema, conexión)
 │       └── utils/          # Web Audio API (tonos de flanco, cruce y OK)
 ├── scripts/
 │   ├── launcher/           # Código fuente C# del lanzador nativo SignalCopilot.exe
-│   ├── build-launcher.ps1  # Compila SignalCopilot.exe con el csc.exe integrado de Windows
+│   ├── installer/          # Código fuente C# WinForms del instalador SignalCopilot-Setup.exe
+│   ├── build-launcher.ps1  # Compila SignalCopilot.exe con icono incrustado
+│   ├── build-installer.ps1 # Empaqueta release/SignalCopilot-win64.zip y SignalCopilot-Setup.exe
 │   └── start-signalcopilot.ps1
-└── docs/
-    ├── MANUAL_USUARIO.md   # Manual completo en español
-    └── screenshots/        # 12 capturas reales de la interfaz
+├── docs/
+│   ├── MANUAL_USUARIO.md   # Manual completo en español
+│   └── screenshots/        # 12 capturas reales de la interfaz
+└── LICENSE                 # Licencia propietaria (Todos los derechos reservados)
 ```
 
 ---
@@ -278,10 +288,20 @@ npm run build
 
 ---
 
+## 🔒 Licencia y Propiedad Intelectual
+
+**Copyright © 2026 urtziDV — Todos los derechos reservados (*All Rights Reserved*).**
+
+Este software es **propietario**. **Queda estrictamente prohibida** su copia, reproducción, modificación, distribución, sublicencia o **comercialización** total o parcial sin autorización previa y por escrito del titular de los derechos.
+
+Consulta el texto completo en el archivo [LICENSE](LICENSE).
+
+---
+
 <div align="center">
 
 Hecho para ahorrar horas en planta durante la puesta en marcha y las pruebas FAT/SAT 🛠️
 
-**[⬆️ Volver arriba](#-signalcopilot)** · **[📖 Leer Manual de Usuario](docs/MANUAL_USUARIO.md)**
+**[⬆️ Volver arriba](#signalcopilot)** · **[📖 Leer Manual de Usuario](docs/MANUAL_USUARIO.md)** · **[🔒 Licencia](LICENSE)**
 
 </div>
