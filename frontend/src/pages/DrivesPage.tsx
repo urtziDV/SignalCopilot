@@ -188,7 +188,7 @@ export function DrivesPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl p-4 lg:p-6 space-y-5">
+    <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-white">
@@ -302,7 +302,7 @@ export function DrivesPage() {
               No hay servos ni variadores en este proyecto. Carga el <b>Proyecto Demo</b> o importa un libro <b>RESUMEN.xlsm</b> con hojas de servos/variadores.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {drives.map((d) => {
                 const isSel = d.id === selectedDriveId;
                 return (
@@ -652,7 +652,7 @@ export function DrivesPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             {faults.map((f, i) => (
               <div key={`${f.code}-${i}`} className="rounded-xl border border-slate-800 bg-slate-900 p-4 space-y-2">
                 <div className="flex items-center justify-between gap-2">

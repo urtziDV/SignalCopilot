@@ -33,7 +33,7 @@ export function ReportsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl p-4 lg:p-6 space-y-6">
+    <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-white">Informes FAT / SAT & Punch List</h1>

@@ -275,7 +275,7 @@ export function ProjectsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl p-4 lg:p-6 space-y-6">
+    <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-white">Proyectos / Máquinas</h1>
@@ -738,7 +738,7 @@ export function ProjectsPage() {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {projects.map((p) => {
             const isActive = p.id === activeProjectId;
             const pct = p.signal_count > 0 ? Math.round((p.checked_count / p.signal_count) * 100) : 0;

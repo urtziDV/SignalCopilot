@@ -398,7 +398,7 @@ export function DiagnosticsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl p-4 lg:p-6 space-y-5">
+    <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-white">Diagnóstico Online & Redes de Campo</h1>
@@ -589,14 +589,8 @@ export function DiagnosticsPage() {
                           </div>
                         </div>
 
-                        {/* Horizontal DIN-Rail container */}
-                        <div className="relative overflow-x-auto pb-2 pt-1">
-                          {/* Back rail bar */}
-                          <div className="relative flex items-stretch gap-2 min-w-max py-2 px-2 rounded-xl border border-slate-700 bg-slate-950">
-                            <div
-                              aria-hidden="true"
-                              className="pointer-events-none absolute left-0 right-0 top-1/2 -translate-y-1/2 h-3 bg-slate-800 border-y border-slate-600/60"
-                            />
+                        {/* Responsive full-width DIN-Rail grid (no horizontal scroll) */}
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-9 gap-2.5 p-2.5 rounded-xl border border-slate-700 bg-slate-950">
                             {visibleMods.map((mod) => {
                               const isSel = selectedMod?.module_key === mod.module_key;
                               const isErr = mod.status === 'ERROR';
@@ -618,7 +612,7 @@ export function DiagnosticsPage() {
                                   key={mod.module_key}
                                   type="button"
                                   onClick={() => setSelectedModKey(mod.module_key)}
-                                  className={`relative z-10 w-[156px] shrink-0 rounded-xl border-2 text-left overflow-hidden flex flex-col justify-between transition shadow-lg ${
+                                  className={`relative z-10 w-full min-w-0 rounded-xl border-2 text-left overflow-hidden flex flex-col justify-between transition shadow-lg ${
                                     isErr
                                       ? 'border-rose-500 bg-rose-950/50 ring-2 ring-rose-500/40'
                                       : isWarn
@@ -708,7 +702,6 @@ export function DiagnosticsPage() {
                                 </button>
                               );
                             })}
-                          </div>
                         </div>
                       </section>
                     );

@@ -213,7 +213,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
   };
 
   return (
-    <div className="mx-auto max-w-6xl p-3 lg:p-5 space-y-4">
+    <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-3 lg:py-5 space-y-4">
       {/* Sub-navigation + Search + Filters (2 aligned rows) */}
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -762,7 +762,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             {filterList(doSignals).map((sig) => {
               const live = readings[sig.id]?.bool_value ?? false;
               const lease = leases.find((l) => l.signal_id === sig.id);
