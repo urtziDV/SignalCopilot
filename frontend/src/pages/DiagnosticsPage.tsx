@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Cpu,
-  Cylinder,
   FileText,
   GitBranch,
   Network,
@@ -44,6 +43,28 @@ import type {
 } from '../types';
 
 type DiagTab = 'hardware' | 'network' | 'scanner' | 'nc' | 'fieldbus' | 'chatter' | 'actuators' | 'interlocks';
+
+function PneumaticCylinderIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="2" y="7" width="12" height="10" rx="1.5" />
+      <line x1="7" y1="7" x2="7" y2="17" />
+      <line x1="7" y1="12" x2="21" y2="12" />
+      <line x1="21" y1="9.5" x2="21" y2="14.5" />
+      <line x1="4.5" y1="17" x2="4.5" y2="20" />
+      <line x1="11.5" y1="17" x2="11.5" y2="20" />
+    </svg>
+  );
+}
 
 const HW_TOP_STRIP: Record<string, string> = {
   CPU: 'bg-sky-500',
@@ -482,7 +503,7 @@ export function DiagnosticsPage() {
           { id: 'fieldbus' as DiagTab, label: 'ASi / IO-Link', icon: Network },
           { id: 'nc' as DiagTab, label: 'Chequeo NC', icon: ShieldCheck },
           { id: 'chatter' as DiagTab, label: 'Rebotes', icon: Activity },
-          { id: 'actuators' as DiagTab, label: 'Cilindros', icon: Cylinder },
+          { id: 'actuators' as DiagTab, label: 'Accionamientos / EV', icon: PneumaticCylinderIcon, title: 'Accionamientos neumáticos y electroválvulas' },
           { id: 'interlocks' as DiagTab, label: '¿Por qué no arranca?', icon: GitBranch },
         ].map((t) => {
           const Icon = t.icon;
@@ -491,6 +512,7 @@ export function DiagnosticsPage() {
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
+              title={'title' in t ? t.title : undefined}
               className={`min-h-[44px] shrink-0 px-3.5 rounded-lg flex items-center gap-2 text-xs sm:text-sm font-bold transition ${
                 active ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800'
               }`}
