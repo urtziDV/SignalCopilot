@@ -731,3 +731,104 @@ export interface AutodetectPlcResult {
   } | null;
   message: string;
 }
+
+export interface NetworkCapabilities {
+  npcap_available: boolean;
+  npcap_path: string | null;
+  npcap_error: string | null;
+  interfaces: Array<{
+    pcap_name: string;
+    description: string;
+    ips: string[];
+  }>;
+}
+
+export interface IpScanHost {
+  ip: string;
+  alive: boolean;
+  latency_ms: number | null;
+  mac: string;
+  vendor: string;
+  open_ports: number[];
+  port_labels: string[];
+  category: DeviceCategory;
+  default_tcp_port: number | null;
+  in_project: boolean;
+  suggested_name: string;
+}
+
+export interface IpScanResponse {
+  target: string;
+  simulated: boolean;
+  source_ip: string;
+  scanned_count: number;
+  alive_count: number;
+  elapsed_ms: number;
+  hosts: IpScanHost[];
+}
+
+export interface ProfinetDevice {
+  mac: string;
+  name_of_station: string;
+  device_type: string;
+  ip: string;
+  netmask: string;
+  gateway: string;
+  vendor_id: string;
+  device_id: string;
+  vendor: string;
+  role: string;
+  anomalies: string[];
+  in_project: boolean;
+}
+
+export interface ProfinetScanResponse {
+  simulated: boolean;
+  interface: string;
+  elapsed_ms: number;
+  device_count: number;
+  anomaly_count: number;
+  issues: string[];
+  devices: ProfinetDevice[];
+}
+
+export interface EthercatPortLink {
+  port: number;
+  link: boolean;
+  comm: boolean;
+}
+
+export interface EthercatPortError {
+  port: number;
+  invalid_frames: number;
+  rx_errors: number;
+}
+
+export interface EthercatSlave {
+  position: number;
+  auto_inc_addr: string;
+  station_addr: string;
+  name: string;
+  vendor: string;
+  vendor_id: string;
+  product_code: string;
+  esc_type: string;
+  al_state: string;
+  al_error_flag: boolean;
+  al_status_code: string;
+  al_status_text: string;
+  dl_ports: EthercatPortLink[];
+  rx_errors: EthercatPortError[];
+  total_rx_errors: number;
+}
+
+export interface EthercatScanResponse {
+  simulated: boolean;
+  interface: string;
+  elapsed_ms: number;
+  slave_count: number;
+  op_count: number;
+  error_count: number;
+  total_rx_errors: number;
+  slaves: EthercatSlave[];
+}

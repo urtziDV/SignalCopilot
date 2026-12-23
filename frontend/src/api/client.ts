@@ -14,17 +14,21 @@ import type {
   DriveStatus,
   DriveVendor,
   DriverType,
+  EthercatScanResponse,
   FieldbusDiagnostics,
   HardwareConfigResponse,
   ImportPreview,
   InterlockEvalResult,
   InterlockTreeItem,
+  IpScanResponse,
   MockSimState,
   NCRestReport,
   NetworkAdapter,
+  NetworkCapabilities,
   NetworkDevice,
   NetworkDevicesResponse,
   NetworkInfo,
+  ProfinetScanResponse,
   Project,
   ProjectSummary,
   ResumenCommitResponse,
@@ -634,4 +638,45 @@ export const api = {
       { method: 'POST' },
     );
   },
+  getNetworkCapabilities: (projectId: number) =>
+    request<NetworkCapabilities>(`/api/projects/${projectId}/network/capabilities`),
+  scanIpSubnet: (
+    projectId: number,
+    payload: { target: string; source_ip?: string; timeout_ms?: number; simulate?: boolean },
+  ) =>
+    request<IpScanResponse>(`/api/projects/${projectId}/network/scan-ip`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  scanProfinet: (
+    projectId: number,
+    payload: { source_ip?: string; listen_sec?: number; simulate?: boolean } = {},
+  ) =>
+    request<ProfinetScanResponse>(`/api/projects/${projectId}/network/scan-profinet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  flashProfinetLed: (
+    projectId: number,
+    payload: { mac: string; source_ip?: string; simulate?: boolean },
+  ) =>
+    request<{ ok: boolean; simulated: boolean; mac: string; message: string }>(
+      `/api/projects/${projectId}/network/profinet/flash-led`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      },
+    ),
+  scanEthercat: (
+    projectId: number,
+    payload: { source_ip?: string; simulate?: boolean } = {},
+  ) =>
+    request<EthercatScanResponse>(`/api/projects/${projectId}/network/scan-ethercat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
 };

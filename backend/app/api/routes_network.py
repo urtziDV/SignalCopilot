@@ -8,6 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
 from app.db.models import NetworkDevice, Project
+from app.services.industrial_scanners import (
+    flash_profinet_led,
+    get_scanner_capabilities,
+    scan_ethercat_bus,
+    scan_ip_subnet,
+    scan_profinet_dcp,
+)
 from app.services.network_checker import (
     build_summary,
     check_devices_concurrent,
@@ -60,6 +67,30 @@ class NetworkCheckRequest(BaseModel):
     timeout_ms: int = Field(default=1200, ge=200, le=5000)
     simulate: bool = False
     source_ip: str | None = Field(default=None, max_length=64)
+
+
+class IpScanRequest(BaseModel):
+    target: str = Field(..., min_length=1, max_length=64)
+    source_ip: str | None = Field(default=None, max_length=64)
+    timeout_ms: int = Field(default=800, ge=200, le=3000)
+    simulate: bool = False
+
+
+class ProfinetScanRequest(BaseModel):
+    source_ip: str | None = Field(default=None, max_length=64)
+    listen_sec: float = Field(default=1.5, ge=0.3, le=5.0)
+    simulate: bool = False
+
+
+class ProfinetFlashRequest(BaseModel):
+    mac: str = Field(..., min_length=12, max_length=24)
+    source_ip: str | None = Field(default=None, max_length=64)
+    simulate: bool = False
+
+
+class EthercatScanRequest(BaseModel):
+    source_ip: str | None = Field(default=None, max_length=64)
+    simulate: bool = False
 
 
 async def _ensure_project(db: AsyncSession, project_id: int) -> Project:
@@ -223,3 +254,83 @@ async def check_single_network_device(
     await db.commit()
     await db.refresh(dev)
     return device_to_dict(dev)
+
+
+@router.get("/capabilities")
+async def network_scanner_capabilities(project_id: int, db: AsyncSession = Depends(get_db)) -> dict:
+    await _ensure_project(db, project_id)
+    return get_scanner_capabilities()
+
+
+@router.post("/scan-ip")
+async def run_ip_scan(
+    project_id: int,
+    payload: IpScanRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await _ensure_project(db, project_id)
+    devices = await _list_devices(db, project_id)
+    existing_ips = {d.ip_address.strip() for d in devices if d.ip_address}
+    try:
+        return await scan_ip_subnet(
+            payload.target,
+            source_ip=payload.source_ip,
+            timeout_ms=payload.timeout_ms,
+            simulate=payload.simulate,
+            existing_ips=existing_ips,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/scan-profinet")
+async def run_profinet_scan(
+    project_id: int,
+    payload: ProfinetScanRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await _ensure_project(db, project_id)
+    devices = await _list_devices(db, project_id)
+    existing_ips = {d.ip_address.strip() for d in devices if d.ip_address}
+    try:
+        return await scan_profinet_dcp(
+            source_ip=payload.source_ip,
+            listen_sec=payload.listen_sec,
+            simulate=payload.simulate,
+            existing_ips=existing_ips,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/profinet/flash-led")
+async def run_profinet_flash_led(
+    project_id: int,
+    payload: ProfinetFlashRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await _ensure_project(db, project_id)
+    try:
+        return await flash_profinet_led(
+            payload.mac,
+            source_ip=payload.source_ip,
+            simulate=payload.simulate,
+        )
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/scan-ethercat")
+async def run_ethercat_scan(
+    project_id: int,
+    payload: EthercatScanRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await _ensure_project(db, project_id)
+    try:
+        return await scan_ethercat_bus(
+            source_ip=payload.source_ip,
+            simulate=payload.simulate,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

@@ -10,6 +10,7 @@ import {
   Network,
   Play,
   Plus,
+  Radar,
   RefreshCw,
   Search,
   Server,
@@ -22,6 +23,7 @@ import {
 import { api } from '../api/client';
 import { BusBadge, NormalStateBadge } from '../components/common/StatusBadge';
 import { SearchableSelect } from '../components/common/SearchableSelect';
+import { NetworkScannerPanel } from '../components/diagnostics/NetworkScannerPanel';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
 import type {
   ActuatorItem,
@@ -40,7 +42,7 @@ import type {
   NetworkDevicesSummary,
 } from '../types';
 
-type DiagTab = 'hardware' | 'network' | 'nc' | 'fieldbus' | 'chatter' | 'actuators' | 'interlocks';
+type DiagTab = 'hardware' | 'network' | 'scanner' | 'nc' | 'fieldbus' | 'chatter' | 'actuators' | 'interlocks';
 
 const HW_TOP_STRIP: Record<string, string> = {
   CPU: 'bg-sky-500',
@@ -161,11 +163,13 @@ export function DiagnosticsPage() {
           return firstErr?.module_key ?? allMods[0]?.module_key ?? null;
         });
       }
-      if (activeT === 'network') {
+      if (activeT === 'network' || activeT === 'scanner') {
         api
           .listNetworkAdapters()
           .then((r) => setNetAdapters(r.adapters))
           .catch(() => setNetAdapters([]));
+      }
+      if (activeT === 'network') {
         const res = await api.listNetworkDevices(pid);
         if (res.devices.length === 0 && !netAutoSyncedProjects[pid]) {
           setNetAutoSyncedProjects((prev) => ({ ...prev, [pid]: true }));
@@ -419,6 +423,7 @@ export function DiagnosticsPage() {
         {[
           { id: 'hardware' as DiagTab, label: 'Config. Hardware', icon: Cpu },
           { id: 'network' as DiagTab, label: 'Red / Dispositivos', icon: Wifi },
+          { id: 'scanner' as DiagTab, label: 'Escáner / PN / ECAT', icon: Radar },
           { id: 'fieldbus' as DiagTab, label: 'ASi / IO-Link', icon: Network },
           { id: 'nc' as DiagTab, label: 'Chequeo NC', icon: ShieldCheck },
           { id: 'chatter' as DiagTab, label: 'Rebotes', icon: Activity },
@@ -1267,6 +1272,23 @@ export function DiagnosticsPage() {
             );
           })()}
         </div>
+      )}
+
+      {/* ================== INDUSTRIAL SCANNER: IP / PROFINET / ETHERCAT ================== */}
+      {tab === 'scanner' && (
+        <NetworkScannerPanel
+          projectId={activeProjectId}
+          adapters={netAdapters}
+          onDeviceAdded={async () => {
+            try {
+              const res = await api.listNetworkDevices(activeProjectId);
+              setNetDevices(res.devices);
+              setNetSummary(res.summary);
+            } catch {
+              // ignore refresh error
+            }
+          }}
+        />
       )}
 
       {/* ================== FIELDBUS: ASi & IO-Link ================== */}
