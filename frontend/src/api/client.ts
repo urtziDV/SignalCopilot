@@ -111,6 +111,15 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+  updateProject: (
+    projectId: number,
+    payload: { name?: string; description?: string; customer?: string; machine_code?: string },
+  ) =>
+    request<Project>(`/api/projects/${projectId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
   loadDemoProject: (forceNew = false) =>
     request<Project>(`/api/projects/demo?force_new=${forceNew ? 'true' : 'false'}`, {
       method: 'POST',

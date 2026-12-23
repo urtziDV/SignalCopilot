@@ -9,6 +9,7 @@ import {
   FileText,
   FolderKanban,
   HelpCircle,
+  Pencil,
   Plus,
   Rocket,
   Trash2,
@@ -115,6 +116,16 @@ export function ProjectsPage() {
   const [newPass, setNewPass] = useState('');
   const [showNewPass, setShowNewPass] = useState(false);
   const [showForm, setShowForm] = useState(false);
+
+  // Project edit / delete confirmation state
+  const [editProj, setEditProj] = useState<Project | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editCustomer, setEditCustomer] = useState('');
+  const [editMachineCode, setEditMachineCode] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editBusy, setEditBusy] = useState(false);
+  const [deleteProj, setDeleteProj] = useState<Project | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   // Connection editor state
   const [editingProj, setEditingProj] = useState<Project | null>(null);
@@ -313,11 +324,50 @@ export function ProjectsPage() {
     }
   };
 
-  const handleDelete = async (id: number, projName: string) => {
-    if (!window.confirm(`¿Eliminar el proyecto "${projName}" y todas sus señales?`)) return;
-    await api.deleteProject(id);
-    await fetchProjects();
-    showToast('Proyecto eliminado', 'info');
+  const openEditProject = (p: Project) => {
+    setEditProj(p);
+    setEditName(p.name);
+    setEditCustomer(p.customer || '');
+    setEditMachineCode(p.machine_code || '');
+    setEditDescription(p.description || '');
+  };
+
+  const handleSaveProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editProj || !editName.trim()) return;
+    setEditBusy(true);
+    try {
+      await api.updateProject(editProj.id, {
+        name: editName.trim(),
+        customer: editCustomer.trim(),
+        machine_code: editMachineCode.trim(),
+        description: editDescription.trim(),
+      });
+      await fetchProjects();
+      setEditProj(null);
+      showToast('Proyecto actualizado', 'ok');
+    } catch (err) {
+      showToast(`Error actualizando proyecto: ${(err as Error).message}`, 'error');
+    } finally {
+      setEditBusy(false);
+    }
+  };
+
+  const handleDelete = (p: Project) => setDeleteProj(p);
+
+  const confirmDeleteProject = async () => {
+    if (!deleteProj) return;
+    setDeleteBusy(true);
+    try {
+      await api.deleteProject(deleteProj.id);
+      await fetchProjects();
+      setDeleteProj(null);
+      showToast('Proyecto eliminado', 'info');
+    } catch (err) {
+      showToast(`Error eliminando proyecto: ${(err as Error).message}`, 'error');
+    } finally {
+      setDeleteBusy(false);
+    }
   };
 
   return (
@@ -372,7 +422,7 @@ export function ProjectsPage() {
           </button>
           <label className="cursor-pointer min-h-[48px] px-4 flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-bold text-sm">
             <Archive className="h-5 w-5" />
-            {backupBusy ? 'Importando...' : 'Importar Backup .zip'}
+            {backupBusy ? 'Importando...' : 'Importar proyecto (.zip)'}
             <input
               type="file"
               accept=".zip,application/zip"
@@ -393,6 +443,15 @@ export function ProjectsPage() {
             {t('proj.new')}
           </button>
         </div>
+      </div>
+
+      <div className="flex items-start gap-2 rounded-xl border border-slate-800 bg-slate-900/70 px-3.5 py-2.5 text-[11px] text-slate-400">
+        <Archive className="h-4 w-4 shrink-0 text-emerald-400" />
+        <span>
+          <b className="text-slate-200">Exportar .zip</b> genera un backup completo del proyecto (señales, conectores,
+          robots, topología, fotos, PDFs y checklist). El botón <b className="text-slate-200">Importar proyecto (.zip)</b>{' '}
+          lo restaura en este u otro equipo. Las contraseñas no se incluyen en el .zip.
+        </span>
       </div>
 
       {showForm && (
@@ -860,13 +919,22 @@ export function ProjectsPage() {
                       {p.customer || 'Sin cliente'} · <span className="font-mono-ind">{p.machine_code || '-'}</span>
                     </div>
                   </div>
-                  <button
-                    onClick={() => handleDelete(p.id, p.name)}
-                    className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-rose-500/15 hover:text-rose-400"
-                    title="Eliminar proyecto"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => openEditProject(p)}
+                      className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-sky-500/15 hover:text-sky-300"
+                      title="Editar proyecto"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(p)}
+                      className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-rose-500/15 hover:text-rose-400"
+                      title="Eliminar proyecto"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap gap-2 text-xs">
@@ -913,15 +981,16 @@ export function ProjectsPage() {
                       setProjectSubTab('import');
                     }}
                     className="min-h-[46px] px-3 rounded-xl border border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-200 font-semibold text-sm"
+                    title="Importar señales desde CSV/XLSX/CAD (RESUMEN, TIA Portal, Sysmac, etc.)"
                   >
-                    Importar
+                    Importar señales
                   </button>
                   <a
                     href={api.exportProjectZipUrl(p.id)}
                     className="min-h-[46px] px-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-semibold text-sm flex items-center gap-1.5"
-                    title={t('proj.exportTitle')}
+                    title={`${t('proj.exportTitle')} — incluye señales, conexiones, robots, topología, fotos, PDFs y checklist; sin contraseñas`}
                   >
-                    <Archive className="h-4 w-4" /> .zip
+                    <Archive className="h-4 w-4" /> Exportar .zip
                   </a>
                 </div>
               </div>
@@ -998,6 +1067,138 @@ export function ProjectsPage() {
         </section>
       )}
     </div>
+      )}
+
+      {editProj && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => {
+            if (!editBusy) setEditProj(null);
+          }}
+        >
+          <form
+            onSubmit={handleSaveProject}
+            className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-5 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
+                <Pencil className="h-5 w-5 text-sky-400" /> Editar proyecto
+              </h2>
+              <button
+                type="button"
+                disabled={editBusy}
+                onClick={() => setEditProj(null)}
+                className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-40"
+                title="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Nombre *</label>
+              <input
+                required
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Cliente</label>
+                <input
+                  value={editCustomer}
+                  onChange={(e) => setEditCustomer(e.target.value)}
+                  placeholder="Cliente / planta"
+                  className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Código de máquina</label>
+                <input
+                  value={editMachineCode}
+                  onChange={(e) => setEditMachineCode(e.target.value)}
+                  placeholder="Ej: EMB-P01"
+                  className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white font-mono-ind"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Descripción</label>
+              <textarea
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                rows={3}
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+              />
+            </div>
+            <p className="text-[11px] text-slate-500">
+              La conexión PLC se edita desde el botón <b className="text-slate-400">PLC</b> de la tarjeta.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={editBusy}
+                onClick={() => setEditProj(null)}
+                className="min-h-[42px] px-3 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold disabled:opacity-40"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={editBusy || !editName.trim()}
+                className="min-h-[42px] px-4 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 text-xs font-extrabold"
+              >
+                {editBusy ? 'Guardando...' : 'Guardar cambios'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {deleteProj && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => {
+            if (!deleteBusy) setDeleteProj(null);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-rose-500/40 bg-slate-900 p-5 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
+              <Trash2 className="h-5 w-5 text-rose-400" /> Eliminar proyecto
+            </h2>
+            <p className="text-sm text-slate-300">
+              ¿Seguro que quieres eliminar <b className="text-white">{deleteProj.name}</b>?
+            </p>
+            <p className="text-xs text-slate-400">
+              Se borrarán todas sus señales, comprobaciones, fotos, PDFs, robots, topología y checklist.
+              Esta acción no se puede deshacer.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => setDeleteProj(null)}
+                className="min-h-[42px] px-3 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold disabled:opacity-40"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => void confirmDeleteProject()}
+                className="min-h-[42px] px-4 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-xs font-extrabold flex items-center gap-1.5"
+              >
+                <Trash2 className="h-4 w-4" /> {deleteBusy ? 'Eliminando...' : 'Eliminar proyecto'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -348,3 +348,28 @@ def test_demo_includes_robots_topology_handshake_and_samples():
             assert any(row and row[0] == "ROB-KAW-01" for row in rows)
     finally:
         asyncio.run(registry.shutdown_all())
+
+
+def test_project_edit_endpoint_updates_metadata():
+    try:
+        with TestClient(app) as client:
+            demo = client.post("/api/projects/demo")
+            assert demo.status_code == 200
+            pid = demo.json()["id"]
+            res = client.patch(
+                f"/api/projects/{pid}",
+                json={
+                    "name": "Demo editado",
+                    "customer": "Cliente editado",
+                    "machine_code": "EDIT-01",
+                    "description": "Descripción editada",
+                },
+            )
+            assert res.status_code == 200, res.text
+            body = res.json()
+            assert body["name"] == "Demo editado"
+            assert body["customer"] == "Cliente editado"
+            assert body["machine_code"] == "EDIT-01"
+            assert body["description"] == "Descripción editada"
+    finally:
+        asyncio.run(registry.shutdown_all())
