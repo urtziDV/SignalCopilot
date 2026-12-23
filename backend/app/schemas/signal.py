@@ -22,6 +22,7 @@ class SignalCreate(BaseModel):
     channel: str = ""
     wire_number: str = ""
     normal_state: NormalState = "NO"
+    is_safety: bool = False
     plc_vendor: VendorType = "siemens"
     bus_type: BusType = "HARDWIRED"
     bus_master: str = ""
@@ -46,6 +47,7 @@ class SignalUpdate(BaseModel):
     channel: str | None = None
     wire_number: str | None = None
     normal_state: NormalState | None = None
+    is_safety: bool | None = None
     plc_vendor: VendorType | None = None
     bus_type: BusType | None = None
     bus_master: str | None = None
@@ -74,6 +76,7 @@ class SignalRead(BaseModel):
     channel: str
     wire_number: str
     normal_state: str
+    is_safety: bool = False
     plc_vendor: str
     bus_type: str = "HARDWIRED"
     bus_master: str = ""

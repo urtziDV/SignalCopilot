@@ -292,6 +292,41 @@ def test_resumen_network_vfds_merged_cells_and_servo_ip_backfill():
     assert "CARRO TRASLACION" in by_tag["401A1"]["name"]
 
 
+def test_safety_detection_and_fdo_lockout():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.services.importer import infer_is_safety
+
+    assert infer_is_safety("IN001_59S1", "SETA EMERGENCIA PTA", "F-DI 8x24VDC") is True
+    assert infer_is_safety("OUT001_FDO1", "CORTE STO MOTOR", "6ES7136-6DB00") is True
+    assert infer_is_safety("IN010_B1", "FOTOCELULA ENTRADA", "DI16x24VDC") is False
+    assert infer_is_safety("OUT010_K1", "PILOTO VERDE MARCHA", "DQ16x24VDC") is False
+
+    with TestClient(app) as client:
+        proj = client.post("/api/projects", json={"name": "Safety Lockout Test"}).json()
+        pid = proj["id"]
+        sig = client.post(
+            f"/api/projects/{pid}/signals",
+            json={
+                "tag": "FDO_STO_01",
+                "address": "%Q100.0",
+                "io_type": "DO",
+                "description": "Salida F-DO seguridad STO",
+                "is_safety": True,
+            },
+        ).json()
+        assert sig["is_safety"] is True
+
+        r_pulse = client.post(f"/api/projects/{pid}/do/{sig['id']}/pulse", json={"duration_sec": 1.0})
+        assert r_pulse.status_code == 403
+        assert "F-DO" in r_pulse.json()["detail"]
+
+        r_hold = client.post(f"/api/projects/{pid}/do/{sig['id']}/hold", json={"client_id": "test"})
+        assert r_hold.status_code == 403
+
+        client.delete(f"/api/projects/{pid}")
+
+
 _ENV_RESUMEN_PATH = os.environ.get("SIGNALCOPILOT_TEST_RESUMEN_PATH", "").strip()
 REAL_RESUMEN_PATH = Path(_ENV_RESUMEN_PATH) if _ENV_RESUMEN_PATH else None
 

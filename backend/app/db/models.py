@@ -77,6 +77,7 @@ class Signal(Base):
     channel: Mapped[str] = mapped_column(String(64), default="", nullable=False)
     wire_number: Mapped[str] = mapped_column(String(100), default="", nullable=False)
     normal_state: Mapped[str] = mapped_column(String(8), default="NO", nullable=False)  # NO|NC
+    is_safety: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)  # F-DI / F-DO Safety
     plc_vendor: Mapped[str] = mapped_column(String(32), default="siemens", nullable=False)  # siemens|omron
 
     # Fieldbus metadata (Hardwired / AS-Interface / IO-Link / ConveyLinx)

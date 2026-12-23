@@ -45,6 +45,7 @@ _SIGNAL_EXTRA_COLUMNS = [
     ("bus_node_address", "VARCHAR(64) NOT NULL DEFAULT ''"),
     ("bus_port_bit", "VARCHAR(64) NOT NULL DEFAULT ''"),
     ("device_model", "VARCHAR(160) NOT NULL DEFAULT ''"),
+    ("is_safety", "BOOLEAN NOT NULL DEFAULT 0"),
 ]
 
 

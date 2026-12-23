@@ -50,6 +50,7 @@ export interface Signal {
   channel: string;
   wire_number: string;
   normal_state: 'NO' | 'NC';
+  is_safety?: boolean;
   plc_vendor: VendorType;
   bus_type: BusType;
   bus_master: string;

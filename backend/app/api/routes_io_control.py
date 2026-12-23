@@ -37,6 +37,11 @@ async def do_pulse(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     sig = await _get_project_signal(db, project_id, signal_id, "DO")
+    if sig.is_safety:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Salida de seguridad (F-DO) {sig.tag}: el forzado directo está bloqueado por seguridad.",
+        )
     await registry.ensure_runtime(project_id, db)
     res = await registry.watchdog.trigger_pulse(
         project_id=project_id,
@@ -62,7 +67,12 @@ async def do_hold(
     payload: DOHoldRequest,
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    await _get_project_signal(db, project_id, signal_id, "DO")
+    sig = await _get_project_signal(db, project_id, signal_id, "DO")
+    if sig.is_safety:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Salida de seguridad (F-DO) {sig.tag}: el forzado directo está bloqueado por seguridad.",
+        )
     await registry.ensure_runtime(project_id, db)
     return await registry.watchdog.start_or_renew_hold(
         project_id=project_id,

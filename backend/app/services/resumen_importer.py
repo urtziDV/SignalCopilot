@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import CheckEvent, DriveAsset, PLCConnection, Signal
 from app.services.analog_scaling import default_raw_max
+from app.services.importer import infer_is_safety
 
 
 IPV4_RE = re.compile(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b")
@@ -517,6 +518,7 @@ def _parse_io_sheet(
                 "channel": bus_bit,
                 "wire_number": nombre,
                 "normal_state": normal_state,
+                "is_safety": infer_is_safety(tag, desc or nombre, module, device_model, bus_master),
                 "plc_vendor": vendor,
                 "bus_type": bus_type,
                 "bus_master": bus_master,

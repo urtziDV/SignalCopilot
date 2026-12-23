@@ -75,6 +75,26 @@ export function NormalStateBadge({ state }: { state?: string }) {
   );
 }
 
+export function SafetyBadge({ ioType }: { ioType: string }) {
+  const label = ioType === 'DO' ? 'F-DO' : ioType === 'DI' ? 'F-DI' : 'SAFETY';
+  return (
+    <span
+      title="Señal de Seguridad (Safety) — F-DO bloqueado frente a forzado accidental"
+      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-amber-400 bg-amber-400/20 text-amber-200 text-[10px] font-black font-mono-ind uppercase tracking-wide"
+    >
+      <svg viewBox="0 0 16 16" className="h-3 w-3 shrink-0" fill="none" aria-hidden="true">
+        <path
+          d="M8 1.5L13 3.5V7.5C13 10.8 10.9 13.4 8 14.5C5.1 13.4 3 10.8 3 7.5V3.5L8 1.5Z"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinejoin="round"
+        />
+      </svg>
+      {label}
+    </span>
+  );
+}
+
 export function BusBadge({
   busType,
   node,

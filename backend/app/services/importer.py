@@ -495,6 +495,42 @@ def _infer_bus_type(explicit: str, module: str, address: str, description: str, 
     return "HARDWIRED"
 
 
+_SAFETY_TOKENS = (
+    "F-DI",
+    "F-DO",
+    "F_DI",
+    "F_DO",
+    "FDI",
+    "FDO",
+    "SAFETY",
+    "SEGURIDAD",
+    "SETA",
+    "EMERG",
+    "STO",
+    "BARRERA",
+    "CORTINA",
+    "FIELDBUS",
+    "NX-SI",
+    "NX-SO",
+    "6ES7136",
+    "6ES7526",
+    "1734-IB8S",
+    "1734-OB8S",
+    "5069-IB8S",
+    "5069-OBV8S",
+)
+_SAFETY_WORD_RE = re.compile(r"(?<![A-Z0-9])(?:EDM|ESTOP|E-STOP|F-CPU)(?![A-Z0-9])")
+
+
+def infer_is_safety(*parts: str) -> bool:
+    hay = " ".join(p for p in parts if p).upper()
+    if not hay:
+        return False
+    if _SAFETY_WORD_RE.search(hay):
+        return True
+    return any(tok in hay for tok in _SAFETY_TOKENS)
+
+
 def parse_row_with_mapping(
     row: dict[str, str],
     mapping: dict[str, str | None],
@@ -520,6 +556,7 @@ def parse_row_with_mapping(
     normal_state = _infer_normal_state(get("normal_state"), tag, description, io_type)
     bus_master = get("bus_master")
     bus_type = _infer_bus_type(get("bus_type"), module, address, description, bus_master)
+    is_safety = infer_is_safety(tag, description, module, get("device_model"), bus_master)
 
     eng_min = _parse_float(get("eng_min"), 0.0)
     eng_max = _parse_float(get("eng_max"), 100.0)
@@ -537,6 +574,7 @@ def parse_row_with_mapping(
         "channel": get("channel"),
         "wire_number": get("wire_number"),
         "normal_state": normal_state,
+        "is_safety": is_safety,
         "plc_vendor": vendor,
         "bus_type": bus_type,
         "bus_master": bus_master,

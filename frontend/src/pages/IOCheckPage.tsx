@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { ExpectedSignalPicker } from '../components/common/ExpectedSignalPicker';
-import { BusBadge, NormalStateBadge, StatusBadge } from '../components/common/StatusBadge';
+import { BusBadge, NormalStateBadge, SafetyBadge, StatusBadge } from '../components/common/StatusBadge';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
 import type { BusType, CheckStatus, Signal } from '../types';
 import { sound } from '../utils/sound';
@@ -31,6 +31,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
 
   const [subTab, setSubTab] = useState<SubTab>('DI');
   const [busFilter, setBusFilter] = useState<'ALL' | BusType>('ALL');
+  const [safetyFilter, setSafetyFilter] = useState<'ALL' | 'STANDARD' | 'SAFETY'>('ALL');
   const [search, setSearch] = useState('');
   const [noteDraft, setNoteDraft] = useState('');
   const [doMode, setDoMode] = useState<'pulse' | 'hold'>('pulse');
@@ -73,6 +74,8 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
     const q = search.trim().toLowerCase();
     return list.filter((s) => {
       if (busFilter !== 'ALL' && s.bus_type !== busFilter) return false;
+      if (safetyFilter === 'SAFETY' && !s.is_safety) return false;
+      if (safetyFilter === 'STANDARD' && s.is_safety) return false;
       if (!q) return true;
       return (
         s.tag.toLowerCase().includes(q) ||
@@ -209,7 +212,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
         <div className="flex rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
           {[
             { id: 'DI' as SubTab, label: 'Signal Hunter (DI)', icon: Radar, count: diSignals.length },
-            { id: 'DO' as SubTab, label: 'Salidas Seguras (DO)', icon: Power, count: doSignals.length },
+            { id: 'DO' as SubTab, label: 'Salidas (DO)', icon: Power, count: doSignals.length },
             { id: 'ANALOG' as SubTab, label: 'Analógicas (AI/AO)', icon: Gauge, count: analogSignals.length },
           ].map((t) => {
             const Icon = t.icon;
@@ -264,6 +267,29 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                 }`}
               >
                 {bf.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex rounded-xl border border-slate-800 bg-slate-900 p-1 gap-0.5">
+            {(
+              [
+                { id: 'ALL', label: 'Todas' },
+                { id: 'STANDARD', label: 'Estándar' },
+                { id: 'SAFETY', label: 'Safety' },
+              ] as Array<{ id: 'ALL' | 'STANDARD' | 'SAFETY'; label: string }>
+            ).map((sf) => (
+              <button
+                key={sf.id}
+                onClick={() => setSafetyFilter(sf.id)}
+                className={`min-h-[36px] px-2.5 rounded-lg text-[11px] font-bold transition ${
+                  safetyFilter === sf.id
+                    ? sf.id === 'SAFETY'
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-slate-700 text-white'
+                    : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                {sf.label}
               </button>
             ))}
           </div>
@@ -366,6 +392,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                         {lastEdge.edge === 'RISING' ? 'FLANCO 0 → 1' : 'FLANCO 1 → 0'}
                       </span>
                       <NormalStateBadge state={huntedSig.normal_state} />
+                      {huntedSig.is_safety && <SafetyBadge ioType={huntedSig.io_type} />}
                       <BusBadge busType={huntedSig.bus_type} node={huntedSig.bus_node_address} />
                       <StatusBadge status={huntedSig.check_status} />
                       {lastEdge.chattering_hint && (
@@ -478,6 +505,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                         <span className="font-bold text-slate-100 text-sm">{sig.tag}</span>
                         <span className="font-mono-ind text-xs text-sky-300">{sig.address}</span>
                         <NormalStateBadge state={sig.normal_state} />
+                        {sig.is_safety && <SafetyBadge ioType={sig.io_type} />}
                         <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
                         {sig.crossed_with_tag && (
                           <span className="text-[11px] font-bold text-amber-300">↔ {sig.crossed_with_tag}</span>
@@ -546,7 +574,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-orange-500/30 bg-orange-950/15 p-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-extrabold uppercase tracking-wider text-orange-300 flex items-center gap-1.5">
-                <Zap className="h-4 w-4" /> Modo seguro:
+                <Zap className="h-4 w-4" /> Disparo con Watchdog:
               </span>
               <button
                 onClick={() => setDoMode('pulse')}
@@ -618,6 +646,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-base font-extrabold text-white">{sig.tag}</span>
                         <span className="font-mono-ind text-xs text-orange-300">{sig.address}</span>
+                        {sig.is_safety && <SafetyBadge ioType={sig.io_type} />}
                         <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
                       </div>
                       <div className="text-xs text-slate-400">{sig.description}</div>
@@ -658,7 +687,12 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                     </div>
                   )}
 
-                  {doMode === 'pulse' ? (
+                  {sig.is_safety ? (
+                    <div className="w-full min-h-[54px] rounded-xl border border-amber-400/70 bg-amber-500/15 px-3 py-2 flex items-center justify-center gap-2 text-center text-xs font-extrabold text-amber-200">
+                      <ShieldAlert className="h-4 w-4 shrink-0" />
+                      F-DO (Safety) — Forzado directo bloqueado por seguridad
+                    </div>
+                  ) : doMode === 'pulse' ? (
                     <button
                       onClick={() => handleDoPulse(sig)}
                       className={`w-full min-h-[54px] rounded-xl font-extrabold text-sm uppercase tracking-wide flex items-center justify-center gap-2 active:scale-95 transition ${
@@ -668,7 +702,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       }`}
                     >
                       <Power className="h-5 w-5" />
-                      {live ? 'ACTIVADA (Auto-off)' : `Pulso seguro (${pulseSec} s)`}
+                      {live ? 'ACTIVADA (Auto-off)' : `Pulso (${pulseSec} s)`}
                     </button>
                   ) : (
                     <button
