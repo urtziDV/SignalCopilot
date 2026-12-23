@@ -17,6 +17,7 @@ from app.api import (
     routes_opcua,
     routes_projects,
     routes_reports,
+    routes_robots,
     routes_schematics,
     routes_signals,
     routes_updates,
@@ -78,6 +79,7 @@ app.include_router(routes_diagnostics.router)
 app.include_router(routes_drives.router)
 app.include_router(routes_audit.router)
 app.include_router(routes_reports.router)
+app.include_router(routes_robots.router)
 app.include_router(routes_checklist.router)
 app.include_router(routes_watch.router)
 app.include_router(routes_schematics.router)

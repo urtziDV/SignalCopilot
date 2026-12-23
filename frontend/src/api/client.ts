@@ -37,10 +37,16 @@ import type {
   ProjectSummary,
   ResumenCommitResponse,
   ResumenPreview,
+  RobotAsset,
+  RobotBackupPreview,
+  RobotBrandTemplate,
+  RobotLiveResponse,
+  RobotVariable,
   SampleFileInfo,
   SchematicDocument,
   SchematicMatch,
   Signal,
+  TopologyScanResponse,
   UpdateStatus,
   VendorType,
   WatchItem,
@@ -821,4 +827,64 @@ export const api = {
     }),
   deleteChecklistItem: (projectId: number, itemId: number) =>
     request<void>(`/api/projects/${projectId}/checklist/${itemId}`, { method: 'DELETE' }),
+
+  // Robots
+  getRobotTemplates: () => request<{ templates: RobotBrandTemplate[] }>('/api/robots/templates'),
+  listRobots: (projectId: number) => request<RobotAsset[]>(`/api/projects/${projectId}/robots`),
+  createRobot: (
+    projectId: number,
+    payload: Partial<RobotAsset> & { tag: string },
+  ) =>
+    request<RobotAsset>(`/api/projects/${projectId}/robots`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  updateRobot: (robotId: number, payload: Partial<RobotAsset> & { variables?: RobotVariable[] }) =>
+    request<RobotAsset>(`/api/robots/${robotId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteRobot: (robotId: number) => request<void>(`/api/robots/${robotId}`, { method: 'DELETE' }),
+  getRobotLive: (robotId: number) => request<RobotLiveResponse>(`/api/robots/${robotId}/live`),
+  importRobotBackupPreview: (projectId: number, files: File[], brand: string) => {
+    const form = new FormData();
+    files.forEach((f) => form.append('files', f, f.name));
+    if (brand) form.append('brand', brand);
+    return request<RobotBackupPreview>(`/api/projects/${projectId}/robots/import-backup-preview`, {
+      method: 'POST',
+      body: form,
+    });
+  },
+
+  // Network topology (LLDP / SNMP)
+  scanTopology: (
+    projectId: number,
+    payload: {
+      source_ip?: string | null;
+      community?: string;
+      listen_sec?: number;
+      simulate?: boolean;
+      snmp_targets?: string[];
+    },
+  ) =>
+    request<TopologyScanResponse>(`/api/projects/${projectId}/network/topology/scan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  saveTopologyBaseline: (projectId: number, snapshot: TopologyScanResponse) =>
+    request<{ saved: boolean; created_at: string; node_count: number; link_count: number }>(
+      `/api/projects/${projectId}/network/topology/baseline`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ snapshot }),
+      },
+    ),
+  getTopologyBaseline: (projectId: number) =>
+    request<{ baseline: TopologyScanResponse | null; created_at?: string }>(
+      `/api/projects/${projectId}/network/topology/baseline`,
+    ),
 };

@@ -279,3 +279,38 @@ class ChecklistItem(Base):
     checked_by: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class RobotAsset(Base):
+    __tablename__ = "robot_assets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    tag: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    brand: Mapped[str] = mapped_column(String(32), default="generic", nullable=False)  # abb|kuka|fanuc|kawasaki|generic
+    model: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    controller: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    protocol: Mapped[str] = mapped_column(String(32), default="opcua", nullable=False)
+    # opcua|omron_cip|rockwell_logix|mock
+    host: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    port: Mapped[int] = mapped_column(Integer, default=4840, nullable=False)
+    endpoint_url: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    username: Mapped[str] = mapped_column(String(150), default="", nullable=False)
+    password: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    plc_ref: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    # JSON list: [{name, role, io_direction, address, data_type, description}]
+    variables_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class TopologySnapshot(Base):
+    __tablename__ = "topology_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    is_baseline: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    data_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

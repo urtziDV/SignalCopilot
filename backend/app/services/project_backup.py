@@ -23,6 +23,7 @@ from app.db.models import (
     NetworkDevice,
     PLCConnection,
     Project,
+    RobotAsset,
     SchematicDocument,
     Signal,
     WatchItem,
@@ -62,6 +63,7 @@ async def export_project_zip(db: AsyncSession, project_id: int) -> tuple[str, by
     watch_items = list((await db.execute(select(WatchItem).where(WatchItem.project_id == project_id).order_by(WatchItem.id))).scalars().all())
     checklist = list((await db.execute(select(ChecklistItem).where(ChecklistItem.project_id == project_id).order_by(ChecklistItem.sort_order, ChecklistItem.id))).scalars().all())
     schematics = list((await db.execute(select(SchematicDocument).where(SchematicDocument.project_id == project_id).order_by(SchematicDocument.id))).scalars().all())
+    robots = list((await db.execute(select(RobotAsset).where(RobotAsset.project_id == project_id).order_by(RobotAsset.id))).scalars().all())
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -251,6 +253,25 @@ async def export_project_zip(db: AsyncSession, project_id: int) -> tuple[str, by
                 }
                 for ci in checklist
             ],
+            "robots": [
+                {
+                    "tag": r.tag,
+                    "name": r.name,
+                    "brand": r.brand,
+                    "model": r.model,
+                    "controller": r.controller,
+                    "protocol": r.protocol,
+                    "host": r.host,
+                    "port": r.port,
+                    "endpoint_url": r.endpoint_url,
+                    "username": r.username,
+                    "password": r.password,
+                    "plc_ref": r.plc_ref,
+                    "notes": r.notes,
+                    "variables_json": r.variables_json,
+                }
+                for r in robots
+            ],
             "schematics": schem_payload,
         }
         zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
@@ -378,6 +399,27 @@ async def import_project_zip(db: AsyncSession, content: bytes) -> Project:
 
         for n in manifest.get("network_devices") or []:
             db.add(NetworkDevice(project_id=proj.id, **n))
+
+        for r in manifest.get("robots") or []:
+            db.add(
+                RobotAsset(
+                    project_id=proj.id,
+                    tag=r.get("tag") or "ROB",
+                    name=r.get("name", ""),
+                    brand=r.get("brand", "generic"),
+                    model=r.get("model", ""),
+                    controller=r.get("controller", ""),
+                    protocol=r.get("protocol", "opcua"),
+                    host=r.get("host", ""),
+                    port=int(r.get("port") or 4840),
+                    endpoint_url=r.get("endpoint_url", ""),
+                    username=r.get("username", ""),
+                    password=r.get("password", ""),
+                    plc_ref=r.get("plc_ref", ""),
+                    notes=r.get("notes", ""),
+                    variables_json=r.get("variables_json", "[]"),
+                )
+            )
 
         for t in manifest.get("interlocks") or []:
             try:

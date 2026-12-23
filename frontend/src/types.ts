@@ -955,3 +955,148 @@ export interface PeerPresence {
   focus_signal_tag: string;
   updated_at: string;
 }
+
+export interface RobotVariable {
+  name: string;
+  role: string;
+  io_direction: string;
+  address: string;
+  data_type: string;
+  description: string;
+}
+
+export interface RobotAsset {
+  id: number;
+  project_id: number;
+  tag: string;
+  name: string;
+  brand: string;
+  model: string;
+  controller: string;
+  protocol: string;
+  host: string;
+  port: number;
+  endpoint_url: string;
+  username: string;
+  password: string;
+  plc_ref: string;
+  notes: string;
+  variables: RobotVariable[];
+  variable_count?: number;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface RobotBrandTemplate {
+  id: string;
+  label: string;
+  backup_extensions: string[];
+  io_prefixes: Record<string, string>;
+  role_hints: Record<string, string>;
+  role_patterns: Record<string, string[]>;
+  notes: string;
+}
+
+export interface RobotBackupSignal {
+  name: string;
+  io_type: string;
+  address: string;
+  index: number | null;
+  source_file: string;
+  inferred_role: string;
+  match_score: number;
+  match_status: 'MATCHED' | 'PARTIAL' | 'UNMATCHED';
+  matched_signal_id: number | null;
+  matched_tag: string;
+  matched_plc_ref: string;
+  matched_plc_io_type: string;
+}
+
+export interface RobotBackupPreview {
+  brand: string;
+  brand_label: string;
+  files: string[];
+  file_count: number;
+  signals: RobotBackupSignal[];
+  summary: {
+    robot_signals: number;
+    matched: number;
+    partial: number;
+    unmatched: number;
+    duplicate_names: number;
+    duplicate_addresses: number;
+    plc_signals: number;
+  };
+  warnings: string[];
+}
+
+export interface RobotLiveResponse {
+  robot_id: number;
+  protocol: string;
+  connected: boolean;
+  error: string | null;
+  read_at: string;
+  values: Record<string, boolean | number | string | null>;
+}
+
+export interface TopologyNode {
+  id: string;
+  name: string;
+  ip?: string;
+  mac?: string;
+  kind: string;
+  source?: string;
+  in_project?: boolean;
+  matched_device_id?: string | null;
+  category?: string;
+  sys_desc?: string;
+}
+
+export interface TopologyLink {
+  local_node: string;
+  local_port: string;
+  local_port_desc?: string;
+  remote_node: string;
+  remote_port: string;
+  remote_port_desc?: string;
+  discovered_by?: string;
+}
+
+export interface TopologyInventoryItem {
+  id: string;
+  tag: string;
+  name: string;
+  ip: string;
+  category: string;
+  vendor?: string;
+  model?: string;
+  seen?: boolean;
+}
+
+export interface TopologyChanges {
+  baseline_available: boolean;
+  baseline_at?: string | null;
+  added_nodes: TopologyNode[];
+  removed_nodes: TopologyNode[];
+  added_links: TopologyLink[];
+  removed_links: TopologyLink[];
+}
+
+export interface TopologyScanResponse {
+  simulated: boolean;
+  source_ip: string;
+  interface: string;
+  local_mac: string;
+  elapsed_ms: number;
+  nodes: TopologyNode[];
+  links: TopologyLink[];
+  inventory: TopologyInventoryItem[];
+  matched_count: number;
+  unexpected_count: number;
+  missing_count: number;
+  missing_in_project: TopologyInventoryItem[];
+  unexpected: TopologyNode[];
+  changes: TopologyChanges;
+  diagnostics?: NetworkDiagnosticIssue[];
+  scanned_at: string;
+}

@@ -1,5 +1,6 @@
+import json
 import time
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -7,7 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
-from app.db.models import NetworkDevice, Project
+from app.db.models import NetworkDevice, Project, TopologySnapshot
+from app.services.network_topology import scan_network_topology
 from app.services.industrial_scanners import (
     flash_profinet_led,
     get_scanner_capabilities,
@@ -111,6 +113,18 @@ class ProfinetSetNameRequest(BaseModel):
 class EthercatScanRequest(BaseModel):
     source_ip: str | None = Field(default=None, max_length=64)
     simulate: bool = False
+
+
+class TopologyScanRequest(BaseModel):
+    source_ip: str | None = Field(default=None, max_length=64)
+    community: str = Field(default="public", max_length=64)
+    listen_sec: float = Field(default=2.0, ge=0.5, le=6.0)
+    simulate: bool = False
+    snmp_targets: list[str] = Field(default_factory=list)
+
+
+class TopologyBaselineRequest(BaseModel):
+    snapshot: dict[str, Any]
 
 
 async def _ensure_project(db: AsyncSession, project_id: int) -> Project:
@@ -400,3 +414,82 @@ async def run_ethercat_scan(
         )
     except RuntimeError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/topology/scan")
+async def run_topology_scan(
+    project_id: int,
+    payload: TopologyScanRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await _ensure_project(db, project_id)
+    try:
+        return await scan_network_topology(
+            db,
+            project_id,
+            source_ip=payload.source_ip,
+            community=payload.community or "public",
+            listen_sec=payload.listen_sec,
+            simulate=payload.simulate,
+            snmp_targets=payload.snmp_targets,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Error escaneando topología: {exc}") from exc
+
+
+@router.post("/topology/baseline")
+async def save_topology_baseline(
+    project_id: int,
+    payload: TopologyBaselineRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await _ensure_project(db, project_id)
+    # Keep a single baseline per project.
+    res = await db.execute(
+        select(TopologySnapshot).where(
+            TopologySnapshot.project_id == project_id, TopologySnapshot.is_baseline.is_(True)
+        )
+    )
+    for old in res.scalars().all():
+        await db.delete(old)
+    snapshot = dict(payload.snapshot or {})
+    snapshot.pop("changes", None)
+    row = TopologySnapshot(
+        project_id=project_id,
+        is_baseline=True,
+        data_json=json.dumps(snapshot, ensure_ascii=False),
+    )
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return {
+        "saved": True,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "node_count": len(snapshot.get("nodes", [])),
+        "link_count": len(snapshot.get("links", [])),
+    }
+
+
+@router.get("/topology/baseline")
+async def get_topology_baseline(
+    project_id: int,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await _ensure_project(db, project_id)
+    res = await db.execute(
+        select(TopologySnapshot)
+        .where(TopologySnapshot.project_id == project_id, TopologySnapshot.is_baseline.is_(True))
+        .order_by(TopologySnapshot.created_at.desc())
+        .limit(1)
+    )
+    row = res.scalars().first()
+    if row is None:
+        return {"baseline": None}
+    try:
+        data = json.loads(row.data_json or "{}")
+    except Exception:
+        data = {}
+    return {
+        "baseline": data,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    }

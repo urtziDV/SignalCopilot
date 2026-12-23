@@ -12,8 +12,8 @@ import type {
 
 export type AppTab = 'projects' | 'network_hw' | 'iocheck' | 'motion' | 'diagnostics' | 'reports';
 export type ProjectSubTab = 'list' | 'import' | 'audit';
-export type NetworkSubTab = 'hardware' | 'network' | 'scanner' | 'fieldbus';
-export type MotionSubTab = 'actuators' | 'motors' | 'drives';
+export type NetworkSubTab = 'hardware' | 'network' | 'scanner' | 'topology' | 'fieldbus';
+export type MotionSubTab = 'actuators' | 'motors' | 'drives' | 'robots';
 export type DiagOnlineSubTab = 'interlocks' | 'watch' | 'trace' | 'opcua' | 'nc_chatter';
 export type ReportsSubTab = 'summary' | 'checklist';
 

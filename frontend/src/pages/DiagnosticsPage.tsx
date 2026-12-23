@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  Bot,
   CheckCircle2,
   Cog,
   Cpu,
@@ -33,6 +34,8 @@ import { CylinderVisualCard } from '../components/diagnostics/CylinderVisualCard
 import { WatchtablePanel } from '../components/diagnostics/WatchtablePanel';
 import { TraceRecorderPanel } from '../components/diagnostics/TraceRecorderPanel';
 import { OpcUaBrowserPanel } from '../components/diagnostics/OpcUaBrowserPanel';
+import { TopologyPanel } from '../components/diagnostics/TopologyPanel';
+import { RobotsPanel } from '../components/robots/RobotsPanel';
 import { MotorCheckPanel } from '../components/drives/MotorCheckPanel';
 import { DrivesPage } from './DrivesPage';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
@@ -59,9 +62,11 @@ type DiagTab =
   | 'network'
   | 'scanner'
   | 'fieldbus'
+  | 'topology'
   | 'actuators'
   | 'motors'
   | 'drives'
+  | 'robots'
   | 'interlocks'
   | 'watch'
   | 'trace'
@@ -168,11 +173,11 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
 
   const setTab = (next: DiagTab) => {
     if (section === 'network_hw') {
-      if (next === 'hardware' || next === 'network' || next === 'scanner' || next === 'fieldbus') {
+      if (next === 'hardware' || next === 'network' || next === 'scanner' || next === 'topology' || next === 'fieldbus') {
         setNetworkSubTab(next);
       }
     } else if (section === 'motion') {
-      if (next === 'actuators' || next === 'motors' || next === 'drives') {
+      if (next === 'actuators' || next === 'motors' || next === 'drives' || next === 'robots') {
         setMotionSubTab(next);
       }
     } else {
@@ -761,12 +766,12 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
     section === 'network_hw'
       ? {
           title: 'Redes & Hardware',
-          desc: 'Bastidores PLC, comprobación de equipos IP, escáner PROFINET DCP / EtherCAT y buses ASi / IO-Link.',
+          desc: 'Bastidores PLC, comprobación de equipos IP, escáner PROFINET DCP / EtherCAT, topología LLDP/SNMP y buses ASi / IO-Link.',
         }
       : section === 'motion'
         ? {
             title: 'Actuadores & Motion',
-            desc: 'Accionamientos neumáticos / electroválvulas con simulación visual y puesta en marcha de Servos / Variadores.',
+            desc: 'Accionamientos neumáticos / electroválvulas, puesta en marcha de Servos / Variadores y panel de Robots.',
           }
         : {
             title: 'Diagnóstico Online',
@@ -784,6 +789,7 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
           { id: 'hardware', label: 'Config. Hardware', icon: Cpu },
           { id: 'network', label: 'Dispositivos IP', icon: Wifi },
           { id: 'scanner', label: 'Escáner / PN / ECAT', icon: Radar },
+          { id: 'topology', label: 'Topología', icon: GitBranch, title: 'Topología LLDP / SNMP y comparación con el proyecto' },
           { id: 'fieldbus', label: 'ASi / IO-Link', icon: Network },
         ]
       : section === 'motion'
@@ -796,6 +802,7 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
             },
             { id: 'motors', label: 'Motores & Cintas', icon: RotateCw },
             { id: 'drives', label: 'Servos & Variadores', icon: Cog },
+            { id: 'robots', label: 'Robots', icon: Bot, title: 'Panel de robots: variables, plantillas y backups' },
           ]
         : [
             { id: 'interlocks', label: '¿Por qué no arranca?', icon: GitBranch },
@@ -848,6 +855,8 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
       {tab === 'watch' && <WatchtablePanel />}
       {tab === 'trace' && <TraceRecorderPanel />}
       {tab === 'opcua' && <OpcUaBrowserPanel />}
+      {tab === 'topology' && <TopologyPanel />}
+      {tab === 'robots' && <RobotsPanel />}
 
       {/* ================== PLC HARDWARE CONFIG VIEWER (TIA / SYSMAC STYLE) ================== */}
       {tab === 'hardware' && (
