@@ -82,6 +82,7 @@ export interface LiveReading {
   io_type: IOType;
   raw_value: number;
   bool_value: boolean | null;
+  plc_bool_value?: boolean | null;
   eng_value: number | null;
   ma_value: number | null;
   percent: number | null;

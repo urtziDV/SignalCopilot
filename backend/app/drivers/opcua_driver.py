@@ -35,6 +35,7 @@ BACKOFF_STEPS = (1.0, 2.0, 5.0, 10.0)
 
 _PLC_IN_TAG = re.compile(r"^IN0*(\d+)(?:[_\-\s].*)?$", re.IGNORECASE)
 _PLC_OUT_TAG = re.compile(r"^OUT0*(\d+)(?:[_\-\s].*)?$", re.IGNORECASE)
+_PLC_REF_RE = re.compile(r"PLC\.(IN|OUT)\s*\[\s*(\d+)\s*\]", re.IGNORECASE)
 
 
 def to_node_id(node_id: Any) -> Any:
@@ -54,6 +55,14 @@ def _siemens_io_array_node_id(spec: SignalSpec) -> str | None:
     1-based element of the global DB arrays.
     """
     tag = (spec.tag or "").strip()
+    ref = _PLC_REF_RE.search(spec.plc_ref or "")
+    if ref:
+        kind = ref.group(1).upper()
+        index = int(ref.group(2))
+        if kind == "IN" and spec.io_type == "DI":
+            return f'ns=3;s="PLC"."IN"[{index}]."ON"'
+        if kind == "OUT" and spec.io_type == "DO":
+            return f'ns=3;s="PLC"."OUT"[{index}]'
     if spec.io_type == "DI":
         match = _PLC_IN_TAG.match(tag)
         if match:

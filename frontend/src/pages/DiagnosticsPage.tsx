@@ -1438,7 +1438,7 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
                   ...netAdapters.map((a) => ({
                     value: a.ip,
                     label: `${a.name} · ${a.ip}`,
-                    sublabel: a.description || undefined,
+                    sublabel: a.description || (a.status !== 'Up' ? `Estado: ${a.status}` : undefined),
                     keywords: `${a.name} ${a.ip} ${a.description}`,
                   })),
                 ]}

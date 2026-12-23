@@ -27,6 +27,8 @@ class PollingEngine:
         self._last_di: dict[int, bool] = {}
         self._di_toggle_times: dict[int, deque[float]] = {}
         self._last_readings: dict[int, SignalReading] = {}
+        # Optional OpcUaPlcStateMonitor providing PLC.IN[n].ON / PLC.OUT[n] per signal.
+        self.shadow: Any = None
 
     @property
     def last_readings(self) -> dict[int, SignalReading]:
@@ -105,6 +107,17 @@ class PollingEngine:
         readings = await self.driver.read_all()
         now_mono = time.monotonic()
         edges: list[dict[str, Any]] = []
+
+        # Attach the PLC-program variable state read by the auxiliary OPC UA monitor.
+        shadow = self.shadow
+        if shadow is not None:
+            plc_state = shadow.values
+            if plc_state:
+                for sid, reading in readings.items():
+                    if reading.io_type in ("DI", "DO"):
+                        value = plc_state.get(sid)
+                        if value is not None:
+                            reading.plc_bool_value = value
 
         for sid, reading in readings.items():
             if reading.io_type == "DI" and reading.bool_value is not None:

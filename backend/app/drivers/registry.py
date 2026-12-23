@@ -11,6 +11,7 @@ from app.drivers.omron_cip_driver import OmronCipDriver
 from app.drivers.opcua_driver import OpcUaDriver
 from app.drivers.rockwell_logix_driver import RockwellLogixDriver
 from app.drivers.siemens_s7_driver import SiemensS7Driver
+from app.services.plc_state_monitor import OpcUaPlcStateMonitor
 from app.services.polling_engine import PollingEngine
 from app.services.safety_watchdog import SafetyWatchdog
 
@@ -22,6 +23,7 @@ class ProjectRuntime:
     project_id: int
     driver: PLCDriver
     polling: PollingEngine
+    shadow: OpcUaPlcStateMonitor | None = None
 
 
 def signal_model_to_spec(sig: Signal) -> SignalSpec:
@@ -33,6 +35,7 @@ def signal_model_to_spec(sig: Signal) -> SignalSpec:
         data_type=sig.data_type,
         normal_state=sig.normal_state,
         plc_vendor=sig.plc_vendor,
+        plc_ref=sig.plc_ref,
         raw_min=sig.raw_min,
         raw_max=sig.raw_max,
         eng_min=sig.eng_min,
@@ -119,6 +122,8 @@ class RuntimeRegistry:
 
         if mode == "disconnected":
             if prev_rt is not None:
+                if prev_rt.shadow is not None:
+                    await prev_rt.shadow.stop()
                 await prev_rt.polling.stop()
                 await prev_rt.driver.disconnect()
                 prev_rt.polling._subscribers = prev_subs
@@ -134,10 +139,13 @@ class RuntimeRegistry:
 
         # Stop previous runtime cleanly before building the target driver
         if prev_rt is not None:
+            if prev_rt.shadow is not None:
+                await prev_rt.shadow.stop()
             await prev_rt.polling.stop()
             await prev_rt.driver.disconnect()
             self._runtimes.pop(project_id, None)
 
+        shadow: OpcUaPlcStateMonitor | None = None
         if mode == "simulator":
             driver: PLCDriver = MockPLCDriver(project_id=project_id)
         else:
@@ -151,6 +159,7 @@ class RuntimeRegistry:
                 mode = "simulator"
             else:
                 driver = self._build_driver(project_id, conn)
+                shadow = self._build_shadow(driver, conn)
 
         try:
             await driver.connect()
@@ -159,7 +168,8 @@ class RuntimeRegistry:
 
         polling = PollingEngine(project_id=project_id, driver=driver)
         polling._subscribers = prev_subs
-        rt = ProjectRuntime(project_id=project_id, driver=driver, polling=polling)
+        polling.shadow = shadow
+        rt = ProjectRuntime(project_id=project_id, driver=driver, polling=polling, shadow=shadow)
         self._runtimes[project_id] = rt
 
         await self.sync_project_signals(project_id, db)
@@ -228,10 +238,20 @@ class RuntimeRegistry:
         logger.warning("Unknown driver_type '%s' for project %s; using MockPLCDriver", conn.driver_type, project_id)
         return MockPLCDriver(project_id=project_id)
 
+    def _build_shadow(self, driver: PLCDriver, conn: PLCConnection | None) -> OpcUaPlcStateMonitor | None:
+        """Auxiliary OPC UA monitor for PLC.IN/OUT variables while the main driver is S7."""
+        if driver.driver_type != "siemens_s7" or conn is None or not conn.host:
+            return None
+        endpoint = (conn.endpoint_url or "").strip()
+        if not endpoint.startswith("opc.tcp://"):
+            endpoint = f"opc.tcp://{conn.host}:4840"
+        return OpcUaPlcStateMonitor(endpoint_url=endpoint, vendor=conn.vendor or "siemens")
+
     async def ensure_runtime(self, project_id: int, db: AsyncSession) -> ProjectRuntime:
         override = self._mode_overrides.get(project_id)
         rt = self._runtimes.get(project_id)
         if rt is None:
+            conn: PLCConnection | None = None
             if override == "simulator":
                 driver: PLCDriver = MockPLCDriver(project_id=project_id)
             else:
@@ -240,6 +260,11 @@ class RuntimeRegistry:
                 )
                 conn = conn_result.scalars().first()
                 driver = self._build_driver(project_id, conn)
+            shadow = (
+                self._build_shadow(driver, conn)
+                if override != "disconnected"
+                else None
+            )
             if override != "disconnected":
                 try:
                     await driver.connect()
@@ -247,12 +272,16 @@ class RuntimeRegistry:
                     # Keep runtime alive with connected=False so polling retries with backoff.
                     logger.warning("Initial connect failed for project %s (%s): %s", project_id, driver.driver_type, exc)
             polling = PollingEngine(project_id=project_id, driver=driver)
-            rt = ProjectRuntime(project_id=project_id, driver=driver, polling=polling)
+            polling.shadow = shadow
+            rt = ProjectRuntime(project_id=project_id, driver=driver, polling=polling, shadow=shadow)
             self._runtimes[project_id] = rt
 
         await self.sync_project_signals(project_id, db)
         if override != "disconnected":
             await rt.polling.start()
+            # Tell every connected UI that the active driver may have changed (e.g. after
+            # saving/reconnecting a connection) so the header does not keep the old label.
+            await self.broadcast_driver_status(project_id)
         return rt
 
     async def sync_project_signals(self, project_id: int, db: AsyncSession) -> None:
@@ -261,13 +290,37 @@ class RuntimeRegistry:
             return
         result = await db.execute(select(Signal).where(Signal.project_id == project_id).order_by(Signal.id))
         signals = list(result.scalars().all())
-        rt.driver.sync_signals([signal_model_to_spec(s) for s in signals])
+        specs = [signal_model_to_spec(s) for s in signals]
+        rt.driver.sync_signals(specs)
+        if rt.shadow is not None:
+            shadow_specs = [s for s in specs if s.plc_ref and s.io_type in ("DI", "DO")]
+            rt.shadow.sync_signals(shadow_specs)
+            if shadow_specs and self.get_connection_mode(project_id, rt.driver.driver_type) != "disconnected":
+                await rt.shadow.start()
 
     async def stop_project(self, project_id: int) -> None:
         rt = self._runtimes.pop(project_id, None)
         if rt is not None:
+            if rt.shadow is not None:
+                await rt.shadow.stop()
             await rt.polling.stop()
             await rt.driver.disconnect()
+
+    async def restart_project(self, project_id: int, db: AsyncSession) -> ProjectRuntime:
+        """Rebuild the runtime (new saved connection) keeping live WebSocket subscribers.
+
+        Existing UI sockets stay attached to the new polling engine so they immediately
+        receive the driver_status of the new driver and its values, without a page reload.
+        """
+        prev = self._runtimes.get(project_id)
+        prev_subs = dict(prev.polling._subscribers) if prev is not None else {}
+        await self.stop_project(project_id)
+        rt = await self.ensure_runtime(project_id, db)
+        if prev_subs:
+            rt.polling._subscribers.update(prev_subs)
+            # ensure_runtime broadcast before the subscribers were re-attached.
+            await self.broadcast_driver_status(project_id)
+        return rt
 
     async def shutdown_all(self) -> None:
         await self.watchdog.stop()

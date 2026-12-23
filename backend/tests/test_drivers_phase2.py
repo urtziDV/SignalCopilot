@@ -37,6 +37,18 @@ def test_opcua_node_id_and_extract_host_port():
     explicit_sig = SignalSpec(id=2, tag="AI_Temp", address="ns=4;s=TempPV", io_type="AI", data_type="INT")
     assert build_opcua_node_id(explicit_sig, "omron") == "ns=4;s=TempPV"
 
+    # PLC-program variable mapping (used to show PLC.IN/OUT state next to physical I/O)
+    in_sig = SignalSpec(
+        id=3, tag="IN001_EMERG", address="%I1051.0", io_type="DI", data_type="BOOL", plc_ref="PLC.IN[1]"
+    )
+    assert build_opcua_node_id(in_sig, "siemens") == 'ns=3;s="PLC"."IN"[1]."ON"'
+    out_sig = SignalSpec(
+        id=4, tag="OUT001_LAMP", address="%Q1054.0", io_type="DO", data_type="BOOL", plc_ref="PLC.OUT[1]"
+    )
+    assert build_opcua_node_id(out_sig, "siemens") == 'ns=3;s="PLC"."OUT"[1]'
+    # S7 addresses stay untouched for the classic driver
+    assert in_sig.address == "%I1051.0"
+
     host, port = extract_host_port("10.0.0.1", 0, "opc.tcp://192.168.1.50:4841", "opcua")
     assert (host, port) == ("192.168.1.50", 4841)
 

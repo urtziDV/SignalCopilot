@@ -59,6 +59,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.middleware("http")
+async def no_cache_api(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 # API and WebSocket routers
 app.include_router(routes_projects.router)
 app.include_router(routes_signals.router)
@@ -98,4 +106,7 @@ async def serve_spa(full_path: str):
         candidate = (dist_dir / full_path).resolve()
         if str(candidate).startswith(str(dist_dir.resolve())) and candidate.is_file():
             return FileResponse(candidate)
-    return FileResponse(index_file)
+    return FileResponse(
+        index_file,
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+    )

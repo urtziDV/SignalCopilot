@@ -99,6 +99,7 @@ class AutodetectPlcRequest(BaseModel):
     vendor_hint: str = Field(default="", max_length=32)
     source_ip: str | None = Field(default=None, max_length=64)
     timeout_ms: int = Field(default=1200, ge=200, le=5000)
+    preferred_driver: str = Field(default="", max_length=32)
 
 
 @router.get("/system/network-adapters")
@@ -114,6 +115,7 @@ async def autodetect_plc_endpoint(payload: AutodetectPlcRequest) -> dict:
         vendor_hint=payload.vendor_hint,
         source_ip=payload.source_ip,
         timeout_ms=payload.timeout_ms,
+        preferred_driver=payload.preferred_driver,
     )
 
 
@@ -238,8 +240,7 @@ async def upsert_connection(
         db.add(conn)
     await db.commit()
     await db.refresh(conn)
-    await registry.stop_project(project_id)
-    await registry.ensure_runtime(project_id, db)
+    await registry.restart_project(project_id, db)
     return PLCConnectionRead.model_validate(conn)
 
 
@@ -323,8 +324,7 @@ async def reconnect_project_driver(project_id: int, db: AsyncSession = Depends(g
     project = await db.get(Project, project_id)
     if project is None:
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
-    await registry.stop_project(project_id)
-    rt = await registry.ensure_runtime(project_id, db)
+    rt = await registry.restart_project(project_id, db)
     h = rt.driver.health()
     return {
         "driver_type": h.driver_type,

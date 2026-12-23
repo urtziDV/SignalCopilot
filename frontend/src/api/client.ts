@@ -47,7 +47,7 @@ import type {
 } from '../types';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  const res = await fetch(url, { cache: 'no-store', ...init });
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     try {
@@ -70,6 +70,7 @@ export const api = {
     vendor_hint?: string;
     source_ip?: string;
     timeout_ms?: number;
+    preferred_driver?: string;
   }) =>
     request<AutodetectPlcResult>('/api/system/autodetect-plc', {
       method: 'POST',

@@ -132,7 +132,10 @@ async def check_signal(
     elif payload.check_status in ("OK", "PENDING"):
         sig.crossed_with_tag = None
     sig.checked_at = None if payload.check_status == "PENDING" else now
-    if payload.checked_by:
+    if payload.check_status == "PENDING":
+        # A signal returned to pending is unchecked: clear who checked it.
+        sig.checked_by = ""
+    elif payload.checked_by:
         sig.checked_by = payload.checked_by
 
     ev_type_map = {

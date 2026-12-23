@@ -32,6 +32,7 @@ class SignalSpec:
     data_type: str  # BOOL|INT|WORD|REAL
     normal_state: str = "NO"
     plc_vendor: str = "siemens"
+    plc_ref: str = ""
     raw_min: float = 0.0
     raw_max: float = 27648.0
     eng_min: float = 0.0
@@ -52,6 +53,9 @@ class SignalReading:
     percent: float | None
     fault: str | None
     timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    # State of the PLC-program variable (PLC.IN[n].ON / PLC.OUT[n]) alongside the
+    # physical I/O value. Filled by the registry's auxiliary OPC UA monitor.
+    plc_bool_value: bool | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -60,6 +64,7 @@ class SignalReading:
             "io_type": self.io_type,
             "raw_value": round(self.raw_value, 2),
             "bool_value": self.bool_value,
+            "plc_bool_value": self.plc_bool_value,
             "eng_value": round(self.eng_value, 3) if self.eng_value is not None else None,
             "ma_value": round(self.ma_value, 3) if self.ma_value is not None else None,
             "percent": round(self.percent, 2) if self.percent is not None else None,

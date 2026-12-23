@@ -211,3 +211,33 @@ async def test_network_adapters_and_autodetect_plc():
         assert bad_res.status_code == 200
         assert bad_res.json()["valid_host"] is False
         assert bad_res.json()["suggested"] is None
+
+
+@pytest.mark.asyncio
+async def test_autodetect_respects_selected_driver(monkeypatch):
+    import app.services.network_checker as nc
+
+    async def fake_probe_tcp(host, port, timeout_sec=1.2, source_ip=None):
+        return (port in (102, 4840), 1.0, "")
+
+    async def fake_ping(host, timeout_ms=1200, source_ip=None):
+        return (True, 1.0, "")
+
+    monkeypatch.setattr(nc, "probe_tcp", fake_probe_tcp)
+    monkeypatch.setattr(nc, "ping_host", fake_ping)
+
+    s7 = await nc.autodetect_plc_protocol(
+        "192.168.0.1", vendor_hint="siemens", preferred_driver="siemens_s7"
+    )
+    assert s7["suggested"]["driver_type"] == "siemens_s7"
+    assert s7["suggested"]["port"] == 102
+
+    opc = await nc.autodetect_plc_protocol(
+        "192.168.0.1", vendor_hint="siemens", preferred_driver="opcua"
+    )
+    assert opc["suggested"]["driver_type"] == "opcua"
+    assert opc["suggested"]["port"] == 4840
+
+    # Without a preference both open ports still suggest OPC UA.
+    auto = await nc.autodetect_plc_protocol("192.168.0.1", vendor_hint="siemens")
+    assert auto["suggested"]["driver_type"] == "opcua"

@@ -41,6 +41,43 @@ const STATUS_RANK: Record<CheckStatus, number> = {
   OK: 3,
 };
 
+function PlcRefBadge({
+  plcRef,
+  active,
+  large = false,
+}: {
+  plcRef: string;
+  active?: boolean | null;
+  large?: boolean;
+}) {
+  const hasState = active !== null && active !== undefined;
+  const tone = !hasState
+    ? 'border-violet-500/40 bg-violet-500/15 text-violet-300'
+    : active
+      ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-300'
+      : 'border-slate-600 bg-slate-800 text-slate-400';
+  return (
+    <span
+      title={hasState ? `${plcRef}: ${active ? 'ON' : 'OFF'} en el PLC` : `${plcRef} (estado PLC no disponible)`}
+      className={`inline-flex items-center gap-1 rounded${large ? '-lg px-2.5' : ' px-1.5'} border py-0.5 font-mono-ind ${
+        large ? 'text-base' : 'text-[10px]'
+      } font-extrabold ${tone}`}
+    >
+      {plcRef}
+      {hasState && (
+        <>
+          <span
+            className={`inline-block rounded-full ${large ? 'h-2 w-2' : 'h-1.5 w-1.5'} ${
+              active ? 'bg-emerald-400' : 'bg-slate-500'
+            }`}
+          />
+          <span>{active ? 'ON' : 'OFF'}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 function extractPlcRefIndex(plcRef?: string): number | null {
   if (!plcRef) return null;
   const m = plcRef.match(/\[(\d+)\]/);
@@ -196,6 +233,19 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
     );
   }
 
+  const plcStateFor = (sig: Signal): boolean | null => {
+    const reading = readings[sig.id];
+    if (!reading) return null;
+    if (reading.plc_bool_value !== undefined && reading.plc_bool_value !== null) {
+      return reading.plc_bool_value;
+    }
+    // In OPC UA mode the main reading already is PLC.IN[x].ON / PLC.OUT[x].
+    if (driverType === 'opcua' && (sig.io_type === 'DI' || sig.io_type === 'DO')) {
+      return reading.bool_value;
+    }
+    return null;
+  };
+
   const filterList = (list: Signal[]) => {
     const q = search.trim().toLowerCase();
     const filtered = list.filter((s) => {
@@ -220,19 +270,41 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
 
   const handleCheck = async (
     sig: Signal,
-    status: CheckStatus,
+    requestedStatus: CheckStatus,
     extra?: { notes?: string; crossedWithTag?: string | null; alsoMarkOtherId?: number | null },
   ) => {
+    let status: CheckStatus = requestedStatus;
+
+    if (requestedStatus !== 'PENDING') {
+      if (sig.check_status === requestedStatus) {
+        // Pulsar de nuevo la marca activa la deshace: vuelve a PENDIENTE tras confirmar.
+        const label = requestedStatus === 'OK' ? 'OK' : requestedStatus === 'NOK' ? 'NOK' : 'CRUCE';
+        const confirmed = window.confirm(
+          `¿Seguro que quieres cambiar ${sig.tag} de ${label} a PENDIENTE?`,
+        );
+        if (!confirmed) return;
+        status = 'PENDING';
+      } else if (sig.check_status !== 'PENDING') {
+        // Cambiar una señal ya marcada a otra marca distinta también pide confirmación.
+        const confirmed = window.confirm(
+          `¿Seguro que quieres cambiar ${sig.tag} de ${sig.check_status} a ${requestedStatus}?`,
+        );
+        if (!confirmed) return;
+      }
+    }
+
+    const keepCross = status === 'CROSSED';
+
     try {
       const updated = await api.checkSignal(sig.id, {
         check_status: status,
         notes: extra?.notes ?? (noteDraft.trim() || undefined),
-        crossed_with_tag: extra?.crossedWithTag,
-        checked_by: technicianName || undefined,
-        also_mark_other_id: extra?.alsoMarkOtherId,
+        crossed_with_tag: keepCross ? extra?.crossedWithTag : undefined,
+        checked_by: status === 'PENDING' ? undefined : technicianName || undefined,
+        also_mark_other_id: keepCross ? extra?.alsoMarkOtherId : undefined,
       });
       upsertLocalSignal(updated);
-      if (extra?.alsoMarkOtherId && activeProjectId) {
+      if (keepCross && extra?.alsoMarkOtherId && activeProjectId) {
         const refreshed = await api.listSignals(activeProjectId);
         const other = refreshed.find((x) => x.id === extra.alsoMarkOtherId);
         if (other) upsertLocalSignal(other);
@@ -658,9 +730,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                     <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex flex-wrap items-center gap-2">
                       <span>{expectedSig.tag}</span>
                       {expectedSig.plc_ref && (
-                        <span className="rounded-lg border border-violet-500/40 bg-violet-500/15 px-2.5 py-0.5 font-mono-ind text-base font-extrabold text-violet-300">
-                          {expectedSig.plc_ref}
-                        </span>
+                        <PlcRefBadge plcRef={expectedSig.plc_ref} active={plcStateFor(expectedSig)} large />
                       )}
                       <span className="font-mono-ind text-xl sm:text-2xl font-black text-amber-300">
                         {expectedSig.address || '-'}
@@ -737,9 +807,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                     <div className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white flex flex-wrap items-center gap-2.5">
                       <span>{huntedSig.tag}</span>
                       {huntedSig.plc_ref && (
-                        <span className="rounded-lg border border-violet-500/40 bg-violet-500/15 px-2.5 py-0.5 font-mono-ind text-lg font-extrabold text-violet-300">
-                          {huntedSig.plc_ref}
-                        </span>
+                        <PlcRefBadge plcRef={huntedSig.plc_ref} active={plcStateFor(huntedSig)} large />
                       )}
                     </div>
                     <div className="text-sm text-slate-300">{huntedSig.description || 'Sin descripción'}</div>
@@ -794,13 +862,19 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <button
                     onClick={() => handleCheck(huntedSig, 'OK')}
-                    className="min-h-[56px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-base flex items-center justify-center gap-2 active:scale-95"
+                    title={huntedSig.check_status === 'OK' ? 'Volver a PENDIENTE' : 'Marcar OK'}
+                    className={`min-h-[56px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-base flex items-center justify-center gap-2 active:scale-95 ${
+                      huntedSig.check_status === 'OK' ? 'ring-2 ring-emerald-300 ring-offset-2 ring-offset-slate-900' : ''
+                    }`}
                   >
                     <Check className="h-5 w-5" /> OK
                   </button>
                   <button
                     onClick={() => handleCheck(huntedSig, 'NOK')}
-                    className="min-h-[56px] rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-base flex items-center justify-center gap-2 active:scale-95"
+                    title={huntedSig.check_status === 'NOK' ? 'Volver a PENDIENTE' : 'Marcar NOK'}
+                    className={`min-h-[56px] rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-base flex items-center justify-center gap-2 active:scale-95 ${
+                      huntedSig.check_status === 'NOK' ? 'ring-2 ring-rose-300 ring-offset-2 ring-offset-slate-900' : ''
+                    }`}
                   >
                     <X className="h-5 w-5" /> NOK
                   </button>
@@ -832,6 +906,20 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             )}
           </div>
 
+          {/* Legend: physical input vs PLC-program variable on the same row */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[11px] text-slate-400">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+              Estado físico (<span className="font-mono-ind">%I...</span>)
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <PlcRefBadge plcRef="PLC.IN[X]" active={true} /> variable del PLC
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <PlcRefBadge plcRef="PLC.IN[X]" active={false} />
+            </span>
+          </div>
+
           {/* Searchable DI table (flat or grouped by zone) */}
           {(() => {
             const visibleDi = filterList(diSignals);
@@ -858,6 +946,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                     className="flex flex-1 min-w-[180px] items-center gap-3 text-left cursor-pointer"
                   >
                     <div
+                      title={`Estado físico ${sig.address}: ${live ? 'ON' : 'OFF'}`}
                       className={`h-4 w-4 shrink-0 rounded-full border ${
                         live
                           ? 'border-emerald-300 bg-emerald-400 shadow-[0_0_10px_#34d399]'
@@ -868,9 +957,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-slate-100 text-sm">{sig.tag}</span>
                         {sig.plc_ref && (
-                          <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 font-mono-ind text-[10px] font-extrabold text-violet-300">
-                            {sig.plc_ref}
-                          </span>
+                          <PlcRefBadge plcRef={sig.plc_ref} active={plcStateFor(sig)} />
                         )}
                         <span className="font-mono-ind text-xs text-sky-300">{sig.address}</span>
                         <NormalStateBadge state={sig.normal_state} />
@@ -924,13 +1011,23 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => handleCheck(sig, 'OK')}
-                      className="min-h-[40px] min-w-[44px] rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold text-xs"
+                      title={sig.check_status === 'OK' ? 'Volver a PENDIENTE' : 'Marcar OK'}
+                      className={`min-h-[40px] min-w-[44px] rounded-lg border font-bold text-xs ${
+                        sig.check_status === 'OK'
+                          ? 'bg-emerald-600 text-white border-emerald-400 ring-2 ring-emerald-400/40'
+                          : 'bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border-emerald-500/40'
+                      }`}
                     >
                       OK
                     </button>
                     <button
                       onClick={() => handleCheck(sig, 'NOK')}
-                      className="min-h-[40px] min-w-[44px] rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 font-bold text-xs"
+                      title={sig.check_status === 'NOK' ? 'Volver a PENDIENTE' : 'Marcar NOK'}
+                      className={`min-h-[40px] min-w-[44px] rounded-lg border font-bold text-xs ${
+                        sig.check_status === 'NOK'
+                          ? 'bg-rose-600 text-white border-rose-400 ring-2 ring-rose-400/40'
+                          : 'bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border-rose-500/40'
+                      }`}
                     >
                       NOK
                     </button>
@@ -1080,6 +1177,19 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[11px] text-slate-400">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-orange-400 shadow-[0_0_8px_#fb923c]" />
+              Salida física (<span className="font-mono-ind">%Q...</span>)
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <PlcRefBadge plcRef="PLC.OUT[X]" active={true} /> estado en el programa PLC
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <PlcRefBadge plcRef="PLC.OUT[X]" active={false} />
+            </span>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             {filterList(doSignals).map((sig) => {
               const live = readings[sig.id]?.bool_value ?? false;
@@ -1100,9 +1210,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-base font-extrabold text-white">{sig.tag}</span>
                         {sig.plc_ref && (
-                          <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 font-mono-ind text-[10px] font-extrabold text-violet-300">
-                            {sig.plc_ref}
-                          </span>
+                          <PlcRefBadge plcRef={sig.plc_ref} active={plcStateFor(sig)} />
                         )}
                         <span className="font-mono-ind text-xs text-orange-300">{sig.address}</span>
                         {sig.is_safety && <SafetyBadge ioType={sig.io_type} />}
@@ -1183,15 +1291,25 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleCheck(sig, 'OK')}
-                      className="flex-1 min-h-[42px] rounded-lg bg-emerald-600/20 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-300 hover:text-white text-xs font-bold"
+                      title={sig.check_status === 'OK' ? 'Volver a PENDIENTE' : 'Marcar OK'}
+                      className={`flex-1 min-h-[42px] rounded-lg border text-xs font-bold ${
+                        sig.check_status === 'OK'
+                          ? 'bg-emerald-600 text-white border-emerald-400 ring-2 ring-emerald-400/40'
+                          : 'bg-emerald-600/20 hover:bg-emerald-600 border-emerald-500/40 text-emerald-300 hover:text-white'
+                      }`}
                     >
-                      Marcar OK
+                      {sig.check_status === 'OK' ? 'Quitar OK' : 'Marcar OK'}
                     </button>
                     <button
                       onClick={() => handleCheck(sig, 'NOK')}
-                      className="flex-1 min-h-[42px] rounded-lg bg-rose-600/20 hover:bg-rose-600 border border-rose-500/40 text-rose-300 hover:text-white text-xs font-bold"
+                      title={sig.check_status === 'NOK' ? 'Volver a PENDIENTE' : 'Marcar NOK'}
+                      className={`flex-1 min-h-[42px] rounded-lg border text-xs font-bold ${
+                        sig.check_status === 'NOK'
+                          ? 'bg-rose-600 text-white border-rose-400 ring-2 ring-rose-400/40'
+                          : 'bg-rose-600/20 hover:bg-rose-600 border-rose-500/40 text-rose-300 hover:text-white'
+                      }`}
                     >
-                      Marcar NOK
+                      {sig.check_status === 'NOK' ? 'Quitar NOK' : 'Marcar NOK'}
                     </button>
                   </div>
                 </div>
@@ -1257,9 +1375,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-xl font-extrabold text-white">{selectedAnalog.tag}</h2>
                       {selectedAnalog.plc_ref && (
-                        <span className="rounded border border-violet-500/40 bg-violet-500/15 px-2 py-0.5 font-mono-ind text-xs font-extrabold text-violet-300">
-                          {selectedAnalog.plc_ref}
-                        </span>
+                        <PlcRefBadge plcRef={selectedAnalog.plc_ref} active={plcStateFor(selectedAnalog)} />
                       )}
                       <span className="rounded bg-slate-800 px-2 py-0.5 text-xs font-mono-ind text-violet-300">
                         {selectedAnalog.io_type} · {selectedAnalog.plc_vendor.toUpperCase()}
@@ -1425,15 +1541,21 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                 <div className="flex flex-wrap gap-2">
                   <button
                     onClick={() => handleCheck(selectedAnalog, 'OK')}
-                    className="flex-1 min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm"
+                    title={selectedAnalog.check_status === 'OK' ? 'Volver a PENDIENTE' : 'Marcar OK'}
+                    className={`flex-1 min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm ${
+                      selectedAnalog.check_status === 'OK' ? 'ring-2 ring-emerald-300 ring-offset-2 ring-offset-slate-900' : ''
+                    }`}
                   >
-                    Marcar OK
+                    {selectedAnalog.check_status === 'OK' ? 'Quitar OK' : 'Marcar OK'}
                   </button>
                   <button
                     onClick={() => handleCheck(selectedAnalog, 'NOK')}
-                    className="flex-1 min-h-[48px] rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm"
+                    title={selectedAnalog.check_status === 'NOK' ? 'Volver a PENDIENTE' : 'Marcar NOK'}
+                    className={`flex-1 min-h-[48px] rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm ${
+                      selectedAnalog.check_status === 'NOK' ? 'ring-2 ring-rose-300 ring-offset-2 ring-offset-slate-900' : ''
+                    }`}
                   >
-                    Marcar NOK
+                    {selectedAnalog.check_status === 'NOK' ? 'Quitar NOK' : 'Marcar NOK'}
                   </button>
                 </div>
               </div>

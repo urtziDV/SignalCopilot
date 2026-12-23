@@ -167,6 +167,7 @@ export function ProjectsPage() {
         vendor_hint: cVendor,
         source_ip: selectedSourceIp || undefined,
         timeout_ms: 1200,
+        preferred_driver: cDriver,
       });
       setDetectResult(res);
       if (res.suggested) {
@@ -193,22 +194,24 @@ export function ProjectsPage() {
     showToast(`Aplicado: ${s.driver_type} (${s.vendor.toUpperCase()}) · puerto ${s.port}`, 'ok');
   };
 
+  const connectionPayload = () => ({
+    name: `PLC ${cVendor.toUpperCase()} (${cDriver})`,
+    driver_type: cDriver,
+    vendor: cVendor,
+    host: cHost,
+    port: cPort,
+    rack: cRack,
+    slot: cSlot,
+    endpoint_url: cEndpoint,
+    username: cUsername,
+    password: cPassword,
+  });
+
   const saveConnection = async () => {
     if (!editingProj) return;
     setBusyConn(true);
     try {
-      await api.upsertConnection(editingProj.id, {
-        name: `PLC ${cVendor.toUpperCase()} (${cDriver})`,
-        driver_type: cDriver,
-        vendor: cVendor,
-        host: cHost,
-        port: cPort,
-        rack: cRack,
-        slot: cSlot,
-        endpoint_url: cEndpoint,
-        username: cUsername,
-        password: cPassword,
-      });
+      await api.upsertConnection(editingProj.id, connectionPayload());
       await fetchProjects();
       showToast('Conexión PLC actualizada y driver reiniciado', 'ok');
     } catch (e) {
@@ -239,8 +242,13 @@ export function ProjectsPage() {
   const handleReconnect = async (pid: number) => {
     setBusyConn(true);
     try {
-      await api.reconnectDriver(pid);
-      showToast('Reconexión solicitada al driver', 'info');
+      // "Reconectar" aplica la configuración visible del formulario (driver incluido) y
+      // reinicia el runtime para que el PLC real y el encabezado usen ese driver.
+      await api.upsertConnection(pid, connectionPayload());
+      await fetchProjects();
+      showToast(`Reconectado con ${cDriver.toUpperCase()}`, 'ok');
+    } catch (e) {
+      showToast(`Error reconectando: ${(e as Error).message}`, 'error');
     } finally {
       setBusyConn(false);
     }
@@ -776,6 +784,7 @@ export function ProjectsPage() {
                 <button
                   onClick={() => handleReconnect(editingProj.id)}
                   disabled={busyConn}
+                  title="Aplica la configuración del formulario (incluido el driver) y reconecta"
                   className="min-h-[42px] px-3 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5"
                 >
                   <RefreshCw className="h-4 w-4" /> Reconectar

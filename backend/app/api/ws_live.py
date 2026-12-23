@@ -32,6 +32,8 @@ async def ws_live(websocket: WebSocket, project_id: int) -> None:
             return
         rt = await registry.ensure_runtime(project_id, db)
 
+    # A connection save/reconnect may have rebuilt the runtime while the session closed.
+    rt = registry.get_runtime(project_id) or rt
     rt.polling.add_subscriber(client_id, websocket)
     _presence.setdefault(project_id, {})[client_id] = {
         "client_id": client_id,
@@ -88,7 +90,8 @@ async def ws_live(websocket: WebSocket, project_id: int) -> None:
                 entry["focus_signal_id"] = int(fid) if isinstance(fid, int) else None
                 entry["focus_signal_tag"] = str(msg.get("focus_signal_tag") or "")[:120]
                 entry["updated_at"] = datetime.now(timezone.utc).isoformat()
-                await rt.polling.broadcast({"type": "presence_update", "peers": _get_peers(project_id)})
+                current = registry.get_runtime(project_id) or rt
+                await current.polling.broadcast({"type": "presence_update", "peers": _get_peers(project_id)})
             elif mtype == "do_hold":
                 sid = msg.get("signal_id")
                 if isinstance(sid, int):
@@ -105,11 +108,12 @@ async def ws_live(websocket: WebSocket, project_id: int) -> None:
     except WebSocketDisconnect:
         pass
     finally:
-        rt.polling.remove_subscriber(client_id)
+        current = registry.get_runtime(project_id) or rt
+        current.polling.remove_subscriber(client_id)
         if project_id in _presence:
             _presence[project_id].pop(client_id, None)
             if not _presence[project_id]:
                 _presence.pop(project_id, None)
-        await rt.polling.broadcast({"type": "presence_update", "peers": _get_peers(project_id)})
+        await current.polling.broadcast({"type": "presence_update", "peers": _get_peers(project_id)})
         # Safety guarantee: release any DO deadman holds owned by this client immediately.
         await registry.watchdog.on_client_disconnect(project_id, client_id)

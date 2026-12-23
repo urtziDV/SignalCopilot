@@ -39,6 +39,23 @@ def test_opcua_browser_motor_checks_technician_and_as_built():
             assert chk.status_code == 200, chk.text
             assert chk.json()["checked_by"] == "Urtzi"
 
+            # A signal marked by mistake can be returned to PENDING; the check is cleared.
+            sig1 = sigs[1]
+            marked = client.patch(
+                f"/api/signals/{sig1['id']}/check",
+                json={"check_status": "OK", "checked_by": "Urtzi"},
+            )
+            assert marked.status_code == 200, marked.text
+            reset = client.patch(
+                f"/api/signals/{sig1['id']}/check",
+                json={"check_status": "PENDING"},
+            )
+            assert reset.status_code == 200, reset.text
+            reset_sig = reset.json()
+            assert reset_sig["check_status"] == "PENDING"
+            assert reset_sig["checked_at"] is None
+            assert reset_sig["checked_by"] == ""
+
             # 3. Motor / conveyor verification fields on DriveAsset
             drives = client.get(f"/api/projects/{pid}/drives").json()
             assert len(drives) > 0

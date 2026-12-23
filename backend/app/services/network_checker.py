@@ -451,6 +451,137 @@ def _fallback_socket_adapters() -> list[dict[str, Any]]:
     return out
 
 
+def _windows_net_interfaces() -> list[dict[str, Any]]:
+    """Enumerate Windows adapters through GetAdaptersAddresses (no PowerShell/CIM).
+
+    Returns the friendly connection name (``Wi-Fi``, ``Ethernet``, ``LinkManager
+    Adapter``…), the adapter description, IPv4 and prefix. This works without
+    spawning a child process, which is also required when SignalCopilot runs in
+    restricted environments where PowerShell/CIM access is denied.
+    """
+    import ctypes
+    from ctypes import wintypes
+
+    class SOCKADDR(ctypes.Structure):
+        _fields_ = [("sa_family", ctypes.c_ushort), ("sa_data", ctypes.c_ubyte * 26)]
+
+    class SOCKET_ADDRESS(ctypes.Structure):
+        _fields_ = [("lpSockaddr", ctypes.c_void_p), ("iSockaddrLength", ctypes.c_int)]
+
+    class IP_ADAPTER_UNICAST_ADDRESS(ctypes.Structure):
+        pass
+
+    IP_ADAPTER_UNICAST_ADDRESS._fields_ = [
+        ("Length", wintypes.ULONG),
+        ("Flags", wintypes.ULONG),
+        ("Next", ctypes.POINTER(IP_ADAPTER_UNICAST_ADDRESS)),
+        ("Address", SOCKET_ADDRESS),
+        ("PrefixOrigin", ctypes.c_int),
+        ("SuffixOrigin", ctypes.c_int),
+        ("DadState", ctypes.c_int),
+        ("ValidLifetime", wintypes.ULONG),
+        ("PreferredLifetime", wintypes.ULONG),
+        ("LeaseLifetime", wintypes.ULONG),
+        ("OnLinkPrefixLength", ctypes.c_ubyte),
+    ]
+
+    class IP_ADAPTER_ADDRESSES(ctypes.Structure):
+        pass
+
+    IP_ADAPTER_ADDRESSES._fields_ = [
+        ("Length", wintypes.ULONG),
+        ("IfIndex", wintypes.ULONG),
+        ("Next", ctypes.POINTER(IP_ADAPTER_ADDRESSES)),
+        ("AdapterName", ctypes.c_char_p),
+        ("FirstUnicastAddress", ctypes.POINTER(IP_ADAPTER_UNICAST_ADDRESS)),
+        ("FirstAnycastAddress", ctypes.c_void_p),
+        ("FirstMulticastAddress", ctypes.c_void_p),
+        ("FirstDnsServerAddress", ctypes.c_void_p),
+        ("DnsSuffix", ctypes.c_wchar_p),
+        ("Description", ctypes.c_wchar_p),
+        ("FriendlyName", ctypes.c_wchar_p),
+        ("PhysicalAddress", ctypes.c_ubyte * 8),
+        ("PhysicalAddressLength", wintypes.ULONG),
+        ("Flags", wintypes.ULONG),
+        ("Mtu", wintypes.ULONG),
+        ("IfType", wintypes.ULONG),
+        ("OperStatus", ctypes.c_int),
+    ]
+
+    iphlpapi = ctypes.WinDLL("iphlpapi", use_last_error=True)
+    get_adapters = iphlpapi.GetAdaptersAddresses
+    get_adapters.argtypes = [
+        wintypes.ULONG,
+        wintypes.ULONG,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.POINTER(wintypes.ULONG),
+    ]
+    get_adapters.restype = wintypes.ULONG
+
+    af_inet = 2
+    flags = 0x2 | 0x4 | 0x8  # skip anycast, multicast and DNS server addresses
+    size = wintypes.ULONG(0)
+    ret = get_adapters(af_inet, flags, None, None, ctypes.byref(size))
+    bufsize = max(int(size.value), 1024)
+    buffer = None
+    for _ in range(4):
+        buffer = ctypes.create_string_buffer(bufsize)
+        ret = get_adapters(af_inet, flags, None, buffer, ctypes.byref(size))
+        if ret == 0:
+            break
+        if ret == 111:  # ERROR_BUFFER_OVERFLOW: retry with the required size
+            bufsize = max(int(size.value), bufsize * 2)
+            continue
+        raise OSError(f"GetAdaptersAddresses error {ret}")
+    if buffer is None or ret != 0:
+        return []
+
+    status_names = {
+        1: "Up",
+        2: "Down",
+        3: "Testing",
+        4: "Unknown",
+        5: "Dormant",
+        6: "NotPresent",
+        7: "LowerLayerDown",
+    }
+    result: list[dict[str, Any]] = []
+    adapter_ptr = ctypes.cast(buffer, ctypes.POINTER(IP_ADAPTER_ADDRESSES))
+    while adapter_ptr:
+        adapter = adapter_ptr.contents
+        name = (adapter.FriendlyName or adapter.Description or "").strip()
+        desc = (adapter.Description or "").strip()
+        status = status_names.get(int(adapter.OperStatus), "Unknown")
+        # Skip software loopback adapters (IF_TYPE_SOFTWARE_LOOPBACK = 24)
+        if int(adapter.IfType) != 24:
+            unicast_ptr = adapter.FirstUnicastAddress
+            while unicast_ptr:
+                unicast = unicast_ptr.contents
+                if unicast.Address.lpSockaddr:
+                    sockaddr_ptr = ctypes.cast(unicast.Address.lpSockaddr, ctypes.POINTER(SOCKADDR))
+                    sockaddr = sockaddr_ptr.contents
+                    if sockaddr.sa_family == af_inet:
+                        ip = socket.inet_ntoa(bytes(sockaddr.sa_data[2:6]))
+                        if not ip.startswith("127.") and not ip.startswith("169.254."):
+                            prefix = int(unicast.OnLinkPrefixLength) or 24
+                            display_name = name or f"Interfaz {ip}"
+                            result.append(
+                                {
+                                    "name": display_name,
+                                    "description": desc,
+                                    "ip": ip,
+                                    "prefix_len": prefix,
+                                    "status": status,
+                                    "label": f"{display_name} · {ip}/{prefix}"
+                                    + (f" ({desc})" if desc else ""),
+                                }
+                            )
+                unicast_ptr = unicast.Next
+        adapter_ptr = adapter.Next
+    return result
+
+
 async def list_network_adapters(cache_ttl_sec: float = 5.0) -> list[dict[str, Any]]:
     now = time.monotonic()
     if _ADAPTER_CACHE["adapters"] and (now - _ADAPTER_CACHE["ts"]) < cache_ttl_sec:
@@ -458,63 +589,10 @@ async def list_network_adapters(cache_ttl_sec: float = 5.0) -> list[dict[str, An
 
     adapters: list[dict[str, Any]] = []
     if platform.system().lower().startswith("win"):
-        ps_script = (
-            "$ErrorActionPreference='SilentlyContinue'; "
-            "$ad=@{}; Get-NetAdapter | ForEach-Object { $ad[$_.ifIndex]=$_ }; "
-            "$rows = Get-NetIPAddress -AddressFamily IPv4 | "
-            "Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | "
-            "ForEach-Object { "
-            "$a=$ad[$_.InterfaceIndex]; "
-            "[PSCustomObject]@{ "
-            "name=if($a){$a.Name}else{$_.InterfaceAlias}; "
-            "description=if($a){$a.InterfaceDescription}else{''}; "
-            "ip=$_.IPAddress; "
-            "prefix_len=[int]$_.PrefixLength; "
-            "status=if($a){[string]$a.Status}else{'Up'} "
-            "} }; "
-            "$rows | ConvertTo-Json -Compress"
-        )
-        proc = None
         try:
-            proc = await asyncio.create_subprocess_exec(
-                "powershell",
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                ps_script,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-            stdout_b, _ = await asyncio.wait_for(proc.communicate(), timeout=4.0)
-            raw = stdout_b.decode("utf-8", errors="ignore").strip()
-            if raw:
-                data = json.loads(raw)
-                items = data if isinstance(data, list) else [data]
-                for it in items:
-                    ip = str(it.get("ip") or "").strip()
-                    if not ip:
-                        continue
-                    name = str(it.get("name") or ip).strip()
-                    desc = str(it.get("description") or "").strip()
-                    prefix = int(it.get("prefix_len") or 24)
-                    st = str(it.get("status") or "Up").strip()
-                    adapters.append(
-                        {
-                            "name": name,
-                            "description": desc,
-                            "ip": ip,
-                            "prefix_len": prefix,
-                            "status": st,
-                            "label": f"{name} · {ip}/{prefix}" + (f" ({desc})" if desc else ""),
-                        }
-                    )
-        except Exception:
-            if proc is not None and proc.returncode is None:
-                try:
-                    proc.kill()
-                    await proc.wait()
-                except ProcessLookupError:
-                    pass
+            adapters = _windows_net_interfaces()
+        except Exception as exc:
+            logger.warning("No se pudieron enumerar las interfaces de red: %s", exc)
             adapters = []
 
     if not adapters:
@@ -531,6 +609,7 @@ async def autodetect_plc_protocol(
     vendor_hint: str = "",
     source_ip: str | None = None,
     timeout_ms: int = 1200,
+    preferred_driver: str = "",
 ) -> dict[str, Any]:
     clean = (host or "").strip()
     if not is_valid_host(clean):
@@ -574,8 +653,50 @@ async def autodetect_plc_protocol(
         )
 
     vh = (vendor_hint or "").strip().lower()
+    preferred = (preferred_driver or "").strip().lower()
     suggested: dict[str, Any] | None = None
-    if 4840 in open_ports and 102 in open_ports:
+
+    # Respect the driver the technician has selected when its port is open.
+    if preferred == "siemens_s7" and 102 in open_ports:
+        suggested = {
+            "driver_type": "siemens_s7",
+            "vendor": "siemens",
+            "port": 102,
+            "endpoint_url": "",
+            "reason": (
+                "Se mantiene Siemens S7 (:102 abierto) porque es el driver seleccionado. "
+                + (
+                    "También está abierto OPC UA (:4840); puedes cambiar manualmente si lo prefieres."
+                    if 4840 in open_ports
+                    else "Verifica que PUT/GET esté habilitado en TIA Portal."
+                )
+            ),
+        }
+    elif preferred == "opcua" and 4840 in open_ports:
+        vend = vh if vh in ("siemens", "omron", "rockwell") else "siemens"
+        suggested = {
+            "driver_type": "opcua",
+            "vendor": vend,
+            "port": 4840,
+            "endpoint_url": f"opc.tcp://{clean}:4840",
+            "reason": (
+                "Se mantiene OPC UA (:4840 abierto) porque es el driver seleccionado."
+                + (" También está abierto Siemens S7 (:102)." if 102 in open_ports else "")
+            ),
+        }
+    elif preferred in ("omron_cip", "rockwell_logix") and 44818 in open_ports:
+        vend = "rockwell" if preferred == "rockwell_logix" else "omron"
+        suggested = {
+            "driver_type": preferred,
+            "vendor": vend,
+            "port": 44818,
+            "endpoint_url": "",
+            "reason": (
+                f"Se mantiene {'Rockwell Logix' if vend == 'rockwell' else 'Omron CIP'} "
+                "(:44818 abierto) porque es el driver seleccionado."
+            ),
+        }
+    elif 4840 in open_ports and 102 in open_ports:
         suggested = {
             "driver_type": "opcua",
             "vendor": "siemens",

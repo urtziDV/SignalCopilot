@@ -1,4 +1,4 @@
-﻿# Builds SignalCopilot.exe, release\SignalCopilot-win64.zip, and release\SignalCopilot-Setup.exe
+# Builds SignalCopilot.exe, release\SignalCopilot-win64.zip, and release\SignalCopilot-Setup.exe
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $PSScriptRoot
@@ -81,6 +81,16 @@ $SetupArgs = @(
 if (Test-Path $IconPath) {
     $SetupArgs += "/win32icon:$IconPath"
 }
+# Embed the app logo for the Modern UI sidebar
+$LogoPath = Join-Path $Root "assets\signalcopilot-256.png"
+if (Test-Path $LogoPath) {
+    $SetupArgs += "/resource:$LogoPath,SignalCopilot.logo.png"
+}
+# Embed the full package so SignalCopilot-Setup.exe is a single offline installer
+if (Test-Path $ZipPath) {
+    $SetupArgs += "/resource:$ZipPath,SignalCopilot.package.zip"
+}
+$SetupArgs += "/codepage:65001"
 $SetupArgs += $SetupCs
 & $CscExe @SetupArgs
 if ($LASTEXITCODE -ne 0) {
