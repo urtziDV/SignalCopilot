@@ -40,6 +40,41 @@ export function IOTypeBadge({ type }: { type: string }) {
   );
 }
 
+export function NormalStateBadge({ state }: { state?: string }) {
+  const isNc = (state || '').toUpperCase() === 'NC';
+  if (isNc) {
+    return (
+      <span
+        title="Normalmente Cerrado (NC) — reposo = 1"
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-rose-500/70 bg-rose-500/20 text-rose-200 text-[10px] font-extrabold font-mono-ind uppercase tracking-wide"
+      >
+        <svg viewBox="0 0 20 12" className="h-3 w-4 shrink-0" aria-hidden="true">
+          <line x1="0" y1="6" x2="6" y2="6" stroke="currentColor" strokeWidth="1.8" />
+          <line x1="6" y1="1.5" x2="6" y2="10.5" stroke="currentColor" strokeWidth="1.8" />
+          <line x1="14" y1="1.5" x2="14" y2="10.5" stroke="currentColor" strokeWidth="1.8" />
+          <line x1="14" y1="6" x2="20" y2="6" stroke="currentColor" strokeWidth="1.8" />
+          <line x1="4" y1="11" x2="16" y2="1" stroke="currentColor" strokeWidth="1.8" />
+        </svg>
+        NC
+      </span>
+    );
+  }
+  return (
+    <span
+      title="Normalmente Abierto (NO) — reposo = 0"
+      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-sky-500/60 bg-sky-500/15 text-sky-200 text-[10px] font-extrabold font-mono-ind uppercase tracking-wide"
+    >
+      <svg viewBox="0 0 20 12" className="h-3 w-4 shrink-0" aria-hidden="true">
+        <line x1="0" y1="6" x2="6" y2="6" stroke="currentColor" strokeWidth="1.8" />
+        <line x1="6" y1="1.5" x2="6" y2="10.5" stroke="currentColor" strokeWidth="1.8" />
+        <line x1="14" y1="1.5" x2="14" y2="10.5" stroke="currentColor" strokeWidth="1.8" />
+        <line x1="14" y1="6" x2="20" y2="6" stroke="currentColor" strokeWidth="1.8" />
+      </svg>
+      NO
+    </span>
+  );
+}
+
 export function BusBadge({
   busType,
   node,

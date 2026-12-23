@@ -298,8 +298,9 @@ html.light .border-amber-500\/60 {
   border-color: #f59e0b;
 }
 html.light .border-sky-500\/30,
-html.light .border-sky-500\/40 {
-  border-color: #38bdf8;
+html.light .border-sky-500\/40,
+html.light .border-sky-500\/60 {
+  border-color: #0284c7;
 }
 html.light .border-emerald-500\/40,
 html.light .border-emerald-500\/50 {
@@ -307,8 +308,9 @@ html.light .border-emerald-500\/50 {
 }
 html.light .border-rose-500\/35,
 html.light .border-rose-500\/40,
-html.light .border-rose-500\/50 {
-  border-color: #fb7185;
+html.light .border-rose-500\/50,
+html.light .border-rose-500\/70 {
+  border-color: #e11d48;
 }
 html.light .border-cyan-500\/30,
 html.light .border-cyan-400\/50 {

@@ -15,7 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { api } from '../api/client';
-import { BusBadge, StatusBadge } from '../components/common/StatusBadge';
+import { BusBadge, NormalStateBadge, StatusBadge } from '../components/common/StatusBadge';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
 import type { BusType, CheckStatus, Signal } from '../types';
 import { sound } from '../utils/sound';
@@ -370,9 +370,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       >
                         {lastEdge.edge === 'RISING' ? 'FLANCO 0 → 1' : 'FLANCO 1 → 0'}
                       </span>
-                      <span className="rounded bg-slate-800 px-2 py-1 text-xs font-mono-ind font-bold text-slate-200">
-                        {huntedSig.normal_state}
-                      </span>
+                      <NormalStateBadge state={huntedSig.normal_state} />
                       <BusBadge busType={huntedSig.bus_type} node={huntedSig.bus_node_address} />
                       <StatusBadge status={huntedSig.check_status} />
                       {lastEdge.chattering_hint && (
@@ -482,9 +480,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-slate-100 text-sm">{sig.tag}</span>
                         <span className="font-mono-ind text-xs text-sky-300">{sig.address}</span>
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono-ind text-slate-300">
-                          {sig.normal_state}
-                        </span>
+                        <NormalStateBadge state={sig.normal_state} />
                         <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
                         {sig.crossed_with_tag && (
                           <span className="text-[11px] font-bold text-amber-300">↔ {sig.crossed_with_tag}</span>

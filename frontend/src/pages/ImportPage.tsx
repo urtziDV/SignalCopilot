@@ -9,7 +9,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { api } from '../api/client';
-import { BusBadge, IOTypeBadge } from '../components/common/StatusBadge';
+import { BusBadge, IOTypeBadge, NormalStateBadge } from '../components/common/StatusBadge';
 import { useProjectStore, useUiStore } from '../store/stores';
 import type { ImportPreview, ResumenPreview, SampleFileInfo, VendorType } from '../types';
 
@@ -478,7 +478,9 @@ export function ImportPage() {
                       <td className="px-3 py-2">
                         <IOTypeBadge type={String(row.io_type || 'DI')} />
                       </td>
-                      <td className="px-3 py-2 font-mono-ind text-slate-300">{String(row.normal_state || 'NO')}</td>
+                      <td className="px-3 py-2">
+                        <NormalStateBadge state={String(row.normal_state || 'NO')} />
+                      </td>
                       <td className="px-3 py-2">
                         <BusBadge
                           busType={String(row.bus_type || 'HARDWIRED')}
@@ -597,7 +599,9 @@ export function ImportPage() {
                       <td className="px-3 py-2">
                         <IOTypeBadge type={String(row.io_type || 'DI')} />
                       </td>
-                      <td className="px-3 py-2 font-mono-ind text-slate-300">{String(row.normal_state || 'NO')}</td>
+                      <td className="px-3 py-2">
+                        <NormalStateBadge state={String(row.normal_state || 'NO')} />
+                      </td>
                       <td className="px-3 py-2">
                         <BusBadge
                           busType={String(row.bus_type || 'HARDWIRED')}
