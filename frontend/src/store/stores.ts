@@ -126,6 +126,9 @@ interface LiveState {
   clientId: string | null;
   driverType: string;
   canSimulate: boolean;
+  plcConnected: boolean;
+  plcError: string | null;
+  connectionMode: 'simulator' | 'plc' | 'disconnected';
   readings: Record<number, LiveReading>;
   analogHistory: Record<number, number[]>;
   lastEdge: DIEdgeEvent | null;
@@ -136,8 +139,18 @@ interface LiveState {
     client_id: string;
     driver_type: string;
     can_simulate: boolean;
+    plc_connected?: boolean;
+    plc_error?: string | null;
+    connection_mode?: 'simulator' | 'plc' | 'disconnected';
     values: Record<string, LiveReading>;
     leases: WatchdogLease[];
+  }) => void;
+  applyDriverStatus: (payload: {
+    driver_type: string;
+    plc_connected: boolean;
+    plc_error?: string | null;
+    can_simulate: boolean;
+    connection_mode: 'simulator' | 'plc' | 'disconnected';
   }) => void;
   applyValues: (values: Record<string, LiveReading>) => void;
   applyEdge: (edge: DIEdgeEvent) => void;
@@ -150,6 +163,9 @@ export const useLiveStore = create<LiveState>((set) => ({
   clientId: null,
   driverType: 'mock',
   canSimulate: true,
+  plcConnected: false,
+  plcError: null,
+  connectionMode: 'simulator',
   readings: {},
   analogHistory: {},
   lastEdge: null,
@@ -173,11 +189,23 @@ export const useLiveStore = create<LiveState>((set) => ({
       clientId: payload.client_id,
       driverType: payload.driver_type,
       canSimulate: payload.can_simulate,
+      plcConnected: payload.plc_connected ?? (payload.driver_type === 'mock'),
+      plcError: payload.plc_error ?? null,
+      connectionMode: payload.connection_mode ?? (payload.driver_type === 'mock' ? 'simulator' : 'plc'),
       readings,
       analogHistory,
       leases: payload.leases || [],
     });
   },
+
+  applyDriverStatus: (payload) =>
+    set({
+      driverType: payload.driver_type,
+      plcConnected: payload.plc_connected,
+      plcError: payload.plc_error ?? null,
+      canSimulate: payload.can_simulate,
+      connectionMode: payload.connection_mode,
+    }),
 
   applyValues: (values) =>
     set((state) => {

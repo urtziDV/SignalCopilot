@@ -45,6 +45,8 @@ export function useLiveSocket(projectId: number | null) {
             }
           } else if (msg.type === 'watchdog_state') {
             useLiveStore.getState().setLeases(msg.leases || []);
+          } else if (msg.type === 'driver_status') {
+            useLiveStore.getState().applyDriverStatus(msg);
           }
         } catch {
           // ignore malformed messages

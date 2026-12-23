@@ -516,4 +516,19 @@ export const api = {
     request<UpdateStatus>(`/api/updates/check?force=${force ? 'true' : 'false'}`),
   downloadUpdate: () => request<UpdateStatus>('/api/updates/download', { method: 'POST' }),
   applyUpdate: () => request<UpdateStatus>('/api/updates/apply', { method: 'POST' }),
+
+  // Connection Mode Switcher (Simulator / Real PLC / Disconnect)
+  setConnectionMode: (projectId: number, mode: 'simulator' | 'plc' | 'disconnect') =>
+    request<{
+      project_id: number;
+      mode: 'simulator' | 'plc' | 'disconnected';
+      driver_type: string;
+      plc_connected: boolean;
+      plc_error: string | null;
+      can_simulate: boolean;
+    }>(`/api/projects/${projectId}/connection/mode`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode }),
+    }),
 };

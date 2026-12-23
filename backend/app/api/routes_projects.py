@@ -280,3 +280,18 @@ async def reconnect_project_driver(project_id: int, db: AsyncSession = Depends(g
         "last_read_at": h.last_read_at.isoformat() if h.last_read_at else None,
         "extra": h.extra,
     }
+
+
+@router.post("/projects/{project_id}/connection/mode")
+async def set_project_connection_mode(
+    project_id: int,
+    payload: dict,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    mode = str(payload.get("mode") or "").strip().lower()
+    if mode not in ("simulator", "plc", "disconnect", "disconnected"):
+        raise HTTPException(status_code=400, detail="Modo inválido. Usa: simulator, plc o disconnect.")
+    return await registry.set_connection_mode(project_id, mode, db)

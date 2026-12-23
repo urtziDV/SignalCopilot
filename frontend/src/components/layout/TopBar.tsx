@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  ChevronDown,
   Cog,
   Download,
   FileSpreadsheet,
@@ -8,7 +9,10 @@ import {
   FolderKanban,
   Moon,
   OctagonX,
+  Plug,
+  PowerOff,
   QrCode,
+  Settings2,
   Sliders,
   Sun,
   Volume2,
@@ -34,7 +38,75 @@ const NAV_ITEMS: Array<{ id: AppTab; label: string; icon: typeof FolderKanban }>
 
 export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) => boolean }) {
   const { projects, activeProjectId, setActiveProject } = useProjectStore();
-  const { connected, canSimulate, leases, driverType } = useLiveStore();
+  const { connected, canSimulate, leases, driverType, plcConnected, plcError, connectionMode } =
+    useLiveStore();
+  const [connMenuOpen, setConnMenuOpen] = useState(false);
+  const [connBusy, setConnBusy] = useState(false);
+  const connMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!connMenuOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (connMenuRef.current && !connMenuRef.current.contains(e.target as Node)) {
+        setConnMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setConnMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [connMenuOpen]);
+
+  const activeProject = projects.find((p) => p.id === activeProjectId) ?? null;
+  const savedConn = activeProject?.connections?.[0] ?? null;
+
+  const driverLabel =
+    driverType === 'opcua'
+      ? 'OPC UA'
+      : driverType === 'siemens_s7'
+        ? 'S7'
+        : driverType === 'omron_cip'
+          ? 'Omron CIP'
+          : driverType === 'rockwell_logix'
+            ? 'Logix'
+            : 'Mock';
+
+  const handleModeSwitch = async (mode: 'simulator' | 'plc' | 'disconnect') => {
+    if (!activeProjectId) return;
+    setConnBusy(true);
+    try {
+      const res = await api.setConnectionMode(activeProjectId, mode);
+      useLiveStore.getState().applyDriverStatus({
+        driver_type: res.driver_type,
+        plc_connected: res.plc_connected,
+        plc_error: res.plc_error,
+        can_simulate: res.can_simulate,
+        connection_mode: res.mode,
+      });
+      if (mode === 'simulator') {
+        showToast('Conectado al simulador interno', 'ok');
+      } else if (mode === 'disconnect') {
+        showToast('Conexión PLC desconectada', 'info');
+      } else if (res.plc_connected) {
+        showToast(`Conectado al PLC real (${res.driver_type.toUpperCase()})`, 'ok');
+      } else {
+        showToast(
+          `No se pudo conectar al PLC real${res.plc_error ? `: ${res.plc_error}` : ''}`,
+          'error',
+        );
+      }
+      setConnMenuOpen(false);
+    } catch (e) {
+      showToast(`Error cambiando conexión: ${(e as Error).message}`, 'error');
+    } finally {
+      setConnBusy(false);
+    }
+  };
   const {
     activeTab,
     setActiveTab,
@@ -117,31 +189,114 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
           ))}
         </select>
 
-        {/* Connection badge */}
-        <div
-          className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-bold uppercase tracking-wide ${
-            connected
-              ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-              : 'border-slate-700 bg-slate-900 text-slate-400'
-          }`}
-          title="Estado WebSocket tiempo real"
-        >
-          <span className={`h-2.5 w-2.5 rounded-full ${connected ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
-          <span className="hidden md:inline">
-            {connected
-              ? `Online · ${
-                  driverType === 'opcua'
-                    ? 'OPC UA'
-                    : driverType === 'siemens_s7'
-                      ? 'S7'
-                      : driverType === 'omron_cip'
-                        ? 'Omron CIP'
-                        : driverType === 'rockwell_logix'
-                          ? 'Logix'
-                          : 'Mock'
-                }`
-              : 'Offline'}
-          </span>
+        {/* Interactive PLC Connection badge + quick mode switcher */}
+        <div ref={connMenuRef} className="relative">
+          <button
+            type="button"
+            disabled={!activeProjectId}
+            onClick={() => setConnMenuOpen((o) => !o)}
+            className={`min-h-[44px] flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-bold uppercase tracking-wide transition disabled:opacity-50 ${
+              !connected || connectionMode === 'disconnected'
+                ? 'border-slate-700 bg-slate-900 text-slate-400 hover:bg-slate-800'
+                : driverType === 'mock'
+                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+                  : plcConnected
+                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                    : 'border-rose-500/50 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
+            }`}
+            title="Haz clic para conectar al PLC real, usar el simulador o desconectar"
+          >
+            <span
+              className={`h-2.5 w-2.5 rounded-full ${
+                !connected || connectionMode === 'disconnected'
+                  ? 'bg-slate-500'
+                  : driverType === 'mock'
+                    ? 'bg-amber-400'
+                    : plcConnected
+                      ? 'bg-emerald-400 animate-pulse'
+                      : 'bg-rose-500'
+              }`}
+            />
+            <span className="hidden md:inline">
+              {!connected
+                ? 'WS Offline'
+                : connectionMode === 'disconnected'
+                  ? 'Desconectado'
+                  : driverType === 'mock'
+                    ? 'Simulador'
+                    : plcConnected
+                      ? `PLC Online · ${driverLabel}`
+                      : `Sin PLC · ${driverLabel}`}
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+          </button>
+
+          {connMenuOpen && (
+            <div className="absolute left-0 mt-1.5 z-50 w-72 rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-2xl space-y-1.5">
+              <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/60 border border-slate-800 text-[11px] space-y-0.5">
+                <div className="font-bold text-slate-200">
+                  Estado:{' '}
+                  {connectionMode === 'disconnected'
+                    ? 'Desconectado'
+                    : driverType === 'mock'
+                      ? 'Simulador interno activo'
+                      : plcConnected
+                        ? `Conectado a PLC (${driverLabel})`
+                        : `Sin conexión al PLC (${driverLabel})`}
+                </div>
+                {savedConn && (
+                  <div className="font-mono-ind text-slate-400 truncate">
+                    Config: {savedConn.driver_type.toUpperCase()} · {savedConn.endpoint_url || `${savedConn.host}:${savedConn.port}`}
+                  </div>
+                )}
+                {plcError && connectionMode === 'plc' && !plcConnected && (
+                  <div className="text-rose-300 text-[10px] break-words">{plcError}</div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={connBusy || !savedConn || savedConn.driver_type === 'mock'}
+                onClick={() => handleModeSwitch('plc')}
+                className="w-full min-h-[38px] px-3 rounded-lg flex items-center gap-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/15 border border-emerald-500/30 disabled:opacity-40"
+              >
+                <Plug className="h-4 w-4" />
+                Conectar al PLC real
+              </button>
+
+              <button
+                type="button"
+                disabled={connBusy}
+                onClick={() => handleModeSwitch('simulator')}
+                className="w-full min-h-[38px] px-3 rounded-lg flex items-center gap-2 text-xs font-bold text-amber-300 hover:bg-amber-500/15 border border-amber-500/30 disabled:opacity-40"
+              >
+                <Sliders className="h-4 w-4" />
+                Usar Simulador interno
+              </button>
+
+              <button
+                type="button"
+                disabled={connBusy || connectionMode === 'disconnected'}
+                onClick={() => handleModeSwitch('disconnect')}
+                className="w-full min-h-[38px] px-3 rounded-lg flex items-center gap-2 text-xs font-bold text-slate-300 hover:bg-slate-800 border border-slate-700 disabled:opacity-40"
+              >
+                <PowerOff className="h-4 w-4" />
+                Desconectar
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setConnMenuOpen(false);
+                  setActiveTab('projects');
+                }}
+                className="w-full min-h-[34px] px-3 rounded-lg flex items-center gap-2 text-[11px] font-semibold text-sky-300 hover:bg-slate-800"
+              >
+                <Settings2 className="h-3.5 w-3.5" />
+                Configurar IP / credenciales PLC...
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex-1" />

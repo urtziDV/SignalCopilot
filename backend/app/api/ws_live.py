@@ -26,7 +26,12 @@ async def ws_live(websocket: WebSocket, project_id: int) -> None:
 
     rt.polling.add_subscriber(client_id, websocket)
     try:
-        readings, _ = await rt.polling.poll_once()
+        mode = registry.get_connection_mode(project_id, rt.driver.driver_type)
+        h = rt.driver.health()
+        if mode == "disconnected":
+            readings = {}
+        else:
+            readings, _ = await rt.polling.poll_once()
         await websocket.send_text(
             json.dumps(
                 {
@@ -34,7 +39,10 @@ async def ws_live(websocket: WebSocket, project_id: int) -> None:
                     "project_id": project_id,
                     "client_id": client_id,
                     "driver_type": rt.driver.driver_type,
-                    "can_simulate": rt.driver.capabilities().can_simulate,
+                    "can_simulate": False if mode == "disconnected" else rt.driver.capabilities().can_simulate,
+                    "plc_connected": False if mode == "disconnected" else h.connected,
+                    "plc_error": h.last_error,
+                    "connection_mode": mode,
                     "timestamp": datetime.now(timezone.utc).isoformat(),
                     "values": {str(sid): r.to_dict() for sid, r in readings.items()},
                     "leases": registry.watchdog.get_active_leases(project_id),

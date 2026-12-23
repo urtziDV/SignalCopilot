@@ -100,3 +100,25 @@ def test_opcua_credentials_persisted_and_not_leaked_in_health():
         dh = client.get(f"/api/projects/{pid}/driver-health").json()
         assert dh["extra"]["auth_mode"] == "username_password"
         assert "my_opc_password" not in str(dh)
+
+        # Switch to simulator without overwriting saved OPC UA config
+        r_sim = client.post(f"/api/projects/{pid}/connection/mode", json={"mode": "simulator"})
+        assert r_sim.status_code == 200
+        assert r_sim.json()["mode"] == "simulator"
+        assert r_sim.json()["driver_type"] == "mock"
+        assert r_sim.json()["plc_connected"] is True
+        assert client.get(f"/api/projects/{pid}").json()["connections"][0]["driver_type"] == "opcua"
+
+        # Disconnect cleanly
+        r_disc = client.post(f"/api/projects/{pid}/connection/mode", json={"mode": "disconnect"})
+        assert r_disc.status_code == 200
+        assert r_disc.json()["mode"] == "disconnected"
+        assert r_disc.json()["plc_connected"] is False
+
+        # Try connecting back to unreachable PLC -> reports plc_connected=False honestly
+        r_plc = client.post(f"/api/projects/{pid}/connection/mode", json={"mode": "plc"})
+        assert r_plc.status_code == 200
+        assert r_plc.json()["driver_type"] == "opcua"
+        assert r_plc.json()["plc_connected"] is False
+
+        client.delete(f"/api/projects/{pid}")

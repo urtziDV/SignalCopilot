@@ -47,11 +47,111 @@ class RuntimeRegistry:
 
     def __init__(self) -> None:
         self._runtimes: dict[int, ProjectRuntime] = {}
+        self._mode_overrides: dict[int, str] = {}  # project_id -> "simulator" | "plc" | "disconnected"
         self.watchdog = SafetyWatchdog(
             driver_resolver=self.get_driver,
             all_do_ids_resolver=self.get_do_ids,
             on_state_change=self._broadcast_watchdog_state,
         )
+
+    def get_connection_mode(self, project_id: int, driver_type: str = "mock") -> str:
+        override = self._mode_overrides.get(project_id)
+        if override == "disconnected":
+            return "disconnected"
+        if override == "simulator" or driver_type == "mock":
+            return "simulator"
+        return "plc"
+
+    async def broadcast_driver_status(self, project_id: int) -> None:
+        rt = self._runtimes.get(project_id)
+        if rt is None:
+            return
+        h = rt.driver.health()
+        caps = rt.driver.capabilities()
+        mode = self.get_connection_mode(project_id, rt.driver.driver_type)
+        await rt.polling.broadcast(
+            {
+                "type": "driver_status",
+                "project_id": project_id,
+                "driver_type": rt.driver.driver_type,
+                "plc_connected": False if mode == "disconnected" else h.connected,
+                "plc_error": h.last_error,
+                "can_simulate": False if mode == "disconnected" else caps.can_simulate,
+                "connection_mode": mode,
+            }
+        )
+
+    async def set_connection_mode(self, project_id: int, mode: str, db: AsyncSession) -> dict:
+        if mode == "disconnect":
+            mode = "disconnected"
+        if mode not in ("simulator", "plc", "disconnected"):
+            raise ValueError(f"Modo inválido: {mode}")
+
+        # Keep existing websocket subscribers so live UI updates immediately without refresh
+        prev_rt = self._runtimes.get(project_id)
+        prev_subs = dict(prev_rt.polling._subscribers) if prev_rt is not None else {}
+
+        self._mode_overrides[project_id] = mode
+
+        if mode == "disconnected":
+            if prev_rt is not None:
+                await prev_rt.polling.stop()
+                await prev_rt.driver.disconnect()
+                prev_rt.polling._subscribers = prev_subs
+                await self.broadcast_driver_status(project_id)
+            return {
+                "project_id": project_id,
+                "mode": "disconnected",
+                "driver_type": prev_rt.driver.driver_type if prev_rt else "mock",
+                "plc_connected": False,
+                "plc_error": None,
+                "can_simulate": False,
+            }
+
+        # Stop previous runtime cleanly before building the target driver
+        if prev_rt is not None:
+            await prev_rt.polling.stop()
+            await prev_rt.driver.disconnect()
+            self._runtimes.pop(project_id, None)
+
+        if mode == "simulator":
+            driver: PLCDriver = MockPLCDriver(project_id=project_id)
+        else:
+            conn_result = await db.execute(
+                select(PLCConnection).where(PLCConnection.project_id == project_id, PLCConnection.is_active.is_(True))
+            )
+            conn = conn_result.scalars().first()
+            if conn is None or conn.driver_type == "mock":
+                driver = MockPLCDriver(project_id=project_id)
+                self._mode_overrides[project_id] = "simulator"
+                mode = "simulator"
+            else:
+                driver = self._build_driver(project_id, conn)
+
+        try:
+            await driver.connect()
+        except Exception as exc:
+            logger.warning("Connect failed for project %s (%s): %s", project_id, driver.driver_type, exc)
+
+        polling = PollingEngine(project_id=project_id, driver=driver)
+        polling._subscribers = prev_subs
+        rt = ProjectRuntime(project_id=project_id, driver=driver, polling=polling)
+        self._runtimes[project_id] = rt
+
+        await self.sync_project_signals(project_id, db)
+        await rt.polling.start()
+        await self.broadcast_driver_status(project_id)
+
+        h = driver.health()
+        caps = driver.capabilities()
+        return {
+            "project_id": project_id,
+            "mode": mode,
+            "driver_type": driver.driver_type,
+            "plc_connected": h.connected,
+            "plc_error": h.last_error,
+            "can_simulate": caps.can_simulate,
+        }
 
     def get_runtime(self, project_id: int) -> ProjectRuntime | None:
         return self._runtimes.get(project_id)
@@ -105,24 +205,30 @@ class RuntimeRegistry:
         return MockPLCDriver(project_id=project_id)
 
     async def ensure_runtime(self, project_id: int, db: AsyncSession) -> ProjectRuntime:
+        override = self._mode_overrides.get(project_id)
         rt = self._runtimes.get(project_id)
         if rt is None:
-            conn_result = await db.execute(
-                select(PLCConnection).where(PLCConnection.project_id == project_id, PLCConnection.is_active.is_(True))
-            )
-            conn = conn_result.scalars().first()
-            driver = self._build_driver(project_id, conn)
-            try:
-                await driver.connect()
-            except Exception as exc:
-                # Keep runtime alive with connected=False so polling retries with backoff.
-                logger.warning("Initial connect failed for project %s (%s): %s", project_id, driver.driver_type, exc)
+            if override == "simulator":
+                driver: PLCDriver = MockPLCDriver(project_id=project_id)
+            else:
+                conn_result = await db.execute(
+                    select(PLCConnection).where(PLCConnection.project_id == project_id, PLCConnection.is_active.is_(True))
+                )
+                conn = conn_result.scalars().first()
+                driver = self._build_driver(project_id, conn)
+            if override != "disconnected":
+                try:
+                    await driver.connect()
+                except Exception as exc:
+                    # Keep runtime alive with connected=False so polling retries with backoff.
+                    logger.warning("Initial connect failed for project %s (%s): %s", project_id, driver.driver_type, exc)
             polling = PollingEngine(project_id=project_id, driver=driver)
             rt = ProjectRuntime(project_id=project_id, driver=driver, polling=polling)
             self._runtimes[project_id] = rt
 
         await self.sync_project_signals(project_id, db)
-        await rt.polling.start()
+        if override != "disconnected":
+            await rt.polling.start()
         return rt
 
     async def sync_project_signals(self, project_id: int, db: AsyncSession) -> None:
