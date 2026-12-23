@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SignalCopilot — Proyecto Kaizen Trimestral · Puesta en Marcha</title>
+  <title>SignalCopilot — Presentación Kaizen Interactiva · Puesta en Marcha</title>
   <link rel="icon" href="../../assets/signalcopilot.ico" />
   <style>
     :root {
       --bg: #020617;
       --surface: #0f172a;
       --surface-2: #111c33;
+      --surface-3: #16233d;
       --border: #1e293b;
       --border-hi: #334155;
       --text: #f1f5f9;
@@ -23,1272 +24,1173 @@
       --rose: #f43f5e;
       --rose-soft: rgba(244, 63, 94, 0.14);
       --violet: #a78bfa;
-      --violet-soft: rgba(167, 139, 250, 0.14);
+      --violet-soft: rgba(167, 139, 250, 0.16);
+      --cyan: #22d3ee;
       --mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', monospace;
       --sans: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     html, body {
-      width: 100%;
-      height: 100%;
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--sans);
-      overflow: hidden;
+      width: 100%; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: var(--sans); overflow: hidden;
       -webkit-font-smoothing: antialiased;
     }
 
     .deck {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-      overflow: hidden;
+      position: relative; width: 100vw; height: 100vh; overflow: hidden;
       background:
-        radial-gradient(ellipse 80% 55% at 15% 10%, rgba(245, 158, 11, 0.08), transparent 60%),
-        radial-gradient(ellipse 65% 50% at 85% 90%, rgba(56, 189, 248, 0.07), transparent 60%),
-        linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        radial-gradient(ellipse 80% 55% at 12% 8%, rgba(245, 158, 11, 0.09), transparent 58%),
+        radial-gradient(ellipse 65% 50% at 88% 92%, rgba(56, 189, 248, 0.08), transparent 58%),
+        radial-gradient(ellipse 40% 35% at 75% 18%, rgba(167, 139, 250, 0.06), transparent 60%),
+        linear-gradient(to right, rgba(148, 163, 184, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.035) 1px, transparent 1px),
         var(--bg);
-      background-size: auto, auto, 48px 48px, 48px 48px, auto;
+      background-size: auto, auto, auto, 48px 48px, 48px 48px, auto;
     }
 
     .slide {
-      position: absolute;
-      inset: 0;
-      padding: 62px 56px 82px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      opacity: 0;
-      transform: translateX(36px);
-      pointer-events: none;
-      transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      position: absolute; inset: 0;
+      padding: 58px 48px 72px;
+      display: flex; flex-direction: column; justify-content: center;
+      opacity: 0; transform: translateX(32px); pointer-events: none;
+      transition: opacity 0.32s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
       overflow-y: auto;
     }
+    .slide.active { opacity: 1; transform: translateX(0); pointer-events: auto; }
+    .slide.prev { transform: translateX(-32px); }
 
-    .slide.active {
-      opacity: 1;
-      transform: translateX(0);
-      pointer-events: auto;
-    }
-
-    .slide.prev {
-      transform: translateX(-36px);
-    }
-
-    /* Top chrome inside each slide */
     .slide-meta {
-      position: absolute;
-      top: 22px;
-      left: 64px;
-      right: 64px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--muted);
+      position: absolute; top: 18px; left: 48px; right: 48px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.12em;
+      text-transform: uppercase; color: var(--muted);
     }
+    .brand-mini { display: flex; align-items: center; gap: 9px; color: var(--text); }
+    .brand-mini img { width: 24px; height: 24px; border-radius: 6px; }
 
-    .brand-mini {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      color: var(--text);
-    }
-
-    .brand-mini img {
-      width: 24px;
-      height: 24px;
-      border-radius: 6px;
-    }
+    .inner { width: 100%; max-width: 1460px; margin: 0 auto; }
 
     .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      border: 1px solid var(--border-hi);
-      background: var(--surface);
-      color: var(--amber);
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 11px; border-radius: 999px;
+      font-size: 11px; font-weight: 800; letter-spacing: 0.07em;
+      text-transform: uppercase; border: 1px solid var(--border-hi);
+      background: rgba(15, 23, 42, 0.85); color: var(--text);
     }
-
-    .pill.emerald { color: #34d399; border-color: rgba(16, 185, 129, 0.4); background: var(--emerald-soft); }
-    .pill.sky { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); background: var(--sky-soft); }
-    .pill.rose { color: #fda4af; border-color: rgba(244, 63, 94, 0.4); background: var(--rose-soft); }
-    .pill.amber { color: #fcd34d; border-color: rgba(245, 158, 11, 0.4); background: var(--amber-soft); }
-    .pill.violet { color: #ddd6fe; border-color: rgba(167, 139, 250, 0.4); background: var(--violet-soft); }
+    .pill.amber { border-color: rgba(245,158,11,0.45); background: var(--amber-soft); color: #fcd34d; }
+    .pill.sky { border-color: rgba(56,189,248,0.45); background: var(--sky-soft); color: #7dd3fc; }
+    .pill.emerald { border-color: rgba(16,185,129,0.45); background: var(--emerald-soft); color: #6ee7b7; }
+    .pill.rose { border-color: rgba(244,63,94,0.45); background: var(--rose-soft); color: #fda4af; }
+    .pill.violet { border-color: rgba(167,139,250,0.45); background: var(--violet-soft); color: #ddd6fe; }
 
     h1 {
-      font-size: clamp(38px, 4.8vw, 68px);
-      font-weight: 900;
-      line-height: 1.04;
-      letter-spacing: -0.03em;
-      color: #fff;
+      font-size: clamp(38px, 5vw, 68px); font-weight: 900; line-height: 1.03;
+      letter-spacing: -0.03em; margin: 14px 0 12px;
     }
-
+    h1 .grad {
+      background: linear-gradient(95deg, #fbbf24 0%, #38bdf8 55%, #a78bfa 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
     h2 {
-      font-size: clamp(26px, 2.9vw, 40px);
-      font-weight: 900;
-      line-height: 1.1;
-      letter-spacing: -0.02em;
-      color: #fff;
-      margin-bottom: 10px;
+      font-size: clamp(24px, 2.8vw, 38px); font-weight: 900; line-height: 1.1;
+      letter-spacing: -0.025em; margin: 8px 0 6px;
     }
+    .lead { font-size: clamp(14px, 1.35vw, 17px); color: var(--muted); line-height: 1.5; max-width: 960px; }
 
-    .lead {
-      font-size: clamp(15px, 1.4vw, 19px);
-      color: var(--muted);
-      line-height: 1.5;
-      max-width: 820px;
-    }
-
-    .accent { color: var(--amber); }
-    .em { color: #34d399; }
-    .sky-t { color: #7dd3fc; }
-    .rose-t { color: #fb7185; }
-    .mono { font-family: var(--mono); }
-
-    /* Grids & Cards */
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-    .grid-tandem { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(220px, 0.65fr); gap: 26px; align-items: center; }
-    .grid-split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr); gap: 26px; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .grid-hero { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 28px; align-items: center; }
+    .grid-vid { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 20px; align-items: start; }
 
     .card {
       background: rgba(15, 23, 42, 0.88);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      border-radius: 16px; padding: 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+    }
+    .card.amber { border-color: rgba(245,158,11,0.38); background: linear-gradient(180deg, rgba(245,158,11,0.08), rgba(15,23,42,0.92)); }
+    .card.sky { border-color: rgba(56,189,248,0.35); background: linear-gradient(180deg, rgba(56,189,248,0.07), rgba(15,23,42,0.92)); }
+    .card.emerald { border-color: rgba(16,185,129,0.35); background: linear-gradient(180deg, rgba(16,185,129,0.07), rgba(15,23,42,0.92)); }
+    .card.rose { border-color: rgba(244,63,94,0.35); background: linear-gradient(180deg, rgba(244,63,94,0.07), rgba(15,23,42,0.92)); }
+    .card.violet { border-color: rgba(167,139,250,0.42); background: linear-gradient(180deg, rgba(167,139,250,0.10), rgba(15,23,42,0.92)); }
+
+    .card-title { font-size: 15px; font-weight: 800; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+    .card-text { font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .mono { font-family: var(--mono); }
+
+    .kpi-num { font-size: clamp(28px, 3vw, 42px); font-weight: 900; font-family: var(--mono); line-height: 1.05; }
+    .kpi-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-top: 4px; }
+
+    /* Media frames */
+    .media-frame {
+      background: #060b17; border: 1px solid var(--border-hi);
+      border-radius: 14px; overflow: hidden;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.48);
+    }
+    .media-frame img, .media-frame video {
+      width: 100%; height: auto; display: block;
+    }
+    .media-frame img.zoomable { cursor: zoom-in; transition: transform 0.2s ease; }
+    .media-frame img.zoomable:hover { transform: scale(1.012); }
+    .media-cap {
+      padding: 8px 12px; font-size: 11px; color: var(--muted);
+      border-top: 1px solid var(--border); background: rgba(2, 6, 23, 0.9);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
 
-    .card.amber { border-color: rgba(245, 158, 11, 0.45); background: linear-gradient(145deg, rgba(245,158,11,0.09), rgba(15,23,42,0.92)); }
-    .card.emerald { border-color: rgba(16, 185, 129, 0.45); background: linear-gradient(145deg, rgba(16,185,129,0.09), rgba(15,23,42,0.92)); }
-    .card.rose { border-color: rgba(244, 63, 94, 0.45); background: linear-gradient(145deg, rgba(244,63,94,0.09), rgba(15,23,42,0.92)); }
-    .card.sky { border-color: rgba(56, 189, 248, 0.45); background: linear-gradient(145deg, rgba(56,189,248,0.09), rgba(15,23,42,0.92)); }
-
-    .card h3 {
-      font-size: 16px;
-      font-weight: 800;
-      color: #fff;
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    /* Interactive buttons */
+    .btn {
+      appearance: none; cursor: pointer; font-family: inherit;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 9px 14px; border-radius: 10px;
+      border: 1px solid var(--border-hi); background: var(--surface-2);
+      color: var(--text); font-size: 12px; font-weight: 800;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
     }
+    .btn:hover { background: var(--surface-3); border-color: var(--sky); }
+    .btn:active { transform: scale(0.97); }
+    .btn.amber { background: var(--amber); color: #020617; border-color: #fbbf24; }
+    .btn.amber:hover { background: #fbbf24; }
+    .btn.emerald { background: rgba(16,185,129,0.2); color: #6ee7b7; border-color: rgba(16,185,129,0.5); }
+    .btn.emerald:hover { background: var(--emerald); color: #020617; }
+    .btn.rose { background: rgba(244,63,94,0.2); color: #fda4af; border-color: rgba(244,63,94,0.5); }
+    .btn.rose:hover { background: var(--rose); color: #fff; }
+    .btn.sky { background: rgba(56,189,248,0.18); color: #7dd3fc; border-color: rgba(56,189,248,0.5); }
+    .btn.sky:hover { background: var(--sky); color: #020617; }
 
-    .card p, .card li {
-      font-size: 13.5px;
-      line-height: 1.5;
-      color: #cbd5e1;
+    /* Simulation #1: PC + Mobile live sync */
+    .sim-stage { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 18px; align-items: stretch; margin-top: 12px; }
+    .mock-device {
+      background: #060b17; border: 2px solid var(--border-hi);
+      border-radius: 16px; overflow: hidden; display: flex; flex-direction: column;
     }
-
-    .card ul {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-top: 6px;
+    .mock-device.phone { border-radius: 26px; border-width: 3px; border-color: #475569; max-width: 390px; width: 100%; justify-self: center; }
+    .mock-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; background: #0f172a; border-bottom: 1px solid var(--border);
+      font-size: 11px; font-weight: 800; color: var(--muted);
     }
-
-    .card li::before {
-      content: "▸";
-      color: var(--amber);
-      font-weight: 900;
-      margin-right: 8px;
+    .sig-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 11px; border-bottom: 1px solid rgba(30,41,59,0.7); font-size: 12px;
+      transition: background 0.25s ease;
     }
-
-    .card.emerald li::before { color: var(--emerald); }
-    .card.rose li::before { color: var(--rose); }
-    .card.sky li::before { color: var(--sky); }
-
-    .kpi-val {
-      font-family: var(--mono);
-      font-size: clamp(30px, 3.2vw, 44px);
-      font-weight: 900;
-      line-height: 1.05;
-      color: #fff;
-      margin: 6px 0 4px;
+    .sig-row.flash { background: rgba(245,158,11,0.18); }
+    .sig-row.cross { background: rgba(244,63,94,0.18); }
+    .led {
+      width: 10px; height: 10px; border-radius: 50%; background: #334155;
+      border: 1px solid #475569; flex-shrink: 0; transition: all 0.2s ease;
     }
-
-    .kpi-lbl {
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--muted);
+    .led.on { background: #34d399; border-color: #a7f3d0; box-shadow: 0 0 9px #34d399; }
+    .led.err { background: #fb7185; border-color: #fecdd3; box-shadow: 0 0 9px #fb7185; }
+    .badge {
+      padding: 2px 7px; border-radius: 5px; font-size: 10px; font-weight: 900;
+      font-family: var(--mono); text-transform: uppercase; border: 1px solid transparent;
     }
+    .badge.ok { background: rgba(16,185,129,0.18); color: #6ee7b7; border-color: rgba(16,185,129,0.45); }
+    .badge.nok { background: rgba(244,63,94,0.2); color: #fda4af; border-color: rgba(244,63,94,0.5); }
+    .badge.cross { background: rgba(245,158,11,0.22); color: #fcd34d; border-color: rgba(245,158,11,0.55); }
+    .badge.pend { background: rgba(100,116,139,0.18); color: #cbd5e1; border-color: rgba(100,116,139,0.4); }
+    .badge.ref { background: var(--violet-soft); color: #ddd6fe; border-color: rgba(167,139,250,0.45); }
 
-    .kpi-sub {
-      font-size: 12.5px;
-      color: #cbd5e1;
+    /* Progress bars */
+    .pbar { height: 8px; border-radius: 999px; background: #1e293b; overflow: hidden; }
+    .pbar > div { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
+
+    /* Interlock items */
+    .ilk-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+      cursor: pointer; transition: all 0.16s ease; font-size: 12px; font-weight: 700;
+      background: rgba(15,23,42,0.7);
     }
+    .ilk-item.ok { border-color: rgba(16,185,129,0.45); background: rgba(16,185,129,0.10); color: #a7f3d0; }
+    .ilk-item.fail { border-color: #f43f5e; background: rgba(244,63,94,0.18); color: #fecdd3; }
 
-    /* Frames for real screenshots */
-    .browser-frame {
-      border-radius: 14px;
-      border: 1px solid var(--border-hi);
-      background: #0b1220;
-      overflow: hidden;
-      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55);
+    /* ROI sliders */
+    .slider-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+    .slider-row label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #cbd5e1; }
+    .slider-row input[type="range"] { width: 100%; accent-color: var(--amber); cursor: pointer; height: 6px; }
+
+    /* Lists */
+    .check-list { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .check-list li { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; color: #cbd5e1; line-height: 1.45; }
+    .check-list li .dot {
+      width: 18px; height: 18px; border-radius: 6px; flex-shrink: 0; margin-top: 2px;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900;
+      background: var(--emerald-soft); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4);
     }
+    .check-list li .dot.amber { background: var(--amber-soft); color: #fcd34d; border-color: rgba(245,158,11,0.45); }
+    .check-list li .dot.rose { background: var(--rose-soft); color: #fda4af; border-color: rgba(244,63,94,0.45); }
+    .check-list li .dot.sky { background: var(--sky-soft); color: #7dd3fc; border-color: rgba(56,189,248,0.45); }
 
-    .browser-bar {
-      height: 26px;
-      padding: 0 12px;
-      background: #131e33;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 10.5px;
-      color: var(--muted);
-      font-family: var(--mono);
+    /* Workflow tabs strip on slide 4 */
+    .wf-strip {
+      display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 16px;
     }
-
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #475569; }
-    .dot.r { background: #ef4444; }
-    .dot.y { background: #f59e0b; }
-    .dot.g { background: #10b981; }
-
-    .browser-frame img {
-      display: block;
-      width: 100%;
-      height: auto;
-      max-height: 44vh;
-      object-fit: cover;
-      object-position: top;
+    .wf-tab {
+      border-radius: 12px; border: 1px solid var(--border-hi); background: var(--surface);
+      padding: 13px; display: flex; flex-direction: column; gap: 6px;
     }
+    .wf-tab .step { font-family: var(--mono); font-size: 10px; font-weight: 900; color: var(--amber); letter-spacing: 0.1em; }
+    .wf-tab .name { font-size: 13px; font-weight: 800; color: var(--text); }
+    .wf-tab .desc { font-size: 11px; color: var(--muted); line-height: 1.4; }
 
-    .phone-frame {
-      border-radius: 26px;
-      border: 5px solid #1e293b;
-      background: #0b1220;
-      overflow: hidden;
-      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.65), 0 0 0 1px #475569;
-      max-width: 220px;
-      margin: 0 auto;
+    /* Bottom navigation bar */
+    .hud {
+      position: fixed; left: 0; right: 0; bottom: 0; height: 54px;
+      padding: 0 24px; display: flex; align-items: center; justify-content: space-between;
+      background: rgba(2, 6, 23, 0.92); border-top: 1px solid var(--border);
+      backdrop-filter: blur(8px); z-index: 40;
     }
+    .progress-track { position: fixed; left: 0; right: 0; bottom: 54px; height: 3px; background: #0f172a; z-index: 41; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--amber), var(--sky), var(--violet)); width: 0%; transition: width 0.25s ease; }
+    .hud-group { display: flex; align-items: center; gap: 8px; }
+    .counter { font-family: var(--mono); font-size: 12px; font-weight: 800; color: #cbd5e1; min-width: 68px; text-align: center; }
 
-    .phone-notch {
-      height: 14px;
-      background: #0f172a;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    /* Slide index drawer */
+    .drawer-bg {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); z-index: 80;
+      display: none; align-items: center; justify-content: center; padding: 24px;
     }
-
-    .phone-notch span {
-      width: 50px;
-      height: 4px;
-      border-radius: 99px;
-      background: #334155;
+    .drawer-bg.open { display: flex; }
+    .drawer {
+      background: #0f172a; border: 1px solid var(--border-hi); border-radius: 18px;
+      width: 100%; max-width: 820px; max-height: 82vh; overflow-y: auto; padding: 20px;
     }
-
-    .phone-frame img {
-      display: block;
-      width: 100%;
-      height: auto;
-      max-height: 46vh;
-      object-fit: cover;
-      object-position: top;
+    .drawer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+    .drawer-item {
+      text-align: left; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: #020617; color: var(--text);
+      cursor: pointer; font-size: 12px; font-weight: 700; display: flex; gap: 10px; align-items: center;
     }
+    .drawer-item:hover { border-color: var(--sky); }
+    .drawer-item.active { border-color: var(--amber); background: var(--amber-soft); }
+    .drawer-item .n { font-family: var(--mono); color: var(--amber); font-size: 11px; }
 
-    .img-cap {
-      margin-top: 8px;
-      text-align: center;
-      font-size: 11.5px;
-      color: var(--muted);
-      font-weight: 600;
+    /* Lightbox */
+    .lightbox {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.94); z-index: 100;
+      display: none; align-items: center; justify-content: center; padding: 24px; cursor: zoom-out;
     }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 96vw; max-height: 92vh; border-radius: 12px; border: 1px solid var(--border-hi); box-shadow: 0 24px 60px rgba(0,0,0,0.7); }
 
-    /* Cover layout */
-    .cover-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.85fr);
-      gap: 44px;
-      align-items: center;
-    }
-
-    .cover-logo-box {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 18px;
-      padding: 36px;
-      border-radius: 28px;
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      background: radial-gradient(circle at 50% 35%, rgba(245, 158, 11, 0.16), rgba(15, 23, 42, 0.92) 70%);
-      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.55);
-    }
-
-    .cover-logo-box img {
-      width: 168px;
-      height: 168px;
-      border-radius: 34px;
-      box-shadow: 0 18px 44px rgba(245, 158, 11, 0.28);
-    }
-
-    .tag-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 20px;
-    }
-
-    /* Comparison table */
-    table.cmp {
-      width: 100%;
-      border-collapse: collapse;
-      border-radius: 14px;
-      overflow: hidden;
-      border: 1px solid var(--border-hi);
-      background: rgba(15, 23, 42, 0.9);
-      font-size: 13.5px;
-    }
-
-    table.cmp th {
-      text-align: left;
-      padding: 13px 16px;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      background: #0b1220;
-      color: var(--muted);
-      border-bottom: 1px solid var(--border-hi);
-    }
-
-    table.cmp td {
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border);
-      color: #e2e8f0;
-      vertical-align: middle;
-    }
-
-    table.cmp tr:last-child td { border-bottom: none; }
-    table.cmp td.before { color: #fda4af; }
-    table.cmp td.after { color: #6ee7b7; font-weight: 700; }
-
-    /* Flow steps */
-    .flow {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 14px;
-      margin-top: 18px;
-    }
-
-    .step {
-      position: relative;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid var(--border-hi);
-      border-radius: 14px;
-      padding: 18px;
-    }
-
-    .step-num {
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 900;
-      color: #020617;
-      background: var(--amber);
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 6px;
-      margin-bottom: 8px;
-    }
-
-    .step h4 { font-size: 15px; font-weight: 800; color: #fff; margin-bottom: 6px; }
-    .step p { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
-
-    /* Visual architecture bar */
-    .arch-row {
-      display: grid;
-      grid-template-columns: 1fr auto 1.15fr auto 1fr;
-      gap: 14px;
-      align-items: center;
-      margin-top: 22px;
-    }
-
-    .arch-arrow {
-      font-size: 26px;
-      color: var(--amber);
-      font-weight: 900;
-    }
-
-    .badge-chip {
-      display: inline-block;
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 6px;
-      border: 1px solid var(--border-hi);
-      background: #0b1220;
-      color: #e2e8f0;
-      margin: 3px 3px 0 0;
-    }
-
-    .badge-chip.ok { border-color: rgba(16,185,129,0.5); color: #6ee7b7; background: var(--emerald-soft); }
-    .badge-chip.nok { border-color: rgba(244,63,94,0.5); color: #fda4af; background: var(--rose-soft); }
-    .badge-chip.warn { border-color: rgba(245,158,11,0.5); color: #fcd34d; background: var(--amber-soft); }
-    .badge-chip.pend { border-color: rgba(148,163,184,0.4); color: #cbd5e1; background: rgba(148,163,184,0.12); }
-
-    /* Spacer helpers */
-    .mt-1 { margin-top: 8px; }
-    .mt-2 { margin-top: 16px; }
-    .mt-3 { margin-top: 24px; }
-    .mt-4 { margin-top: 32px; }
-    .spacer-head { margin-bottom: 14px; }
-
-    /* Floating bottom navigation */
-    .nav-bar {
-      position: fixed;
-      left: 50%;
-      bottom: 16px;
-      transform: translateX(-50%);
-      z-index: 50;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 14px;
-      border-radius: 999px;
-      border: 1px solid var(--border-hi);
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(12px);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-    }
-
-    .nav-btn {
-      border: 1px solid var(--border-hi);
-      background: #1e293b;
-      color: var(--text);
-      font-family: var(--sans);
-      font-size: 12px;
-      font-weight: 700;
-      padding: 7px 14px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: background 0.15s, border-color 0.15s, color 0.15s;
-    }
-
-    .nav-btn:hover:not(:disabled) {
-      background: var(--amber);
-      border-color: var(--amber);
-      color: #020617;
-    }
-
-    .nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-
-    .nav-btn.ghost {
-      background: transparent;
-      color: var(--muted);
-    }
-
-    .progress-wrap {
-      width: 140px;
-      height: 6px;
-      border-radius: 99px;
-      background: #1e293b;
-      overflow: hidden;
-      cursor: pointer;
-    }
-
-    .progress-fill {
-      height: 100%;
-      width: 8.33%;
-      background: linear-gradient(90deg, var(--amber), #fbbf24);
-      transition: width 0.25s ease;
-    }
-
-    .slide-counter {
-      font-family: var(--mono);
-      font-size: 12px;
-      font-weight: 800;
-      color: var(--amber);
-      min-width: 56px;
-      text-align: center;
-    }
-
-    @media (max-width: 980px) {
-      .slide { padding: 56px 24px 86px; justify-content: flex-start; }
-      .slide-meta { left: 24px; right: 24px; }
-      .grid-2, .grid-3, .grid-4, .grid-tandem, .grid-split, .cover-grid, .flow, .arch-row {
-        grid-template-columns: 1fr;
-      }
-      .arch-arrow { transform: rotate(90deg); text-align: center; }
-      .progress-wrap { display: none; }
-    }
-
-    /* Clean landscape PDF export */
-    @media print {
-      @page { size: landscape; margin: 0; }
-      html, body, .deck {
-        width: 100%;
-        height: auto;
-        overflow: visible;
-        background: #020617 !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      .slide {
-        position: relative !important;
-        opacity: 1 !important;
-        transform: none !important;
-        pointer-events: auto !important;
-        width: 100vw;
-        height: 100vh;
-        page-break-after: always;
-        break-after: page;
-        background:
-          radial-gradient(ellipse 80% 55% at 15% 10%, rgba(245, 158, 11, 0.08), transparent 60%),
-          radial-gradient(ellipse 65% 50% at 85% 90%, rgba(56, 189, 248, 0.07), transparent 60%),
-          #020617 !important;
-      }
-      .slide:last-of-type { page-break-after: auto; break-after: auto; }
-      .nav-bar { display: none !important; }
+    @media (max-width: 1024px) {
+      .slide { padding: 54px 18px 76px; }
+      .slide-meta { left: 18px; right: 18px; }
+      .grid-2, .grid-3, .grid-4, .grid-hero, .grid-vid, .sim-stage { grid-template-columns: 1fr; }
+      .wf-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .drawer-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <main class="deck" id="deck">
+  <div class="deck" id="deck">
 
-    <!-- ==================== SLIDE 1: PORTADA ==================== -->
+    <!-- SLIDE 1: PORTADA -->
     <section class="slide active" data-title="Portada">
       <div class="slide-meta">
-        <div class="brand-mini">
-          <img src="../../assets/signalcopilot-256.png" alt="SignalCopilot" />
-          <span>Dpto. Puesta en Marcha</span>
-        </div>
-        <span>Proyecto Kaizen Trimestral</span>
+        <div class="brand-mini"><img src="../../assets/signalcopilot.ico" alt="" />SignalCopilot · Proyecto Kaizen</div>
+        <div>Departamento de Puesta en Marcha · Ed. Interactiva</div>
       </div>
-
-      <div class="cover-grid">
+      <div class="inner grid-hero">
         <div>
-          <span class="pill amber">Kaizen · Mejora Continua</span>
-          <h1 class="mt-2">Signal<span class="accent">Copilot</span></h1>
-          <p class="lead mt-2">
-            La «navaja suiza» local para agilizar la <strong style="color:#fff">puesta en marcha</strong>,
-            el <strong style="color:#fff">chequeo de señales (I/O Check)</strong>, el diagnóstico online y
-            la generación automática de actas <strong style="color:#fff">FAT / SAT</strong>.
+          <span class="pill amber">Mejora Continua · Industria 4.0</span>
+          <h1><span class="grad">SignalCopilot</span><br/>Puesta en marcha ágil, visual y sin papel</h1>
+          <p class="lead">
+            Plataforma local responsive (portátil + móvil/tablet por Wi-Fi) para I/O Check guiado,
+            redes industriales, accionamientos, servos/variadores, diagnóstico online y actas FAT/SAT.
           </p>
-          <div class="tag-row">
-            <span class="pill sky">Siemens S7 / OPC UA</span>
-            <span class="pill emerald">Omron NJ / NX</span>
-            <span class="pill violet">Rockwell Logix</span>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; margin:20px 0 24px;">
+            <span class="pill sky">Siemens S7 / S200 / G120C</span>
+            <span class="pill sky">Omron NJ / NX / 1S / MX2</span>
+            <span class="pill sky">Rockwell Logix</span>
+            <span class="pill violet">Lenze i550 / Motec</span>
             <span class="pill amber">ASi · IO-Link · ConveyLinx</span>
+            <span class="pill emerald">PROFINET DCP · EtherCAT</span>
           </div>
-          <div class="grid-3 mt-4" style="max-width:620px;">
-            <div class="card" style="padding:14px 16px;">
-              <div class="kpi-lbl">Despliegue</div>
-              <div class="kpi-sub mt-1"><strong style="color:#fff">Portátil + Móvil</strong> por Wi-Fi local (sin nube)</div>
-            </div>
-            <div class="card" style="padding:14px 16px;">
-              <div class="kpi-lbl">Control</div>
-              <div class="kpi-sub mt-1"><strong style="color:#fff">Tiempo real</strong> entre todos los técnicos</div>
-            </div>
-            <div class="card" style="padding:14px 16px;">
-              <div class="kpi-lbl">Entregable</div>
-              <div class="kpi-sub mt-1"><strong style="color:#fff">Actas PDF / Excel</strong> en 1 clic</div>
-            </div>
+          <div style="display:flex; flex-wrap:wrap; gap:10px;">
+            <button class="btn amber" onclick="goTo(4)">▶ Probar simulación en vivo</button>
+            <button class="btn sky" onclick="goTo(5)">🎬 Ver vídeos demo</button>
+            <button class="btn" onclick="goTo(12)">📊 Calcular ahorro Kaizen</button>
           </div>
         </div>
-
-        <div class="cover-logo-box">
-          <img src="../../assets/signalcopilot-256.png" alt="Icono SignalCopilot" />
-          <div style="text-align:center;">
-            <div style="font-size:20px;font-weight:900;color:#fff;letter-spacing:-0.01em;">I/O Check · Diagnóstico · FAT/SAT</div>
-            <div class="mono mt-1" style="font-size:12px;color:var(--amber);">100% Local · Windows + Web Responsive</div>
+        <div class="media-frame">
+          <img src="img/kaizen_pc_hunter.png" alt="SignalCopilot Signal Hunter" class="zoomable" />
+          <div class="media-cap">
+            <span>Vista real · Proyecto Demo</span>
+            <span class="mono" style="color:var(--amber);">Clic para ampliar</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== SLIDE 2: SITUACIÓN ACTUAL (ANTES) ==================== -->
+    <!-- SLIDE 2: SITUACIÓN ACTUAL -->
     <section class="slide" data-title="Situación Actual">
       <div class="slide-meta">
-        <div class="brand-mini"><img src="../../assets/signalcopilot-256.png" alt="" /><span>SignalCopilot · Kaizen</span></div>
-        <span>02 · Situación Actual (Antes)</span>
+        <div class="brand-mini"><img src="../../assets/signalcopilot.ico" alt="" />01 · Diagnóstico inicial</div>
+        <div>Situación Actual</div>
       </div>
-
-      <div class="spacer-head">
-        <span class="pill rose">El problema en planta</span>
-        <h2 class="mt-2">¿Cómo hacíamos la puesta en marcha hasta hoy?</h2>
-        <p class="lead">Procesos manuales, papel/Excel dispersos y dependencia de estar frente al portátil para comprobar cada señal.</p>
-      </div>
-
-      <div class="grid-2">
-        <div class="card rose">
-          <h3>⚠ Fricciones del método tradicional</h3>
-          <ul>
-            <li><strong>Idas y venidas constantes</strong> del armario/portátil al sensor en campo, o <strong>dos personas</strong> por walkie-talkie.</li>
-            <li>Listados en <strong>papel o Excel</strong> difíciles de actualizar con guantes o en espacios reducidos.</li>
-            <li>Riesgo real de <strong>olvidar señales sin probar</strong> o no recordar por qué quedó una marcada en rojo.</li>
-            <li><strong>Cruces de cables</strong> detectados tarde, al probar ya la secuencia en automático.</li>
-          </ul>
-        </div>
-        <div class="card rose">
-          <h3>⚠ Pérdida de tiempo en diagnóstico y actas</h3>
-          <ul>
-            <li>Comprobar si <strong>PLC, servos, variadores y pasarelas ASi</strong> responden exige abrir <code>cmd</code> y hacer pings uno a uno.</li>
-            <li>Búsqueda lenta de páginas dentro de <strong>esquemas PDF de 400–500 hojas</strong>.</li>
-            <li>Puesta en marcha de <strong>servos y variadores</strong> con cálculos manuales y códigos de fallo en manuales externos.</li>
-            <li><strong>Horas extra redactando el acta FAT/SAT</strong> y el <em>punch list</em> copiando notas y fotos a mano.</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="card mt-3" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:18px 24px;">
-        <div>
-          <div class="kpi-lbl">Diagnóstico raíz</div>
-          <div style="font-size:16px;font-weight:700;color:#fff;margin-top:3px;">
-            Faltaba una herramienta única, rápida y compartida a pie de máquina que conecte <em>el campo</em> con <em>el PLC</em> y <em>la documentación</em>.
+      <div class="inner">
+        <span class="pill rose">El problema diario en planta</span>
+        <h2>¿Dónde perdemos horas en cada puesta en marcha?</h2>
+        <p class="lead">Dependencia de múltiples herramientas sueltas, paseos continuos entre campo y armario y seguimiento manual en papel o Excel.</p>
+        <div class="grid-3" style="margin-top:20px;">
+          <div class="card rose">
+            <div class="card-title">🚶 Paseos campo ↔ portátil</div>
+            <p class="card-text">Para comprobar un sensor o seta había que ir al sensor, volver al PC para mirar TIA/Sysmac o depender de otra persona gritando por walkie.</p>
+          </div>
+          <div class="card rose">
+            <div class="card-title">📋 Excel y papel desactualizados</div>
+            <p class="card-text">Señales tachadas a boli, fotos sueltas en el móvil, sin saber al instante qué falta por probar ni qué compañero probó cada borna.</p>
+          </div>
+          <div class="card rose">
+            <div class="card-title">🔌 Cruces y rebotes tardíos</div>
+            <p class="card-text">Cables cruzados, sensores NC abiertos o finales de carrera con chattering que no se descubren hasta que se prueba el ciclo automático.</p>
+          </div>
+          <div class="card amber">
+            <div class="card-title">🌐 5 herramientas de red distintas</div>
+            <p class="card-text">IP Scanner, PRONETA, diagnóstico EtherCAT, ping manual, tablas de servos y esquemas PDF en ventanas y programas separados.</p>
+          </div>
+          <div class="card amber">
+            <div class="card-title">⚙️ Servos y cilindros a mano</div>
+            <p class="card-text">Calcular inercias, revisar cableado, ajustar tiempos de carrera o detectar tubos invertidos consume horas críticas de entrega.</p>
+          </div>
+          <div class="card amber">
+            <div class="card-title">📄 Actas FAT lentas de cerrar</div>
+            <p class="card-text">Reconstruir el informe final, recopilar fotos, *punch list* y checklist de seguridad al final del proyecto retrasa la firma del cliente.</p>
           </div>
         </div>
-        <span class="pill rose">Alto potencial de mejora</span>
       </div>
     </section>
 
-    <!-- ==================== SLIDE 3: DESPERDICIOS (MUDA) Y OBJETIVO ==================== -->
+    <!-- SLIDE 3: MUDA Y OBJETIVO KAIZEN -->
     <section class="slide" data-title="Muda y Objetivo Kaizen">
       <div class="slide-meta">
-        <div class="brand-mini"><img src="../../assets/signalcopilot-256.png" alt="" /><span>SignalCopilot · Kaizen</span></div>
-        <span>03 · Muda &amp; Objetivo</span>
+        <div class="brand-mini"><img src="../../assets/signalcopilot.ico" alt="" />02 · Enfoque Lean</div>
+        <div>Muda y Objetivo</div>
       </div>
-
-      <div class="spacer-head">
-        <span class="pill amber">Enfoque Lean / Kaizen</span>
-        <h2 class="mt-2">Desperdicios (<span class="accent">Muda</span>) eliminados y objetivo</h2>
-        <p class="lead">Atacamos directamente los tiempos improductivos y los defectos evitables en cada arranque de máquina.</p>
-      </div>
-
-      <div class="grid-4">
-        <div class="card rose">
-          <div class="kpi-lbl">Muda 1 · Movimientos</div>
-          <h3 class="mt-1">Desplazamientos inútiles</h3>
-          <p>Ir del sensor al portátil para confirmar un flanco o anotar un comentario en el Excel.</p>
-        </div>
-        <div class="card amber">
-          <div class="kpi-lbl">Muda 2 · Espera</div>
-          <h3 class="mt-1">Doble recurso parado</h3>
-          <p>Un técnico pulsando sensores y otro mirando la tabla de observación en TIA Portal / Sysmac.</p>
-        </div>
-        <div class="card sky">
-          <div class="kpi-lbl">Muda 3 · Defectos</div>
-          <h3 class="mt-1">Errores silenciosos</h3>
-          <p>Señales sin probar, cruces no registrados, salidas dejadas forzadas o parámetros sin verificar.</p>
-        </div>
-        <div class="card">
-          <div class="kpi-lbl">Muda 4 · Sobreproceso</div>
-          <h3 class="mt-1">Transcribir dos veces</h3>
-          <p>Pasar notas del papel al Excel y montar a mano el informe FAT/SAT con fotos para el cliente.</p>
-        </div>
-      </div>
-
-      <div class="card emerald mt-3" style="padding:24px 28px;">
-        <div class="kpi-lbl" style="color:#6ee7b7;">Objetivo Kaizen del Trimestre</div>
-        <div style="font-size:20px;font-weight:800;color:#fff;margin-top:6px;line-height:1.35;">
-          Reducir drásticamente el tiempo de I/O Check y diagnóstico en planta, permitiendo a
-          <span class="em">un solo técnico con móvil + portátil</span> validar con <span class="em">100% de trazabilidad</span>
-          cada señal, red y dispositivo — y entregar el acta FAT/SAT al instante.
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== SLIDE 4: LA SOLUCIÓN & ARQUITECTURA ==================== -->
-    <section class="slide" data-title="La Solución">
-      <div class="slide-meta">
-        <div class="brand-mini"><img src="../../assets/signalcopilot-256.png" alt="" /><span>SignalCopilot · Kaizen</span></div>
-        <span>04 · La Solución</span>
-      </div>
-
-      <div class="spacer-head">
-        <span class="pill sky">Arquitectura local</span>
-        <h2 class="mt-2">Una sola herramienta web local, cero instalaciones pesadas</h2>
-        <p class="lead">Corre en tu portátil Windows conectado a la red de máquina y se abre al instante en cualquier móvil o tablet por Wi-Fi local.</p>
-      </div>
-
-      <div class="arch-row">
-        <div class="card sky">
-          <h3>🖧 PLCs y Equipos en Planta</h3>
-          <p>Conexión directa por IP en la misma subred (sin nube ni servidores externos).</p>
-          <div class="mt-2">
-            <span class="badge-chip">Siemens S7 / OPC UA</span>
-            <span class="badge-chip">Omron CIP / OPC UA</span>
-            <span class="badge-chip">Rockwell Logix CIP</span>
-            <span class="badge-chip">AS-Interface (ASi)</span>
-            <span class="badge-chip">IO-Link</span>
-            <span class="badge-chip">ConveyLinx</span>
+      <div class="inner">
+        <span class="pill amber">Eliminación de desperdicios (Muda)</span>
+        <h2>Objetivo Kaizen: centralizar y estandarizar el Commissioning</h2>
+        <p class="lead">Atacamos los 4 desperdicios con mayor impacto directo en el departamento de puesta en marcha.</p>
+        <div class="grid-4" style="margin-top:20px;">
+          <div class="card">
+            <div class="kpi-num" style="color:var(--rose);">Movimiento</div>
+            <div class="kpi-lbl">Paseos innecesarios</div>
+            <p class="card-text" style="margin-top:8px;">Con el móvil por Wi-Fi a pie de máquina validas el sensor, ves su hilo/esquema y haces la foto en el sitio.</p>
+          </div>
+          <div class="card">
+            <div class="kpi-num" style="color:var(--amber);">Esperas</div>
+            <div class="kpi-lbl">Dependencias PC ↔ Campo</div>
+            <p class="card-text" style="margin-top:8px;">Signal Hunter avisa con pitido y pantalla grande en tiempo real. Un técnico solo puede avanzar al doble de ritmo.</p>
+          </div>
+          <div class="card">
+            <div class="kpi-num" style="color:var(--sky);">Defectos</div>
+            <div class="kpi-lbl">Cruces y omisiones</div>
+            <p class="card-text" style="margin-top:8px;">Detector automático de cruces, chequeo NC en reposo, bloqueo de salidas F-DO y detección de IPs duplicadas.</p>
+          </div>
+          <div class="card">
+            <div class="kpi-num" style="color:var(--emerald);">Sobreproceso</div>
+            <div class="kpi-lbl">Doble registro</div>
+            <p class="card-text" style="margin-top:8px;">Lo que marcas durante las pruebas genera directamente el KPI en vivo, el *punch list* y las actas PDF y Excel.</p>
           </div>
         </div>
-
-        <div class="arch-arrow">⇄</div>
-
-        <div class="card amber">
-          <h3>💻 Portátil Windows (Backend Local)</h3>
-          <ul>
-            <li><strong>Drivers reales + Simulador</strong> (<code>MockPLC</code>) para probar antes de ir a planta.</li>
-            <li>Base de datos portable <strong>SQLite por proyecto</strong> (todos los datos se quedan en tu equipo).</li>
-            <li><strong>WebSocket en tiempo real</strong> que sincroniza flancos, estados y seguridad.</li>
-            <li><strong>Selector de tarjeta de red (NIC / USB Wi-Fi)</strong> y <strong>Autodetectar protocolo</strong>.</li>
-          </ul>
-        </div>
-
-        <div class="arch-arrow">⇄</div>
-
-        <div class="card emerald">
-          <h3>📱 PC + Móvil + Tablet (Wi-Fi)</h3>
-          <ul>
-            <li>Acceso en un escaneo mediante <strong>código QR</strong>.</li>
-            <li><strong>Botones grandes táctiles</strong> pensados para campo.</li>
-            <li><strong>Modo claro / oscuro</strong> de alto contraste para nave o exterior.</li>
-            <li><strong>Avisos sonoros</strong> opcionales al detectar cambios.</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="grid-3 mt-3">
-        <div class="card" style="padding:16px 20px;">
-          <div class="kpi-lbl">Sin licencias externas</div>
-          <div class="kpi-sub mt-1">Ejecutable nativo e instalador Windows (<code>SignalCopilot-Setup.exe</code>) con actualización automática.</div>
-        </div>
-        <div class="card" style="padding:16px 20px;">
-          <div class="kpi-lbl">Seguridad incorporada</div>
-          <div class="kpi-sub mt-1">Watchdog automático en salidas DO, bloqueo de forzado en <strong>F-DO Safety</strong> y botón rojo <strong>STOP ALL DO</strong>.</div>
-        </div>
-        <div class="card" style="padding:16px 20px;">
-          <div class="kpi-lbl">Ayuda integrada</div>
-          <div class="kpi-sub mt-1">Guía de conexión por fabricante (<code>?</code>) con los ajustes exactos de TIA Portal, Sysmac y Studio 5000.</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== SLIDE 5: TÁNDEM PC + MÓVIL ==================== -->
-    <section class="slide" data-title="PC + Móvil en Tiempo Real">
-      <div class="slide-meta">
-        <div class="brand-mini"><img src="../../assets/signalcopilot-256.png" alt="" /><span>SignalCopilot · Kaizen</span></div>
-        <span>05 · PC + Móvil en Tiempo Real</span>
-      </div>
-
-      <div class="spacer-head">
-        <span class="pill emerald">Comodidad a pie de máquina</span>
-        <h2 class="mt-2">Lo pruebas en el móvil, se actualiza <span class="em">al instante</span> en el PC</h2>
-        <p class="lead">Escaneas el QR con el móvil, te mueves libremente por la línea y el estado se sincroniza en tiempo real por WebSocket.</p>
-      </div>
-
-      <div class="grid-tandem">
-        <div>
-          <div class="browser-frame">
-            <div class="browser-bar">
-              <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
-              <span style="margin-left:8px;">http://127.0.0.1:8000 — I/O Check · Signal Hunter (PC)</span>
-            </div>
-            <img src="img/kaizen_pc_hunter.png" alt="Signal Hunter en PC (Proyecto Demo)" />
+        <div class="grid-3" style="margin-top:16px;">
+          <div class="card emerald" style="text-align:center;">
+            <div class="kpi-num" style="color:var(--emerald);">−40 %</div>
+            <div class="kpi-lbl">Tiempo estimado de I/O Check</div>
           </div>
-          <div class="img-cap">Vista de oficina / portátil: barra de progreso, visor gigante, notas, símbolos IEC y lista completa</div>
-        </div>
-
-        <div>
-          <div class="phone-frame">
-            <div class="phone-notch"><span></span></div>
-            <img src="img/kaizen_mobile_hunter.png" alt="Signal Hunter en Móvil (Proyecto Demo)" />
+          <div class="card sky" style="text-align:center;">
+            <div class="kpi-num" style="color:var(--sky);">100 %</div>
+            <div class="kpi-lbl">Trazabilidad por señal y foto</div>
           </div>
-          <div class="img-cap">Vista móvil por Wi-Fi: botones táctiles grandes <strong>OK / NOK / CRUCE / Foto</strong></div>
-        </div>
-      </div>
-
-      <div class="grid-3 mt-2">
-        <div class="card emerald" style="padding:13px 16px;">
-          <p><strong>Sincronización instantánea:</strong> marcas OK, NOK, cruce, nota o foto en el móvil y el PC refleja el cambio sin recargar.</p>
-        </div>
-        <div class="card sky" style="padding:13px 16px;">
-          <p><strong>Un solo técnico:</strong> activas un sensor, oyes el pitido de flanco y validas con el pulgar desde la misma máquina.</p>
-        </div>
-        <div class="card amber" style="padding:13px 16px;">
-          <p><strong>Seguridad Deadman:</strong> si el móvil pierde Wi-Fi mientras mantienes una salida DO, el backend la apaga sola.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== SLIDE 6: CONTROL TOTAL Y TRAZABILIDAD ==================== -->
-    <section class="slide" data-title="Control y Trazabilidad">
-      <div class="slide-meta">
-        <div class="brand-mini"><img src="../../assets/signalcopilot-256.png" alt="" /><span>SignalCopilot · Kaizen</span></div>
-        <span>06 · Control de lo Probado</span>
-      </div>
-
-      <div class="spacer-head">
-        <span class="pill amber">Cero señales olvidadas</span>
-        <h2 class="mt-2">Control exacto de qué está probado y qué falta</h2>
-        <p class="lead">Cada entrada, salida y analógica mantiene su historial, estado visual, evidencia fotográfica y notas para el equipo.</p>
-      </div>
-
-      <div class="grid-4">
-        <div class="card">
-          <span class="badge-chip pend">PEND.</span>
-          <h3 class="mt-1">Por probar</h3>
-          <p>Visión clara de todas las señales pendientes con filtros por tipo (<code>DI/DO/AI/AO</code>), red (<code>Cable/ASi/IO-Link/ConveyLinx</code>) y <strong>Safety</strong>.</p>
-        </div>
-        <div class="card emerald">
-          <span class="badge-chip ok">OK</span>
-          <h3 class="mt-1">Verificada</h3>
-          <p>Guardado con fecha/hora y reflejado al instante en el porcentaje de avance del proyecto.</p>
-        </div>
-        <div class="card rose">
-          <span class="badge-chip nok">NOK</span>
-          <h3 class="mt-1">Incidencia</h3>
-          <p>Permite adjuntar <strong>nota rápida + foto desde la cámara del móvil</strong>; pasa directa al <em>punch list</em> del acta.</p>
-        </div>
-        <div class="card amber">
-          <span class="badge-chip warn">CRUCE</span>
-          <h3 class="mt-1">Cables cruzados</h3>
-          <p>Fija una señal con un clic (<strong>Esperar</strong>): si salta otra distinta, avisa y registra el cruce en <strong>ambas</strong> señales.</p>
-        </div>
-      </div>
-
-      <div class="grid-2 mt-3">
-        <div class="card sky">
-          <h3>⚡ Detalles diseñados para el día a día</h3>
-          <ul>
-            <li><strong>Símbolos IEC de un vistazo:</strong> badges visuales <span class="badge-chip nok">-|/|- NC</span> y <span class="badge-chip">-| |- NO</span> para no confundir contactos.</li>
-            <li><strong>Buscador en todas las listas desplegables</strong> (por tag, comentario, <code>%I</code>, número de hilo o nodo ASi).</li>
-            <li><strong>Chequeo NC en reposo:</strong> verifica en un clic que setas, relés de seguridad, térmicos y presostatos estén sanos (<code>1</code>).</li>
-            <li><strong>Analógicas 4–20 mA:</strong> lectura simultánea crudo/ingeniería, rotura de hilo, saturación y prueba <strong>0% / 50% / 100%</strong>.</li>
-          </ul>
-        </div>
-        <div class="card emerald">
-          <h3>🛡 Protección activa en pruebas de campo</h3>
-          <ul>
-            <li><strong>Salidas (DO) seguras:</strong> modo <em>Pulso temporizado</em> o <em>Mantener (Deadman)</em> con auto-apagado.</li>
-            <li><strong>Distinción real Safety (<code>F-DI</code> / <code>F-DO</code>):</strong> filtro dedicado y escudo amarillo visible en cada fila.</li>
-            <li><strong>Bloqueo de forzado en <code>F-DO</code>:</strong> evita accionar por accidente salidas de seguridad (frontend + HTTP 403 en backend).</li>
-            <li><strong>Botón <code>STOP ALL DO</code>:</strong> siempre accesible en la barra superior para corte inmediato.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== SLIDE 7: CERO DOBLE TRABAJO (IMPORTACIÓN + PDF) ==================== -->
-    <section class="slide" data-title="Importación y Esquemas PDF">
-      <div class="slide-meta">
-        <div class="brand-mini"><img src="../../assets/signalcopilot-256.png" alt="" /><span>SignalCopilot · Kaizen</span></div>
-        <span>07 · Importación &amp; Esquemas</span>
-      </div>
-
-      <div class="spacer-head">
-        <span class="pill sky">Aprovecha lo que ya tenemos</span>
-        <h2 class="mt-2">Del Excel y el esquema eléctrico a la app en <span class="sky-t">segundos</span></h2>
-        <p class="lead">Importación inteligente de nuestras plantillas reales y salto directo a la página exacta del esquema PDF.</p>
-      </div>
-
-      <div class="flow">
-        <div class="step">
-          <span class="step-num">01</span>
-          <h4>Importar Proyecto</h4>
-          <p>Lee nuestros libros <code>RESUMEN.xlsm</code>, <strong>TIA Portal</strong>, <strong>Sysmac Studio</strong>, <strong>Studio 5000</strong>, <strong>EPLAN</strong> y <strong>SEE Electrical</strong>.</p>
-        </div>
-        <div class="step">
-          <span class="step-num">02</span>
-          <h4>Cruce Automático</h4>
-          <p>Enriquece señales con nodos <strong>ASi-3/5</strong>, puertos <strong>IO-Link</strong>, <strong>ConveyLinx</strong>, IP del PLC, servos, variadores y equipos de red.</p>
-        </div>
-        <div class="step">
-          <span class="step-num">03</span>
-          <h4>Asociar Esquema PDF</h4>
-          <p>Indexa automáticamente los marcadores del PDF (ej. 500+ páginas, 4.000+ marcadores) por tag, hilo, servo o nodo ASi.</p>
-        </div>
-        <div class="step">
-          <span class="step-num">04</span>
-          <h4>Salto en 1 Clic</h4>
-          <p>Desde cualquier señal, drive o módulo del bastidor, pulsa <strong>Esquema</strong> para abrir la página exacta sin buscar a mano.</p>
-        </div>
-      </div>
-
-      <div class="grid-3 mt-3">
-        <div class="card">
-          <h3>📂 Libros RESUMEN reales</h3>
-          <p>Soporta hojas de E/S, <code>Red Ethernet</code>, <code>Red Campo</code>, <code>IP PROFINET</code>, <code>IO ASI-3/5</code>, <code>IO INTRA</code> y filtrado automático de reservas/hojas ocultas.</p>
-        </div>
-        <div class="card">
-          <h3>🔎 Mapeo inteligente</h3>
-          <p>Detección automática de columnas, lógica <code>NO/NC</code>, señales <code>F-Safety</code> y escalas analógicas (Siemens <code>27648</code>, Omron <code>8000</code>, Rockwell <code>16383</code>).</p>
-        </div>
-        <div class="card">
-          <h3>📄 Visor PDF contextual</h3>
-          <p>Si el proyecto aún no tiene PDF asociado, los botones se ocultan automáticamente para mantener una interfaz limpia.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== SLIDE 8: RED Y CONFIGURACIÓN HARDWARE ==================== -->
-    <section class="slide" data-title="Red y Config. Hardware">
-      <div class="slide-meta">
-        <div class="brand-mini"><img src="../../assets/signalcopilot-256.png" alt="" /><span>SignalCopilot · Kaizen</span></div>
-        <span>08 · Red &amp; Config. Hardware</span>
-      </div>
-
-      <div class="spacer-head">
-        <span class="pill sky">Visibilidad total de máquina</span>
-        <h2 class="mt-2">Comprobador de red y vista de bastidores estilo <span class="sky-t">TIA / Sysmac</span></h2>
-        <p class="lead">Verifica en 1 segundo qué equipos responden por IP/TCP y localiza de un vistazo qué módulo o nodo tiene fallo en rojo.</p>
-      </div>
-
-      <div class="grid-2">
-        <div>
-          <div class="browser-frame">
-            <div class="browser-bar">
-              <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
-              <span style="margin-left:8px;">Diagnóstico → Red / Dispositivos</span>
-            </div>
-            <img src="img/kaizen_network_checker.png" alt="Comprobador de red en Demo" />
+          <div class="card violet" style="text-align:center;">
+            <div class="kpi-num" style="color:var(--violet);">1 clic</div>
+            <div class="kpi-lbl">Generación de Acta FAT PDF/XLSX</div>
           </div>
-          <div class="img-cap">Ping ICMP + puerto TCP en paralelo, selector <strong>NIC / USB Wi-Fi</strong> y <strong>Auto-check (5s)</strong></div>
-        </div>
-
-        <div>
-          <div class="browser-frame">
-            <div class="browser-bar">
-              <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
-              <span style="margin-left:8px;">Diagnóstico → Config. Hardware</span>
-            </div>
-            <img src="img/kaizen_hardware_racks.png" alt="Configuración Hardware en bastidores Demo" />
-          </div>
-          <div class="img-cap">Módulos etiquetados en carril DIN, LEDs en vivo y resaltado <strong style="color:#fb7185">SF rojo</strong> ante fallos</div>
-        </div>
-      </div>
-
-      <div class="grid-3 mt-2">
-        <div class="card" style="padding:12px 16px;">
-          <p><strong>Todos los dispositivos con IP:</strong> PLC, servos, variadores, pasarelas ASi, masters IO-Link, módulos remotos, HMI y switches.</p>
-        </div>
-        <div class="card" style="padding:12px 16px;">
-          <p><strong>Autodetectar protocolo:</strong> escanea <code>:102</code>, <code>:4840</code>, <code>:44818</code> y <code>:80</code> y sugiere el driver correcto en 1 clic.</p>
-        </div>
-        <div class="card" style="padding:12px 16px;">
-          <p><strong>Inspector de módulo:</strong> haz clic en cualquier tarjeta para ver sus errores, avisos y canales en tiempo real.</p>
         </div>
       </div>
     </section>
 
-    <!-- ==================== SLIDE 9: SERVOS, VARIADORES Y AUDITORÍA ==================== -->
-    <section class="slide" data-title="Servos, Variadores y Auditoría">
+    <!-- SLIDE 4: LA SOLUCIÓN (6 PESTAÑAS) -->
+    <section class="slide" data-title="Flujo en 6 Pestañas">
       <div class="slide-meta">
-        <div class="brand-mini"><img src="../../assets/signalcopilot-256.png" alt="" /><span>SignalCopilot · Kaizen</span></div>
-        <span>09 · Servos, Variadores &amp; Auditoría</span>
+        <div class="brand-mini"><img src="../../assets/signalcopilot.ico" alt="" />03 · Arquitectura y Experiencia</div>
+        <div>Flujo en 6 Pestañas</div>
       </div>
-
-      <div class="spacer-head">
-        <span class="pill violet">Más allá del I/O Check</span>
-        <h2 class="mt-2">Asistente de <span style="color:#c4b5fd">Servos / Variadores</span> y auditoría antes de planta</h2>
-        <p class="lead">Ataca los dos mayores cuellos de botella de puesta en marcha: puesta a punto de ejes/drives y errores ocultos de programa.</p>
+      <div class="inner">
+        <span class="pill sky">Diseño orientado a la secuencia real de obra</span>
+        <h2>Una sola app local, 6 fases claras sin perderse</h2>
+        <p class="lead">Backend Python (FastAPI + WebSockets + SQLite portable) y Frontend React responsive accesible desde portátil, tablet y móvil por Wi-Fi.</p>
+        <div class="wf-strip">
+          <div class="wf-tab">
+            <span class="step">FASE 01</span>
+            <span class="name">📁 Proyecto</span>
+            <span class="desc">PLCs, credenciales OPC UA, importador RESUMEN/EPLAN/SEE, auditoría XML, esquemas PDF y backup <b>.zip</b>.</span>
+          </div>
+          <div class="wf-tab">
+            <span class="step">FASE 02</span>
+            <span class="name">🌐 Redes & Hardware</span>
+            <span class="desc">Bastidores PLC, comprobador IP, escáner <b>PROFINET DCP</b> (Set IP/Nombre), <b>EtherCAT</b> y redes ASi/IO-Link.</span>
+          </div>
+          <div class="wf-tab">
+            <span class="step">FASE 03</span>
+            <span class="name">⚡ I/O Check</span>
+            <span class="desc">Signal Hunter guiado, <b>Auto-siguiente</b>, agrupación por zona, salidas seguras (DO), analógicas 4–20 mA y NC/Rebotes.</span>
+          </div>
+          <div class="wf-tab">
+            <span class="step">FASE 04</span>
+            <span class="name">⚙️ Actuadores & Motion</span>
+            <span class="desc">Cilindros SVG con timeout ajustable + asistente de <b>Servos</b> (violeta) y <b>Variadores</b> (azul).</span>
+          </div>
+          <div class="wf-tab">
+            <span class="step">FASE 05</span>
+            <span class="name">🔧 Diagnóstico Online</span>
+            <span class="desc"><b>¿Por qué no arranca?</b> (auto + editable), <b>Watchtable</b> libre y <b>Osciloscopio / Trace</b> 8 canales (10 Hz).</span>
+          </div>
+          <div class="wf-tab">
+            <span class="step">FASE 06</span>
+            <span class="name">📄 Informes FAT</span>
+            <span class="desc">KPIs en vivo, Punch List con fotos, <b>Checklist Pre-Arranque</b> y exportación instantánea PDF y Excel.</span>
+          </div>
+        </div>
+        <div class="grid-3" style="margin-top:16px;">
+          <div class="card sky">
+            <div class="card-title">🖥️ Selector rápido de tarjeta (NIC)</div>
+            <p class="card-text">Cambia en un clic entre Ethernet de máquina y USB Wi-Fi desde la barra superior.</p>
+          </div>
+          <div class="card amber">
+            <div class="card-title">🌗 Modo Claro / Oscuro</div>
+            <p class="card-text">Alto contraste tanto en el interior oscuro del armario como a plena luz en nave.</p>
+          </div>
+          <div class="card emerald">
+            <div class="card-title">🔄 Auto-actualización GitHub</div>
+            <p class="card-text">Instalador Windows que detecta nuevas versiones y descarga el último release en segundo plano.</p>
+          </div>
+        </div>
       </div>
+    </section>
 
-      <div class="grid-split">
-        <div class="card" style="display:flex;flex-direction:column;gap:14px;">
+    <!-- SLIDE 5: SIMULACIÓN INTERACTIVA #1 — PC + MÓVIL EN VIVO -->
+    <section class="slide" data-title="Simulación: PC + Móvil">
+      <div class="slide-meta">
+        <div class="brand-mini"><img src="../../assets/signalcopilot.ico" alt="" />04 · Simulación interactiva #1</div>
+        <div>PC + Móvil sincronizados</div>
+      </div>
+      <div class="inner">
+        <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px;">
           <div>
-            <h3>⚙ Servos &amp; Variadores (Siemens · Omron · Lenze)</h3>
-            <ul>
-              <li><strong>Dimensionado rápido:</strong> relación de inercia, par RMS/pico y aviso de resistencia de frenado (recordando usar la <em>chapa del motor</em>).</li>
-              <li><strong>Checklist de conexionado y Autotune</strong> paso a paso para S200/S210/V90, 1S/G5, G120C, MX2 e i550/Motec.</li>
-              <li><strong>Buscador de fallos y síntomas</strong> (ej. <code>F07900</code>, <code>Err 16.0</code>, vibra, STO, eje cae).</li>
-            </ul>
+            <span class="pill emerald">⚡ Interactivo · Pruébalo ahora</span>
+            <h2>Un día en planta: actúa un sensor y mira cómo se sincroniza</h2>
+            <p class="lead">Pulsa los botones de campo simulados. El <b>móvil</b> y el <b>portátil</b> se actualizan a la vez, detectan cruces y recalculan el avance.</p>
           </div>
-          <div style="border-top:1px solid var(--border);padding-top:14px;">
-            <h3>🧪 Diagnóstico y Auditoría Offline</h3>
-            <ul>
-              <li><strong>Detector de rebotes (<em>chattering</em>)</strong> y <strong>banco de cilindros</strong> (detecta sensores/tubos invertidos).</li>
-              <li><strong>«¿Por qué no arranca?»</strong>: árbol de enclavamientos marcando en rojo el bit que bloquea.</li>
-              <li><strong>Auditoría XML</strong> (TIA Openness / PLCopen Sysmac) contra el Excel eléctrico para cazar dobles salidas y E/S sin usar.</li>
-            </ul>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button class="btn emerald" onclick="simTrigger(0)">Pulsar Seta 59S1 (NC)</button>
+            <button class="btn sky" onclick="simTrigger(1)">Activar Fotocélula B1</button>
+            <button class="btn rose" onclick="simCrossWire()">Simular Cruce B2 ↔ B3</button>
+            <button class="btn" onclick="simReset()">↺ Reiniciar</button>
           </div>
         </div>
 
-        <div>
-          <div class="browser-frame">
-            <div class="browser-bar">
-              <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
-              <span style="margin-left:8px;">Servos / Variadores — Dimensionado de inercia y par</span>
+        <div class="sim-stage">
+          <!-- PC mockup -->
+          <div class="mock-device">
+            <div class="mock-bar">
+              <span>💻 PORTÁTIL (ARMARIO) · 127.0.0.1:8000</span>
+              <span class="mono" style="color:var(--emerald);">● WS SYNC EN VIVO</span>
             </div>
-            <img src="../screenshots/07_servos_dimensionado.png" alt="Asistente de dimensionado de servos y variadores" />
-          </div>
-          <div class="img-cap">Cálculo automático de relación de inercia, márgenes de par y recomendaciones de puesta en marcha</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== SLIDE 10: INFORMES FAT / SAT ==================== -->
-    <section class="slide" data-title="Informes FAT / SAT">
-      <div class="slide-meta">
-        <div class="brand-mini"><img src="../../assets/signalcopilot-256.png" alt="" /><span>SignalCopilot · Kaizen</span></div>
-        <span>10 · Actas FAT / SAT Automáticas</span>
-      </div>
-
-      <div class="spacer-head">
-        <span class="pill emerald">Documentación profesional en 1 clic</span>
-        <h2 class="mt-2">Del último check al <span class="em">acta firmable</span> en segundos</h2>
-        <p class="lead">Todo lo registrado desde el móvil y el PC se compila automáticamente en un informe PDF y Excel listo para cliente o taller.</p>
-      </div>
-
-      <div class="grid-split">
-        <div>
-          <div class="browser-frame">
-            <div class="browser-bar">
-              <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
-              <span style="margin-left:8px;">Informes FAT / SAT — Exportación PDF y Excel</span>
+            <div style="padding:10px 12px; display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--border); background:#0b1222;">
+              <span style="font-size:11px; font-weight:800; color:var(--muted);">PROGRESO I/O CHECK</span>
+              <div class="pbar" style="flex:1;"><div id="simPcBar" style="width:0%; background:var(--emerald);"></div></div>
+              <span id="simPcPct" class="mono" style="font-size:12px; font-weight:900; color:#6ee7b7;">0%</span>
+              <span id="simPcPunch" class="badge nok">0 Incid.</span>
             </div>
-            <img src="../screenshots/12_informes_fat.png" alt="Pantalla de exportación de informes FAT/SAT" />
+            <div id="simPcList"></div>
           </div>
-          <div class="img-cap">Resumen de avance, señales pendientes, incidencias y descarga inmediata en PDF / XLSX</div>
-        </div>
 
-        <div class="card emerald">
-          <h3>📄 Qué incluye cada acta generada</h3>
-          <ul>
-            <li><strong>Porcentaje global verificado</strong> desglosado por tipo (<code>DI</code>, <code>DO</code>, <code>AI</code>, <code>AO</code>) y bus de campo.</li>
-            <li><strong>Estado individual</strong> de cada tag (<code>OK</code> / <code>NOK</code> / <code>CRUCE</code> / <code>PEND.</code>) con fecha y notas.</li>
-            <li><strong>Medidas analógicas</strong> capturadas en la prueba de linealidad (0% / 50% / 100%) y error máximo.</li>
-            <li><strong><em>Punch list</em> de incidencias</strong> con fotos adjuntas listo para entregar a taller eléctrico o programación.</li>
-            <li><strong>Evidencia objetiva</strong> ante cliente final en pruebas FAT y SAT.</li>
-          </ul>
+          <!-- Phone mockup -->
+          <div class="mock-device phone">
+            <div class="mock-bar">
+              <span>📱 MÓVIL (CAMPO WI-FI)</span>
+              <span class="mono" style="color:var(--amber);">Signal Hunter</span>
+            </div>
+            <div id="simPhoneHunter" style="padding:14px; flex:1; display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+              <div style="text-align:center; padding:24px 8px; color:var(--muted); font-size:12px;">
+                <div style="font-size:32px; margin-bottom:6px;">📡</div>
+                Esperando flanco de entrada…<br/>Pulsa uno de los botones de campo de arriba.
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== SLIDE 11: IMPACTO Y BENEFICIOS (ANTES VS DESPUÉS) ==================== -->
-    <section class="slide" data-title="Impacto Antes vs. Después">
+    <!-- SLIDE 6: VÍDEO DEMO #1 — SIGNAL HUNTER -->
+    <section class="slide" data-title="Vídeo: Signal Hunter">
       <div class="slide-meta">
-        <div class="brand-mini"><img src="../../assets/signalcopilot-256.png" alt="" /><span>SignalCopilot · Kaizen</span></div>
-        <span>11 · Impacto Kaizen</span>
+        <div class="brand-mini"><img src="../../assets/signalcopilot.ico" alt="" />05 · Vídeo demo #1</div>
+        <div>I/O Check Guiado</div>
       </div>
-
-      <div class="spacer-head">
-        <span class="pill emerald">Valor para el departamento</span>
-        <h2 class="mt-2">Comparativa <span class="rose-t">Antes</span> vs. <span class="em">Después</span></h2>
-        <p class="lead">Impacto directo en productividad, calidad de entrega, seguridad y comodidad del técnico en campo.</p>
-      </div>
-
-      <table class="cmp">
-        <thead>
-          <tr>
-            <th style="width:22%;">Actividad</th>
-            <th style="width:39%;">Antes (Tradicional)</th>
-            <th style="width:39%;">Después (SignalCopilot)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Chequeo de DI en campo</strong></td>
-            <td class="before">Papel/Excel + 2 personas o viajes continuos al portátil</td>
-            <td class="after">1 técnico con móvil por Wi-Fi + Signal Hunter + pitido sonoro</td>
-          </tr>
-          <tr>
-            <td><strong>Control de avance</strong></td>
-            <td class="before">Hojas tachadas; fácil dejar señales sin probar</td>
-            <td class="after">Sincronización en vivo PC ↔ Móvil y filtros PEND / OK / NOK / CRUCE</td>
-          </tr>
-          <tr>
-            <td><strong>Cruces y contactos NC</strong></td>
-            <td class="before">Detectados tarde, al probar ciclos automáticos</td>
-            <td class="after">Alerta automática de cruce al instante y chequeo NC en 1 clic</td>
-          </tr>
-          <tr>
-            <td><strong>Conectividad de equipos</strong></td>
-            <td class="before">Pings manuales uno a uno desde consola</td>
-            <td class="after">Barrido paralelo ICMP+TCP de toda la red + bastidores con fallos en rojo</td>
-          </tr>
-          <tr>
-            <td><strong>Búsqueda en esquemas</strong></td>
-            <td class="before">Abrir PDF de 500 págs. y buscar hoja por hoja</td>
-            <td class="after">Botón «Esquema» que salta directo a la página del tag, servo o nodo ASi</td>
-          </tr>
-          <tr>
-            <td><strong>Actas FAT / SAT</strong></td>
-            <td class="before">Horas recopilando notas, capturas y fotos a mano</td>
-            <td class="after">Exportación PDF y Excel profesional en 1 clic con punch list</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div class="grid-4 mt-3">
-        <div class="card emerald" style="padding:16px;">
-          <div class="kpi-lbl">Recursos en I/O</div>
-          <div class="kpi-val em">1 pax</div>
-          <div class="kpi-sub">en lugar de 2 para validar entradas</div>
-        </div>
-        <div class="card amber" style="padding:16px;">
-          <div class="kpi-lbl">Trazabilidad</div>
-          <div class="kpi-val accent">100%</div>
-          <div class="kpi-sub">señales con estado, nota y foto</div>
-        </div>
-        <div class="card sky" style="padding:16px;">
-          <div class="kpi-lbl">Informe FAT/SAT</div>
-          <div class="kpi-val sky-t">&lt; 10 s</div>
-          <div class="kpi-sub">generación automática PDF + Excel</div>
-        </div>
-        <div class="card" style="padding:16px;">
-          <div class="kpi-lbl">Coste licencias</div>
-          <div class="kpi-val">0 €</div>
-          <div class="kpi-sub">herramienta interna 100% local</div>
+      <div class="inner">
+        <span class="pill amber">🎬 Grabación real · Proyecto Demo</span>
+        <h2>Signal Hunter guiado, Auto-siguiente y NC & Rebotes</h2>
+        <div class="grid-vid" style="margin-top:14px;">
+          <div class="media-frame">
+            <video id="vid1" src="video/demo_01_signal_hunter.webm" poster="img/kaizen_pc_hunter.png" controls muted loop playsinline></video>
+            <div class="media-cap">
+              <span>Simulador → Flanco DI → Agrupar por zona → NC & Rebotes</span>
+              <span class="mono" style="color:var(--sky);">1280×720 · WebM</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">¿Cómo se usa en el día a día?</div>
+            <ul class="check-list">
+              <li><span class="dot">✓</span><span><b>Referencias PLC visibles:</b> cada fila muestra <span class="mono" style="color:#ddd6fe;">PLC.IN[X]</span> / <span class="mono" style="color:#ddd6fe;">PLC.OUT[X]</span>, dirección, hilo y nodo ASi/IO-Link.</span></li>
+              <li><span class="dot amber">→</span><span><b>Modo Auto-siguiente:</b> al validar una entrada como OK, salta automáticamente a la siguiente pendiente.</span></li>
+              <li><span class="dot sky">▦</span><span><b>Agrupar por zona:</b> divide el cableado por armario o maestro con barra de progreso <span class="mono">X/Y OK</span>.</span></li>
+              <li><span class="dot rose">!</span><span><b>Seguridad real:</b> salidas normales en modo pulso/deadman; las <b>F-DO (Safety)</b> quedan bloqueadas contra forzado accidental.</span></li>
+            </ul>
+            <div style="margin-top:14px;">
+              <button class="btn amber" style="width:100%;" onclick="playVid('vid1')">▶ Reproducir / Pausar demo</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== SLIDE 12: ESTANDARIZACIÓN Y SIGUIENTES PASOS (PDCA) ==================== -->
+    <!-- SLIDE 7: IMPORTACIÓN & MÓVIL REAL -->
+    <section class="slide" data-title="Importación y Móvil">
+      <div class="slide-meta">
+        <div class="brand-mini"><img src="../../assets/signalcopilot.ico" alt="" />06 · Arranque sin picar datos</div>
+        <div>Importación y Esquemas PDF</div>
+      </div>
+      <div class="inner">
+        <span class="pill sky">De Excel/CAD al I/O Check en segundos</span>
+        <h2>Importa el libro RESUMEN y salta directo al esquema PDF</h2>
+        <div class="grid-vid" style="margin-top:14px; align-items:center;">
+          <div class="grid-2" style="gap:14px;">
+            <div class="card">
+              <div class="card-title">📊 Importador inteligente</div>
+              <p class="card-text">Lee hojas de proyectos <b>RESUMEN.xlsm</b>, listados <b>TIA Portal</b>, <b>Sysmac Studio</b>, <b>EPLAN</b> y <b>SEE Electrical</b>, incluyendo ASi, IO-Link, ConveyLinx (<span class="mono">CMT/CYX</span>) y equipos IP.</p>
+            </div>
+            <div class="card">
+              <div class="card-title">📑 Visor PDF indexado</div>
+              <p class="card-text">Indexa automáticamente todos los marcadores del esquema eléctrico. Desde cualquier señal, servo o nodo ASi abres la página exacta con un toque.</p>
+            </div>
+            <div class="card">
+              <div class="card-title">🔀 Orden y filtros rápidos</div>
+              <p class="card-text">Orden ascendente/descendente por <span class="mono">PLC.IN[X]</span>, dirección <span class="mono">%I/%Q</span> o tag, y filtros por <span class="mono">Pend.</span>, <span class="mono">OK</span>, <span class="mono">NOK</span> y <span class="mono">Cruces</span>.</p>
+            </div>
+            <div class="card">
+              <div class="card-title">🔎 Buscador en todo</div>
+              <p class="card-text">Todas las listas desplegables incluyen buscador instantáneo sin saltos de scroll en actualizaciones en vivo.</p>
+            </div>
+          </div>
+          <div class="media-frame" style="max-width:300px; margin:0 auto;">
+            <img src="img/kaizen_mobile_hunter.png" alt="Vista móvil SignalCopilot" class="zoomable" />
+            <div class="media-cap"><span>Vista real móvil · 390×844</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: VÍDEO DEMO #2 — PROFINET DCP + ETHERCAT + HARDWARE -->
+    <section class="slide" data-title="Vídeo: Redes y Hardware">
+      <div class="slide-meta">
+        <div class="brand-mini"><img src="../../assets/signalcopilot.ico" alt="" />07 · Vídeo demo #2</div>
+        <div>PROFINET DCP · EtherCAT · HW</div>
+      </div>
+      <div class="inner">
+        <span class="pill sky">🎬 Grabación real · Escáneres Layer-2</span>
+        <h2>IP Scanner, PROFINET DCP (Set IP/Nombre) y EtherCAT</h2>
+        <div class="grid-vid" style="margin-top:14px;">
+          <div class="media-frame">
+            <video id="vid2" src="video/demo_02_profinet_ethercat.webm" poster="img/kaizen_network_profinet.png" controls muted loop playsinline></video>
+            <div class="media-cap">
+              <span>PROFINET DCP → Config. IP/Nombre → Topología EtherCAT</span>
+              <span class="mono" style="color:var(--sky);">1280×720 · WebM</span>
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div class="media-frame">
+              <img src="img/kaizen_hardware_racks.png" alt="Configuración Hardware PLC" class="zoomable" />
+              <div class="media-cap"><span>Config. Hardware (bastidores y módulos)</span><span>Ampliar</span></div>
+            </div>
+            <div class="card" style="padding:14px;">
+              <div class="card-title">🚨 Diagnóstico automático de red</div>
+              <p class="card-text">Detecta <b>IPs duplicadas</b>, <b>NameOfStation</b> repetidos o vacíos, subredes incoherentes, errores <b>RX/CRC</b> en EtherCAT y permite <b>Parpadear LED</b> físico.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: SIMULACIÓN INTERACTIVA #2 — CILINDRO + ENCLAVAMIENTOS -->
+    <section class="slide" data-title="Simulación: Cilindro y Permisivos">
+      <div class="slide-meta">
+        <div class="brand-mini"><img src="../../assets/signalcopilot.ico" alt="" />08 · Simulación interactiva #2</div>
+        <div>Accionamientos y Permisivos</div>
+      </div>
+      <div class="inner">
+        <span class="pill violet">⚡ Interactivo · Prueba la lógica en directo</span>
+        <h2>Banco de Cilindros Neumáticos y «¿Por qué no arranca?»</h2>
+        <div class="grid-2" style="margin-top:14px;">
+          <!-- Interactive pneumatic cylinder -->
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+              <div class="card-title" style="margin:0;">43QC1 — CIL TOPE (EV 5/2 Biestable)</div>
+              <span id="cylBadge" class="badge ok">RECOGIDO (-)</span>
+            </div>
+            <div style="background:#060b17; border:1px solid var(--border); border-radius:12px; padding:14px;">
+              <svg viewBox="0 0 420 110" style="width:100%; height:115px;">
+                <!-- FC- & FC+ sensors -->
+                <rect id="fcRetBox" x="62" y="14" width="36" height="14" rx="4" fill="#10b981" opacity="0.9"/>
+                <text x="80" y="24" text-anchor="middle" fill="#020617" font-size="8" font-weight="900">FC-</text>
+                <rect id="fcExtBox" x="190" y="14" width="36" height="14" rx="4" fill="#334155"/>
+                <text x="208" y="24" text-anchor="middle" fill="#cbd5e1" font-size="8" font-weight="900">FC+</text>
+                <!-- Cylinder body -->
+                <rect x="44" y="34" width="200" height="52" rx="6" fill="#0f172a" stroke="#64748b" stroke-width="2.5"/>
+                <!-- Piston rod + head (animated via JS translateX) -->
+                <g id="cylPiston" transform="translate(0, 0)">
+                  <rect x="64" y="38" width="18" height="44" rx="3" fill="#f59e0b"/>
+                  <rect x="82" y="53" width="188" height="14" rx="2" fill="#94a3b8"/>
+                  <rect x="270" y="45" width="12" height="30" rx="2" fill="#cbd5e1"/>
+                </g>
+                <!-- Air ports -->
+                <line x1="78" y1="86" x2="78" y2="104" stroke="#38bdf8" stroke-width="3"/>
+                <line x1="210" y1="86" x2="210" y2="104" stroke="#38bdf8" stroke-width="3"/>
+              </svg>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+              <button class="btn amber" onclick="cylExtend()">Pulso + (Avance)</button>
+              <button class="btn sky" onclick="cylRetract()">Pulso − (Retroceso)</button>
+              <button class="btn emerald" onclick="cylCycle()">▶ Ciclo Seguro</button>
+              <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#cbd5e1; margin-left:auto; cursor:pointer;">
+                <input type="checkbox" id="cylInvert" style="accent-color:var(--rose);" />
+                Simular tubos invertidos
+              </label>
+            </div>
+            <div id="cylMsg" class="mono" style="margin-top:10px; font-size:11px; color:var(--muted);">Listo · Timeout configurable: 5.0 s</div>
+          </div>
+
+          <!-- Interactive interlock tree -->
+          <div class="card">
+            <div id="ilkBanner" style="padding:11px 14px; border-radius:11px; border:2px solid #f43f5e; background:rgba(244,63,94,0.16); color:#fecdd3; font-weight:900; font-size:13px; margin-bottom:10px;">
+              ✕ BLOQUEADO (2 condiciones impiden el arranque)
+            </div>
+            <p class="card-text" style="margin-bottom:10px;">Haz clic en cualquier condición para simular su estado (<span class="mono">1 ↔ 0</span>) en vivo:</p>
+            <div id="ilkList" style="display:flex; flex-direction:column; gap:8px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: VÍDEO DEMO #3 — ACTUADORES, SERVOS Y VARIADORES -->
+    <section class="slide" data-title="Vídeo: Motion y Servos">
+      <div class="slide-meta">
+        <div class="brand-mini"><img src="../../assets/signalcopilot.ico" alt="" />09 · Vídeo demo #3</div>
+        <div>Actuadores · Servos · VFDs</div>
+      </div>
+      <div class="inner">
+        <span class="pill violet">🎬 Grabación real · Actuadores & Motion</span>
+        <h2>Cilindros animados, Servos (violeta) y Variadores (azul)</h2>
+        <div class="grid-vid" style="margin-top:14px;">
+          <div class="media-frame">
+            <video id="vid3" src="video/demo_03_cylinder_interlock.webm" poster="img/kaizen_actuators_cylinders.png" controls muted loop playsinline></video>
+            <div class="media-cap">
+              <span>Ciclo seguro cilindro → Servos & Variadores → Enclavamientos</span>
+              <span class="mono" style="color:var(--sky);">1280×720 · WebM</span>
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div class="media-frame">
+              <img src="img/kaizen_drives_servo_vfd.png" alt="Servos violeta y Variadores azul" class="zoomable" />
+              <div class="media-cap"><span>Servos (violeta) vs Variadores (azul) + filtro rápido</span></div>
+            </div>
+            <div class="card violet" style="padding:14px;">
+              <div class="card-title">Asistente Siemens / Omron / Lenze</div>
+              <p class="card-text">Cálculo de inercia/par (recordatorio de leer la <b>chapa del motor</b>), checklists de cableado, guía de autotune y buscador de fallos/síntomas.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 11: DIAGNÓSTICO ONLINE AVANZADO -->
+    <section class="slide" data-title="Diagnóstico Online">
+      <div class="slide-meta">
+        <div class="brand-mini"><img src="../../assets/signalcopilot.ico" alt="" />10 · Herramientas Online</div>
+        <div>Watchtable · Trace · Permisivos</div>
+      </div>
+      <div class="inner">
+        <span class="pill sky">Sin cambiar de programa durante el arranque</span>
+        <h2>Diagnóstico Online completo desde el navegador</h2>
+        <div class="grid-vid" style="margin-top:14px; align-items:center;">
+          <div class="media-frame">
+            <img src="img/kaizen_interlocks_online.png" alt="¿Por qué no arranca? en Proyecto Demo" class="zoomable" />
+            <div class="media-cap"><span>¿Por qué no arranca? · Proyecto Demo</span><span>Ampliar</span></div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div class="card emerald">
+              <div class="card-title">🌳 Permisivos autogenerables y editables</div>
+              <p class="card-text">Detecta automáticamente setas, puertas, EDM y presostatos de cualquier proyecto importado. Permite añadir/quitar condiciones y alternar <span class="mono">1/0</span> en un clic.</p>
+            </div>
+            <div class="card sky">
+              <div class="card-title">👁️ Watchtable libre</div>
+              <p class="card-text">Observa señales del proyecto o variables libres (<span class="mono">BOOL/INT/WORD/REAL</span>) con escritura controlada y bloqueo en salidas <span class="mono">F-DO</span>.</p>
+            </div>
+            <div class="card amber">
+              <div class="card-title">📈 Osciloscopio / Trace (10 Hz)</div>
+              <p class="card-text">Captura hasta 8 canales simultáneos (30 s) en gráficas SVG para cazar microcortes o rebotes y exporta la traza a <b>CSV</b>.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 12: INFORMES FAT / CHECKLIST / BACKUP ZIP -->
+    <section class="slide" data-title="Informes FAT y Backup">
+      <div class="slide-meta">
+        <div class="brand-mini"><img src="../../assets/signalcopilot.ico" alt="" />11 · Cierre documental</div>
+        <div>Informes FAT/SAT</div>
+      </div>
+      <div class="inner">
+        <span class="pill emerald">Entregables listos para cliente y taller</span>
+        <h2>Actas FAT/SAT, Checklist Pre-Arranque y Backup portable .zip</h2>
+        <div class="grid-vid" style="margin-top:14px; align-items:center;">
+          <div class="media-frame">
+            <img src="img/kaizen_reports_checklist.png" alt="Checklist Pre-Arranque" class="zoomable" />
+            <div class="media-cap"><span>Checklist Pre-Arranque (14 puntos editables)</span><span>Ampliar</span></div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div class="card">
+              <div class="card-title">📄 Acta FAT en PDF</div>
+              <p class="card-text">Incluye resumen ejecutivo, porcentaje de avance, tabla de linealidad analógica (0/50/100 %), <i>punch list</i> con fotos adjuntas y sección de Checklist Pre-Arranque.</p>
+            </div>
+            <div class="card">
+              <div class="card-title">📊 Libro Excel (.xlsx)</div>
+              <p class="card-text">Hojas formateadas listas para compartir con taller eléctrico, programación o cliente final (incluida la hoja <i>Checklist Pre-Arranque</i>).</p>
+            </div>
+            <div class="card emerald">
+              <div class="card-title">🗜️ Backup completo .zip</div>
+              <p class="card-text">Exporta/importa un proyecto entero en un solo archivo (base SQLite, señales, estados, actuadores, servos, checklist, fotos y esquemas PDF).</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 13: SIMULACIÓN INTERACTIVA #3 — CALCULADORA ROI KAIZEN -->
+    <section class="slide" data-title="Calculadora Kaizen ROI">
+      <div class="slide-meta">
+        <div class="brand-mini"><img src="../../assets/signalcopilot.ico" alt="" />12 · Simulación interactiva #3</div>
+        <div>Impacto y ROI</div>
+      </div>
+      <div class="inner">
+        <span class="pill amber">⚡ Interactivo · Ajusta los parámetros de tu departamento</span>
+        <h2>Calculadora de Ahorro Kaizen: Antes vs. Después</h2>
+        <div class="grid-2" style="margin-top:16px; align-items:start;">
+          <div class="card">
+            <div class="slider-row">
+              <label><span>Señales promedio por máquina</span><span class="mono" id="lblSig">250</span></label>
+              <input type="range" id="rSig" min="80" max="800" step="10" value="250" oninput="calcRoi()" />
+            </div>
+            <div class="slider-row">
+              <label><span>Proyectos / puestas en marcha al año</span><span class="mono" id="lblProj">12</span></label>
+              <input type="range" id="rProj" min="2" max="40" step="1" value="12" oninput="calcRoi()" />
+            </div>
+            <div class="slider-row">
+              <label><span>Reducción de tiempo con SignalCopilot</span><span class="mono" id="lblSave">40%</span></label>
+              <input type="range" id="rSave" min="20" max="60" step="5" value="40" oninput="calcRoi()" />
+            </div>
+            <div class="slider-row">
+              <label><span>Coste medio hora técnico (€/h)</span><span class="mono" id="lblRate">55 €</span></label>
+              <input type="range" id="rRate" min="35" max="95" step="5" value="55" oninput="calcRoi()" />
+            </div>
+            <p class="card-text" style="margin-top:6px;">Base conservadora: <b>4,0 min/señal</b> (I/O check + cruces + acta FAT manual) + <b>6 h</b> de red/servos/actas por máquina.</p>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="grid-3" style="gap:12px;">
+              <div class="card emerald" style="text-align:center;">
+                <div class="kpi-num" id="outHrsProj" style="color:var(--emerald);">9 h</div>
+                <div class="kpi-lbl">Ahorro / proyecto</div>
+              </div>
+              <div class="card sky" style="text-align:center;">
+                <div class="kpi-num" id="outHrsYear" style="color:var(--sky);">109 h</div>
+                <div class="kpi-lbl">Ahorro / año</div>
+              </div>
+              <div class="card amber" style="text-align:center;">
+                <div class="kpi-num" id="outEurYear" style="color:var(--amber);">5.995 €</div>
+                <div class="kpi-lbl">Impacto anual</div>
+              </div>
+            </div>
+            <div class="card">
+              <div style="font-size:12px; font-weight:800; margin-bottom:8px; display:flex; justify-content:space-between;">
+                <span>Antes (método tradicional)</span>
+                <span class="mono" id="barBeforeLbl" style="color:var(--rose);">22,7 h / máquina</span>
+              </div>
+              <div class="pbar" style="height:18px; margin-bottom:14px;"><div id="barBefore" style="width:100%; background:var(--rose);"></div></div>
+              <div style="font-size:12px; font-weight:800; margin-bottom:8px; display:flex; justify-content:space-between;">
+                <span>Después (con SignalCopilot)</span>
+                <span class="mono" id="barAfterLbl" style="color:var(--emerald);">13,6 h / máquina</span>
+              </div>
+              <div class="pbar" style="height:18px;"><div id="barAfter" style="width:60%; background:var(--emerald);"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 14: ESTANDARIZACIÓN Y PDCA -->
     <section class="slide" data-title="Estandarización y PDCA">
       <div class="slide-meta">
-        <div class="brand-mini"><img src="../../assets/signalcopilot-256.png" alt="" /><span>SignalCopilot · Kaizen</span></div>
-        <span>12 · Estandarización &amp; PDCA</span>
+        <div class="brand-mini"><img src="../../assets/signalcopilot.ico" alt="" />13 · Hoja de ruta</div>
+        <div>Ciclo PDCA y Cierre</div>
       </div>
-
-      <div class="spacer-head">
-        <span class="pill amber">Sostenibilidad y futuro</span>
-        <h2 class="mt-2">Estandarización y próximos pasos (<span class="accent">PDCA</span>)</h2>
-        <p class="lead">Lista para desplegar en todo el departamento de puesta en marcha y seguir evolucionando con feedback real de planta.</p>
-      </div>
-
-      <div class="grid-2">
-        <div class="card emerald">
-          <h3>✔ Ya listo para uso en planta (Act)</h3>
-          <ul>
-            <li><strong>Instalador Windows</strong> (<code>SignalCopilot-Setup.exe</code>) y lanzador con icono propio que abre el navegador automáticamente.</li>
-            <li><strong>Auto-actualización</strong> desde releases del repositorio interno/GitHub para mantener a todo el equipo en la última versión.</li>
-            <li><strong>Guía de ayuda integrada (<code>?</code>)</strong> y manual de usuario completo en español con capturas reales.</li>
-            <li><strong>Licencia interna / propietaria</strong> protegiendo el know-how del departamento (sin copia ni uso comercial externo).</li>
-          </ul>
-        </div>
-        <div class="card sky">
-          <h3>🚀 Siguiente ciclo Kaizen (Plan)</h3>
-          <ul>
-            <li><strong>Medir tiempos reales</strong> en 3–5 máquinas piloto (horas de I/O Check y redacción FAT antes vs. después).</li>
-            <li><strong>Validación masiva en campo</strong> de drivers reales (Siemens S7 / OPC UA, Omron CIP, Rockwell Logix) y feedback de técnicos.</li>
-            <li><strong>Ampliar biblioteca de variadores/servos</strong> con los códigos de fallo y plantillas más frecuentes de nuestras líneas.</li>
-            <li><strong>Estandarizar el uso en el checklist</strong> de salida de taller y entrega FAT/SAT de todos los proyectos.</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="card amber mt-3" style="padding:26px 30px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;">
-        <div>
-          <div class="kpi-lbl" style="color:#fcd34d;">Conclusión</div>
-          <div style="font-size:22px;font-weight:900;color:#fff;margin-top:4px;">
-            Menos tiempo perdido, menos errores en planta y actas más profesionales.
+      <div class="inner">
+        <span class="pill emerald">Mejora continua · Siguiente ciclo</span>
+        <h2>Estandarización en el departamento y próximos pasos</h2>
+        <div class="grid-4" style="margin-top:18px;">
+          <div class="card sky">
+            <div class="card-title">P · Plan</div>
+            <p class="card-text">Centralizar I/O Check, redes (ASi / IO-Link / PROFINET / EtherCAT), servos y actas en una herramienta local sin licencias externas.</p>
           </div>
-          <div class="kpi-sub mt-1">SignalCopilot convierte el portátil y el móvil en el copiloto real de puesta en marcha.</div>
+          <div class="card amber">
+            <div class="card-title">D · Do</div>
+            <p class="card-text">Instalador Windows con auto-actualización desde GitHub. Uso en proyectos reales importando RESUMEN.xlsm y esquemas PDF.</p>
+          </div>
+          <div class="card violet">
+            <div class="card-title">C · Check</div>
+            <p class="card-text">63 tests automáticos backend, verificación E2E en Edge y validación en campo con portátil + móvil por Wi-Fi.</p>
+          </div>
+          <div class="card emerald">
+            <div class="card-title">A · Act</div>
+            <p class="card-text">Siguiente ola: <b>Snapshot de máquina sana</b>, explorador <b>OPC UA</b>, firma digital en acta FAT, modo multi-técnico y bitácora de turno.</p>
+          </div>
         </div>
-        <div style="text-align:right;">
-          <div class="mono" style="font-size:13px;font-weight:800;color:var(--amber);">¡Gracias!</div>
-          <div style="font-size:12px;color:var(--muted);">¿Preguntas o demo en vivo?</div>
+        <div class="card amber" style="margin-top:18px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px;">
+          <div>
+            <div style="font-size:18px; font-weight:900;">Gracias — ¿Dudas o prueba en directo?</div>
+            <div class="card-text">SignalCopilot ya está disponible como instalador local en Windows y accesible en planta desde cualquier móvil o tablet por Wi-Fi.</div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn amber" onclick="goTo(4)">⚡ Ir a Simulación PC+Móvil</button>
+            <button class="btn" onclick="goTo(0)">↺ Volver al inicio</button>
+          </div>
         </div>
       </div>
     </section>
 
-  </main>
+  </div>
 
-  <!-- Floating Navigation Bar -->
-  <nav class="nav-bar" aria-label="Navegación de presentación">
-    <button class="nav-btn" id="prevBtn" type="button">← Anterior</button>
-    <div class="progress-wrap" id="progressWrap" title="Haz clic para saltar">
-      <div class="progress-fill" id="progressFill"></div>
+  <!-- Progress & HUD -->
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  <footer class="hud">
+    <div class="hud-group">
+      <button class="btn" onclick="toggleMenu()">☰ Índice (M)</button>
+      <button class="btn" onclick="toggleFull()">⛶ Pantalla completa (F)</button>
+      <span id="slideTitleHud" style="font-size:12px; color:var(--muted); font-weight:700; margin-left:6px;"></span>
     </div>
-    <span class="slide-counter" id="counter">01 / 12</span>
-    <button class="nav-btn" id="nextBtn" type="button">Siguiente →</button>
-    <button class="nav-btn ghost" id="fsBtn" type="button" title="Pantalla completa (F)">⛶</button>
-    <button class="nav-btn ghost" id="printBtn" type="button" title="Imprimir o guardar como PDF">PDF</button>
-  </nav>
+    <div class="hud-group">
+      <button class="btn" onclick="prev()">← Anterior</button>
+      <span class="counter" id="counter">1 / 14</span>
+      <button class="btn amber" onclick="next()">Siguiente →</button>
+    </div>
+  </footer>
+
+  <!-- Index drawer -->
+  <div class="drawer-bg" id="menuBg" onclick="if(event.target===this) toggleMenu()">
+    <div class="drawer">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="font-size:16px; font-weight:900;">Índice de diapositivas</h3>
+        <button class="btn" onclick="toggleMenu()">✕ Cerrar</button>
+      </div>
+      <div class="drawer-grid" id="drawerGrid"></div>
+    </div>
+  </div>
+
+  <!-- Lightbox -->
+  <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+    <img id="lightboxImg" src="" alt="Ampliación" />
+  </div>
 
   <script>
-    (function () {
-      const slides = Array.from(document.querySelectorAll('.slide'));
-      const total = slides.length;
-      const counter = document.getElementById('counter');
-      const fill = document.getElementById('progressFill');
-      const prevBtn = document.getElementById('prevBtn');
-      const nextBtn = document.getElementById('nextBtn');
-      const fsBtn = document.getElementById('fsBtn');
-      const printBtn = document.getElementById('printBtn');
-      const progressWrap = document.getElementById('progressWrap');
-      let idx = 0;
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    let idx = 0;
 
-      function pad(n) {
-        return String(n).padStart(2, '0');
-      }
-
-      function show(nextIdx) {
-        idx = Math.max(0, Math.min(total - 1, nextIdx));
-        slides.forEach((s, i) => {
-          s.classList.toggle('active', i === idx);
-          s.classList.toggle('prev', i < idx);
+    function updateSlide() {
+      slides.forEach((s, i) => {
+        s.classList.toggle('active', i === idx);
+        s.classList.toggle('prev', i < idx);
+        const vids = s.querySelectorAll('video');
+        vids.forEach((v) => {
+          if (i !== idx) {
+            v.pause();
+          } else {
+            v.currentTime = 0;
+            v.play().catch(() => {});
+          }
         });
-        counter.textContent = `${pad(idx + 1)} / ${pad(total)}`;
-        fill.style.width = `${((idx + 1) / total) * 100}%`;
-        prevBtn.disabled = idx === 0;
-        nextBtn.disabled = idx === total - 1;
-        slides[idx].scrollTop = 0;
+      });
+      document.getElementById('counter').textContent = `${idx + 1} / ${slides.length}`;
+      document.getElementById('slideTitleHud').textContent = slides[idx].dataset.title || '';
+      document.getElementById('progressFill').style.width = `${((idx + 1) / slides.length) * 100}%`;
+      renderDrawer();
+    }
+
+    function goTo(n) { idx = Math.max(0, Math.min(slides.length - 1, n)); updateSlide(); }
+    function next() { if (idx < slides.length - 1) goTo(idx + 1); }
+    function prev() { if (idx > 0) goTo(idx - 1); }
+
+    function toggleMenu() { document.getElementById('menuBg').classList.toggle('open'); }
+    function toggleFull() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    }
+
+    function renderDrawer() {
+      const g = document.getElementById('drawerGrid');
+      g.innerHTML = slides.map((s, i) =>
+        `<button class="drawer-item ${i===idx?'active':''}" onclick="goTo(${i}); toggleMenu();">
+          <span class="n">${String(i+1).padStart(2,'0')}</span>
+          <span>${s.dataset.title || 'Slide'}</span>
+        </button>`
+      ).join('');
+    }
+
+    function playVid(id) {
+      const v = document.getElementById(id);
+      if (!v) return;
+      if (v.paused) v.play().catch(() => {}); else v.pause();
+    }
+
+    // Lightbox for images
+    document.querySelectorAll('img.zoomable').forEach((img) => {
+      img.addEventListener('click', () => {
+        document.getElementById('lightboxImg').src = img.src;
+        document.getElementById('lightbox').classList.add('open');
+      });
+    });
+    function closeLightbox() { document.getElementById('lightbox').classList.remove('open'); }
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+      else if (e.key.toLowerCase() === 'f') toggleFull();
+      else if (e.key.toLowerCase() === 'm') toggleMenu();
+      else if (e.key === 'Escape') { closeLightbox(); document.getElementById('menuBg').classList.remove('open'); }
+    });
+
+    // Optional WebAudio beep for Simulation #1
+    function beep(freq = 880, dur = 0.08) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.frequency.value = freq; g.gain.value = 0.05;
+        o.connect(g); g.connect(ctx.destination);
+        o.start(); o.stop(ctx.currentTime + dur);
+      } catch {}
+    }
+
+    // --- SIMULATION #1: PC + Mobile Live Sync ---
+    const initialSigs = [
+      { tag: 'IN001_59S1', ref: 'PLC.IN[1]', addr: '%I0.0', desc: 'Seta emergencia pupitre (NC)', status: 'PEND', live: true, cross: false },
+      { tag: 'IN002_B1',   ref: 'PLC.IN[2]', addr: '%I0.1', desc: 'Fotocélula presencia caja entrada', status: 'PEND', live: false, cross: false },
+      { tag: 'IN003_B2',   ref: 'PLC.IN[3]', addr: '%I0.2', desc: 'Detector tope delantero (B2)', status: 'PEND', live: false, cross: false },
+      { tag: 'IN004_B3',   ref: 'PLC.IN[4]', addr: '%I0.3', desc: 'Detector tope trasero (B3)', status: 'PEND', live: false, cross: false },
+    ];
+    let simSigs = JSON.parse(JSON.stringify(initialSigs));
+    let huntedIdx = null;
+    let crossAlert = false;
+
+    function renderSim() {
+      const done = simSigs.filter((s) => s.status !== 'PEND').length;
+      const pct = Math.round((done / simSigs.length) * 100);
+      const punch = simSigs.filter((s) => s.status === 'NOK' || s.status === 'CROSS').length;
+      document.getElementById('simPcBar').style.width = `${pct}%`;
+      document.getElementById('simPcPct').textContent = `${pct}%`;
+      document.getElementById('simPcPunch').textContent = `${punch} Incid.`;
+
+      document.getElementById('simPcList').innerHTML = simSigs.map((s, i) => `
+        <div class="sig-row ${i===huntedIdx ? (crossAlert ? 'cross' : 'flash') : ''}">
+          <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+            <span class="led ${s.cross ? 'err' : s.live ? 'on' : ''}"></span>
+            <div style="min-width:0;">
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <b style="color:#fff;">${s.tag}</b>
+                <span class="badge ref">${s.ref}</span>
+                <span class="mono" style="color:var(--sky); font-size:11px;">${s.addr}</span>
+              </div>
+              <div style="font-size:11px; color:var(--muted);">${s.desc}</div>
+            </div>
+          </div>
+          <span class="badge ${s.status==='OK'?'ok':s.status==='NOK'?'nok':s.status==='CROSS'?'cross':'pend'}">${s.status}</span>
+        </div>`).join('');
+
+      const phone = document.getElementById('simPhoneHunter');
+      if (huntedIdx === null) {
+        phone.innerHTML = `<div style="text-align:center; padding:34px 8px; color:var(--muted); font-size:12px;">
+          <div style="font-size:32px; margin-bottom:6px;">📡</div>
+          Esperando flanco de entrada…<br/>Pulsa uno de los botones de campo de arriba.
+        </div>`;
+        return;
       }
+      const s = simSigs[huntedIdx];
+      phone.innerHTML = `
+        <div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+            <span class="badge ${crossAlert ? 'cross' : 'ok'}">${crossAlert ? '⚠ POSIBLE CRUCE' : 'FLANCO DETECTADO'}</span>
+            <span class="badge ref">${s.ref}</span>
+          </div>
+          <div style="font-size:20px; font-weight:900; color:#fff;">${s.tag}</div>
+          <div class="mono" style="font-size:15px; font-weight:900; color:var(--amber);">${s.addr}</div>
+          <div style="font-size:12px; color:#cbd5e1; margin-top:4px;">${s.desc}</div>
+          ${crossAlert ? `<div style="margin-top:8px; padding:8px; border-radius:8px; background:rgba(244,63,94,0.2); border:1px solid #f43f5e; font-size:11px; color:#fecdd3;">Esperabas <b>IN003_B2</b>, pero conmutó <b>IN004_B3</b>.</div>` : ''}
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button class="btn emerald" onclick="simMark('OK')">✓ OK</button>
+          <button class="btn rose" onclick="simMark('NOK')">✕ NOK</button>
+          ${crossAlert ? `<button class="btn amber" style="grid-column:span 2;" onclick="simMark('CROSS')">⚡ Registrar Cruce B2 ↔ B3</button>` : ''}
+        </div>`;
+    }
 
-      prevBtn.addEventListener('click', () => show(idx - 1));
-      nextBtn.addEventListener('click', () => show(idx + 1));
+    function simTrigger(i) {
+      crossAlert = false;
+      huntedIdx = i;
+      simSigs[i].live = !simSigs[i].live;
+      beep(880, 0.08);
+      renderSim();
+    }
+    function simCrossWire() {
+      crossAlert = true;
+      huntedIdx = 3;
+      simSigs[3].live = true;
+      simSigs[3].cross = true;
+      beep(320, 0.16);
+      renderSim();
+    }
+    function simMark(st) {
+      if (huntedIdx === null) return;
+      simSigs[huntedIdx].status = st;
+      if (st === 'CROSS') { simSigs[2].status = 'CROSS'; simSigs[2].cross = true; }
+      beep(st === 'OK' ? 1100 : 420, 0.09);
+      renderSim();
+    }
+    function simReset() {
+      simSigs = JSON.parse(JSON.stringify(initialSigs));
+      huntedIdx = null;
+      crossAlert = false;
+      renderSim();
+    }
 
-      progressWrap.addEventListener('click', (e) => {
-        const rect = progressWrap.getBoundingClientRect();
-        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-        show(Math.min(total - 1, Math.floor(ratio * total)));
-      });
+    // --- SIMULATION #2: Cylinder + Interlocks ---
+    let cylPos = 'RET';
+    let cylTimer = null;
+    function setCylVisual(pos, msg, badgeCls, badgeText) {
+      cylPos = pos;
+      const piston = document.getElementById('cylPiston');
+      const fcRet = document.getElementById('fcRetBox');
+      const fcExt = document.getElementById('fcExtBox');
+      piston.style.transition = 'transform 0.55s cubic-bezier(0.22,1,0.36,1)';
+      piston.setAttribute('transform', `translate(${pos === 'EXT' ? 116 : pos === 'MID' ? 58 : 0}, 0)`);
+      fcRet.setAttribute('fill', pos === 'RET' ? '#10b981' : '#334155');
+      fcExt.setAttribute('fill', pos === 'EXT' ? '#10b981' : '#334155');
+      document.getElementById('cylMsg').textContent = msg;
+      const b = document.getElementById('cylBadge');
+      b.className = `badge ${badgeCls}`;
+      b.textContent = badgeText;
+    }
+    function cylExtend() {
+      const inv = document.getElementById('cylInvert').checked;
+      if (inv) {
+        setCylVisual('RET', '⚠ FALLO: tubos invertidos — se activó FC- al ordenar avance.', 'nok', 'INVERTIDO');
+      } else {
+        setCylVisual('EXT', 'OK · Avance completado en 620 ms (FC+ = 1).', 'ok', 'AVANZADO (+)');
+      }
+    }
+    function cylRetract() {
+      const inv = document.getElementById('cylInvert').checked;
+      if (inv) {
+        setCylVisual('EXT', '⚠ FALLO: tubos invertidos — se activó FC+ al ordenar retroceso.', 'nok', 'INVERTIDO');
+      } else {
+        setCylVisual('RET', 'OK · Retroceso completado en 580 ms (FC- = 1).', 'ok', 'RECOGIDO (-)');
+      }
+    }
+    function cylCycle() {
+      if (cylTimer) clearTimeout(cylTimer);
+      cylExtend();
+      cylTimer = setTimeout(() => { cylRetract(); }, 950);
+    }
 
-      fsBtn.addEventListener('click', () => {
-        if (!document.fullscreenElement) {
-          document.documentElement.requestFullscreen?.().catch(() => {});
-        } else {
-          document.exitFullscreen?.().catch(() => {});
-        }
-      });
+    const ilkState = [
+      { label: 'Seta de emergencia pupitre (NC)', ref: 'PLC.IN[1]', val: true },
+      { label: 'Puerta acceso zona 1 (NC)', ref: 'PLC.IN[12]', val: false },
+      { label: 'Presostato aire principal (NC)', ref: 'PLC.IN[18]', val: true },
+      { label: 'Relé seguridad EDM OK', ref: 'PLC.IN[22]', val: false },
+    ];
+    function renderIlk() {
+      const failing = ilkState.filter((x) => !x.val).length;
+      const banner = document.getElementById('ilkBanner');
+      if (failing === 0) {
+        banner.style.borderColor = '#10b981';
+        banner.style.background = 'rgba(16,185,129,0.16)';
+        banner.style.color = '#a7f3d0';
+        banner.textContent = '✓ PERMISIVOS OK — La máquina puede arrancar';
+      } else {
+        banner.style.borderColor = '#f43f5e';
+        banner.style.background = 'rgba(244,63,94,0.16)';
+        banner.style.color = '#fecdd3';
+        banner.textContent = `✕ BLOQUEADO (${failing} ${failing === 1 ? 'condición impide' : 'condiciones impiden'} el arranque)`;
+      }
+      document.getElementById('ilkList').innerHTML = ilkState.map((it, i) => `
+        <button type="button" class="ilk-item ${it.val ? 'ok' : 'fail'}" onclick="ilkState[${i}].val = !ilkState[${i}].val; renderIlk();">
+          <span style="display:flex; align-items:center; gap:8px;">
+            <span>${it.val ? '✓' : '✕'}</span>
+            <span>${it.label}</span>
+            <span class="badge ref">${it.ref}</span>
+          </span>
+          <span class="mono">${it.val ? '1 / esp. 1' : '0 / esp. 1'}</span>
+        </button>`).join('');
+    }
 
-      printBtn.addEventListener('click', () => window.print());
+    // --- SIMULATION #3: ROI Calculator ---
+    function calcRoi() {
+      const sig = Number(document.getElementById('rSig').value);
+      const proj = Number(document.getElementById('rProj').value);
+      const savePct = Number(document.getElementById('rSave').value);
+      const rate = Number(document.getElementById('rRate').value);
 
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
-          e.preventDefault();
-          show(idx + 1);
-        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-          e.preventDefault();
-          show(idx - 1);
-        } else if (e.key === 'Home') {
-          e.preventDefault();
-          show(0);
-        } else if (e.key === 'End') {
-          e.preventDefault();
-          show(total - 1);
-        } else if (e.key === 'f' || e.key === 'F') {
-          fsBtn.click();
-        }
-      });
+      document.getElementById('lblSig').textContent = sig;
+      document.getElementById('lblProj').textContent = proj;
+      document.getElementById('lblSave').textContent = `${savePct}%`;
+      document.getElementById('lblRate').textContent = `${rate} €`;
 
-      // Touch swipe support for tablet/mobile presenting
-      let touchX = null;
-      document.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
-      document.addEventListener('touchend', (e) => {
-        if (touchX === null) return;
-        const dx = e.changedTouches[0].clientX - touchX;
-        touchX = null;
-        if (Math.abs(dx) > 55) {
-          show(dx < 0 ? idx + 1 : idx - 1);
-        }
-      }, { passive: true });
+      const hrsBefore = (sig * 4.0) / 60 + 6.0;
+      const hrsSavedProj = hrsBefore * (savePct / 100);
+      const hrsAfter = hrsBefore - hrsSavedProj;
+      const hrsYear = hrsSavedProj * proj;
+      const eurYear = Math.round(hrsYear * rate);
 
-      show(0);
-    })();
+      document.getElementById('outHrsProj').textContent = `${hrsSavedProj.toFixed(1).replace('.', ',')} h`;
+      document.getElementById('outHrsYear').textContent = `${Math.round(hrsYear)} h`;
+      document.getElementById('outEurYear').textContent = `${eurYear.toLocaleString('es-ES')} €`;
+      document.getElementById('barBeforeLbl').textContent = `${hrsBefore.toFixed(1).replace('.', ',')} h / máquina`;
+      document.getElementById('barAfterLbl').textContent = `${hrsAfter.toFixed(1).replace('.', ',')} h / máquina`;
+      document.getElementById('barAfter').style.width = `${Math.max(15, 100 - savePct)}%`;
+    }
+
+    renderSim();
+    renderIlk();
+    calcRoi();
+    updateSlide();
   </script>
 </body>
 </html>
