@@ -26,7 +26,8 @@ type SubTab = 'DI' | 'DO' | 'ANALOG';
 export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unknown>) => boolean }) {
   const { activeProjectId, signals, schematics, upsertLocalSignal } = useProjectStore();
   const hasSchematics = schematics.length > 0;
-  const { readings, lastEdge, analogHistory, leases, clientId } = useLiveStore();
+  const { readings, lastEdge, analogHistory, leases, clientId, driverType, connectionMode } =
+    useLiveStore();
   const { expectedDiId, setExpectedDiId, showToast, setMockDrawerOpen, openSchematicViewer } = useUiStore();
 
   const [subTab, setSubTab] = useState<SubTab>('DI');
@@ -320,7 +321,27 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
               onChange={setExpectedDiId}
             />
             <button
-              onClick={() => setMockDrawerOpen(true)}
+              onClick={async () => {
+                if (driverType !== 'mock' || connectionMode === 'disconnected') {
+                  try {
+                    const res = await api.setConnectionMode(activeProjectId, 'simulator');
+                    useLiveStore.getState().applyDriverStatus({
+                      driver_type: res.driver_type,
+                      plc_connected: res.plc_connected,
+                      plc_error: res.plc_error,
+                      can_simulate: res.can_simulate,
+                      connection_mode: res.mode,
+                    });
+                    showToast(
+                      'Simulador interno activado (tu configuración PLC se mantiene guardada)',
+                      'info',
+                    );
+                  } catch (e) {
+                    showToast(`Error activando simulador: ${(e as Error).message}`, 'error');
+                  }
+                }
+                setMockDrawerOpen(true);
+              }}
               className="min-h-[42px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-bold hover:bg-amber-500/20"
             >
               Abrir Simulador

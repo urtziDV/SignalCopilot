@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   Cable,
   Cylinder,
   Gauge,
@@ -15,14 +16,17 @@ import type { MockSimState } from '../../types';
 
 export function MockSimulatorDrawer() {
   const { activeProjectId, signals } = useProjectStore();
-  const { readings } = useLiveStore();
+  const { readings, driverType, connectionMode } = useLiveStore();
   const { mockDrawerOpen, setMockDrawerOpen, showToast } = useUiStore();
 
   const [simState, setSimState] = useState<MockSimState | null>(null);
+  const [activating, setActivating] = useState(false);
   const [cwSource, setCwSource] = useState<number>(0);
   const [cwTarget, setCwTarget] = useState<number>(0);
   const [chatSig, setChatSig] = useState<number>(0);
   const [chatHz, setChatHz] = useState<number>(4);
+
+  const isSimulatorActive = driverType === 'mock' && connectionMode !== 'disconnected';
 
   const diSignals = signals.filter((s) => s.io_type === 'DI');
   const aiSignals = signals.filter((s) => s.io_type === 'AI');
@@ -47,15 +51,19 @@ export function MockSimulatorDrawer() {
       const st = await api.getMockState(activeProjectId);
       setSimState(st);
     } catch {
-      // ignore if not mock
+      setSimState(null);
     }
   };
 
   useEffect(() => {
     if (mockDrawerOpen && activeProjectId) {
-      refreshState();
+      if (isSimulatorActive) {
+        refreshState();
+      } else {
+        setSimState(null);
+      }
     }
-  }, [mockDrawerOpen, activeProjectId]);
+  }, [mockDrawerOpen, activeProjectId, driverType, connectionMode]);
 
   useEffect(() => {
     if (diSignals.length >= 2) {
@@ -67,8 +75,35 @@ export function MockSimulatorDrawer() {
 
   if (!mockDrawerOpen || !activeProjectId) return null;
 
+  const handleActivateSimulator = async () => {
+    setActivating(true);
+    try {
+      const res = await api.setConnectionMode(activeProjectId, 'simulator');
+      useLiveStore.getState().applyDriverStatus({
+        driver_type: res.driver_type,
+        plc_connected: res.plc_connected,
+        plc_error: res.plc_error,
+        can_simulate: res.can_simulate,
+        connection_mode: res.mode,
+      });
+      await refreshState();
+      showToast(
+        'Simulador interno activado (tu configuración PLC se mantiene guardada)',
+        'ok',
+      );
+    } catch (e) {
+      showToast(`Error activando simulador: ${(e as Error).message}`, 'error');
+    } finally {
+      setActivating(false);
+    }
+  };
+
   const handleDI = async (sid: number, action: 'toggle' | 'pulse') => {
-    await api.mockDI(activeProjectId, sid, { action, duration_sec: 0.9 });
+    try {
+      await api.mockDI(activeProjectId, sid, { action, duration_sec: 0.9 });
+    } catch (e) {
+      showToast(`Error simulador: ${(e as Error).message}`, 'error');
+    }
   };
 
   const handleAddCrossWire = async () => {
@@ -76,50 +111,105 @@ export function MockSimulatorDrawer() {
       showToast('Selecciona dos DI distintas para simular cruce', 'warn');
       return;
     }
-    const st = await api.mockSetCrossWire(activeProjectId, cwSource, cwTarget);
-    setSimState(st);
-    showToast('Cruce de cables simulado activo', 'warn');
+    try {
+      const st = await api.mockSetCrossWire(activeProjectId, cwSource, cwTarget);
+      setSimState(st);
+      showToast('Cruce de cables simulado activo', 'warn');
+    } catch (e) {
+      showToast(`Error simulador: ${(e as Error).message}`, 'error');
+    }
   };
 
   const handleClearCrossWire = async (srcId: number) => {
-    const st = await api.mockClearCrossWire(activeProjectId, srcId);
-    setSimState(st);
+    try {
+      const st = await api.mockClearCrossWire(activeProjectId, srcId);
+      setSimState(st);
+    } catch (e) {
+      showToast(`Error simulador: ${(e as Error).message}`, 'error');
+    }
   };
 
   const handleToggleChatter = async (sid: number, enable: boolean) => {
-    const st = await api.mockChattering(activeProjectId, sid, enable, chatHz);
-    setSimState(st);
+    try {
+      const st = await api.mockChattering(activeProjectId, sid, enable, chatHz);
+      setSimState(st);
+    } catch (e) {
+      showToast(`Error simulador: ${(e as Error).message}`, 'error');
+    }
   };
 
   const handleAnalogPreset = async (sid: number, preset: string) => {
-    await api.mockAnalog(activeProjectId, sid, { mode: 'preset', preset });
+    try {
+      await api.mockAnalog(activeProjectId, sid, { mode: 'preset', preset });
+    } catch (e) {
+      showToast(`Error simulador: ${(e as Error).message}`, 'error');
+    }
   };
 
   const handleAnalogSlider = async (sid: number, ma: number) => {
-    await api.mockAnalog(activeProjectId, sid, { mode: 'ma', value: ma });
+    try {
+      await api.mockAnalog(activeProjectId, sid, { mode: 'ma', value: ma });
+    } catch (e) {
+      showToast(`Error simulador: ${(e as Error).message}`, 'error');
+    }
   };
 
   const handleToggleNoise = async () => {
     const next = !(simState?.noise_enabled ?? true);
-    const st = await api.mockNoise(activeProjectId, next);
-    setSimState(st);
+    try {
+      const st = await api.mockNoise(activeProjectId, next);
+      setSimState(st);
+    } catch (e) {
+      showToast(`Error simulador: ${(e as Error).message}`, 'error');
+    }
   };
 
   const handleToggleCylinderInverted = async () => {
     const cyl = simState?.cylinders[0];
     if (!cyl) return;
-    const st = await api.mockCylinder(activeProjectId, {
-      do_extend_id: cyl.do_extend_id,
-      di_retracted_id: cyl.di_retracted_id,
-      di_extended_id: cyl.di_extended_id,
-      travel_time_sec: cyl.travel_time_sec,
-      inverted_sensors: !cyl.inverted_sensors,
-    });
-    setSimState(st);
-    showToast(
-      !cyl.inverted_sensors ? 'Sensores de cilindro INVERTIDOS' : 'Sensores de cilindro normales',
-      !cyl.inverted_sensors ? 'warn' : 'ok',
-    );
+    try {
+      const st = await api.mockCylinder(activeProjectId, {
+        do_extend_id: cyl.do_extend_id,
+        di_retracted_id: cyl.di_retracted_id,
+        di_extended_id: cyl.di_extended_id,
+        travel_time_sec: cyl.travel_time_sec,
+        inverted_sensors: !cyl.inverted_sensors,
+      });
+      setSimState(st);
+      showToast(
+        !cyl.inverted_sensors ? 'Sensores de cilindro INVERTIDOS' : 'Sensores de cilindro normales',
+        !cyl.inverted_sensors ? 'warn' : 'ok',
+      );
+    } catch (e) {
+      showToast(`Error simulador: ${(e as Error).message}`, 'error');
+    }
+  };
+
+  const handleAsiAddrZero = async () => {
+    try {
+      const st = await api.mockAsiAddrZero(activeProjectId, !(simState?.asi_address_zero ?? false));
+      setSimState(st);
+    } catch (e) {
+      showToast(`Error simulador: ${(e as Error).message}`, 'error');
+    }
+  };
+
+  const handleAsiSlave = async (master: string, node: string, status: string) => {
+    try {
+      const st = await api.mockAsiSlave(activeProjectId, master, node, status);
+      setSimState(st);
+    } catch (e) {
+      showToast(`Error simulador: ${(e as Error).message}`, 'error');
+    }
+  };
+
+  const handleIOLinkPort = async (master: string, port: string, status: string) => {
+    try {
+      const st = await api.mockIOLinkPort(activeProjectId, master, port, status);
+      setSimState(st);
+    } catch (e) {
+      showToast(`Error simulador: ${(e as Error).message}`, 'error');
+    }
   };
 
   return (
@@ -141,7 +231,34 @@ export function MockSimulatorDrawer() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-5">
+        {!isSimulatorActive && (
+          <div className="rounded-xl border-2 border-amber-400 bg-amber-950/50 p-3.5 space-y-2.5">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <div className="text-xs font-extrabold uppercase tracking-wide text-amber-200">
+                  {connectionMode === 'disconnected'
+                    ? 'Simulador desconectado'
+                    : `Proyecto en modo PLC real (${driverType.toUpperCase()})`}
+                </div>
+                <p className="text-[11px] text-amber-100/90 leading-snug">
+                  Los botones de simulación solo funcionan con <b>MockPLCDriver</b>. Activa el simulador
+                  interno sin perder tu configuración de PLC guardada.
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={handleActivateSimulator}
+              disabled={activating}
+              className="w-full min-h-[38px] rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 text-xs font-extrabold uppercase tracking-wide"
+            >
+              {activating ? 'Activando simulador...' : 'Activar Simulador interno'}
+            </button>
+          </div>
+        )}
+
         {/* DI Forcing */}
+        <div className={!isSimulatorActive ? 'opacity-50 pointer-events-none select-none space-y-5' : 'space-y-5'}>
         <section>
           <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-400 mb-2">
             <Zap className="h-4 w-4" /> Entradas Digitales (DI)
@@ -335,10 +452,7 @@ export function MockSimulatorDrawer() {
             {asiNodes.length > 0 && (
               <div className="space-y-1.5">
                 <button
-                  onClick={async () => {
-                    const st = await api.mockAsiAddrZero(activeProjectId, !(simState?.asi_address_zero ?? false));
-                    setSimState(st);
-                  }}
+                  onClick={handleAsiAddrZero}
                   className={`w-full min-h-[34px] rounded-lg border text-[11px] font-bold ${
                     simState?.asi_address_zero
                       ? 'border-yellow-400 bg-yellow-500/25 text-yellow-200'
@@ -355,10 +469,7 @@ export function MockSimulatorDrawer() {
                       <span className="font-mono-ind font-bold text-yellow-200">ASi {n.node}</span>
                       <select
                         value={current}
-                        onChange={async (e) => {
-                          const st = await api.mockAsiSlave(activeProjectId, n.master, n.node, e.target.value);
-                          setSimState(st);
-                        }}
+                        onChange={(e) => handleAsiSlave(n.master, n.node, e.target.value)}
                         className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-100"
                       >
                         <option value="OK">OK</option>
@@ -382,10 +493,7 @@ export function MockSimulatorDrawer() {
                       <span className="font-mono-ind font-bold text-cyan-200">IO-Link {p.port}</span>
                       <select
                         value={current}
-                        onChange={async (e) => {
-                          const st = await api.mockIOLinkPort(activeProjectId, p.master, p.port, e.target.value);
-                          setSimState(st);
-                        }}
+                        onChange={(e) => handleIOLinkPort(p.master, p.port, e.target.value)}
                         className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-100"
                       >
                         <option value="OPERATE">OPERATE</option>
@@ -461,6 +569,7 @@ export function MockSimulatorDrawer() {
             );
           })}
         </section>
+        </div>
       </div>
     </aside>
   );
