@@ -209,40 +209,52 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
 
   return (
     <div className="mx-auto max-w-6xl p-3 lg:p-5 space-y-4">
-      {/* Sub-navigation + Search */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
-          {[
-            { id: 'DI' as SubTab, label: 'Signal Hunter (DI)', icon: Radar, count: diSignals.length },
-            { id: 'DO' as SubTab, label: 'Salidas (DO)', icon: Power, count: doSignals.length },
-            { id: 'ANALOG' as SubTab, label: 'Analógicas (AI/AO)', icon: Gauge, count: analogSignals.length },
-          ].map((t) => {
-            const Icon = t.icon;
-            const active = subTab === t.id;
-            return (
-              <button
-                key={t.id}
-                onClick={() => setSubTab(t.id)}
-                className={`min-h-[44px] px-3 sm:px-4 rounded-lg flex items-center gap-2 text-xs sm:text-sm font-bold transition ${
-                  active ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-slate-800'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span className="hidden sm:inline">{t.label}</span>
-                <span className="sm:hidden">{t.id === 'ANALOG' ? 'AI/AO' : t.id}</span>
-                <span
-                  className={`rounded px-1.5 py-0.5 font-mono-ind text-[11px] ${
-                    active ? 'bg-black/20 text-slate-950' : 'bg-slate-800 text-slate-400'
+      {/* Sub-navigation + Search + Filters (2 aligned rows) */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
+            {[
+              { id: 'DI' as SubTab, label: 'Signal Hunter (DI)', icon: Radar, count: diSignals.length },
+              { id: 'DO' as SubTab, label: 'Salidas (DO)', icon: Power, count: doSignals.length },
+              { id: 'ANALOG' as SubTab, label: 'Analógicas (AI/AO)', icon: Gauge, count: analogSignals.length },
+            ].map((t) => {
+              const Icon = t.icon;
+              const active = subTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => setSubTab(t.id)}
+                  className={`min-h-[44px] px-3 sm:px-4 rounded-lg flex items-center gap-2 text-xs sm:text-sm font-bold transition ${
+                    active ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-slate-800'
                   }`}
                 >
-                  {t.count}
-                </span>
-              </button>
-            );
-          })}
+                  <Icon className="h-4 w-4" />
+                  <span className="hidden sm:inline">{t.label}</span>
+                  <span className="sm:hidden">{t.id === 'ANALOG' ? 'AI/AO' : t.id}</span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-mono-ind text-[11px] ${
+                      active ? 'bg-black/20 text-slate-950' : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {t.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative flex-1 min-w-[220px] sm:max-w-sm">
+            <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar tag, %I, ASi, IO-Link, ConveyLinx..."
+              className="w-full h-[54px] rounded-xl border border-slate-800 bg-slate-900 pl-9 pr-3 text-sm text-slate-100 focus:border-amber-500 focus:outline-none"
+            />
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-xl border border-slate-800 bg-slate-900 p-1 gap-0.5">
             {(
               [
@@ -294,15 +306,6 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                 {sf.label}
               </button>
             ))}
-          </div>
-          <div className="relative flex-1 min-w-[180px] max-w-xs">
-            <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar tag, %I, ASi, IO-Link, ConveyLinx..."
-              className="w-full min-h-[44px] rounded-xl border border-slate-800 bg-slate-900 pl-9 pr-3 text-sm text-slate-100 focus:border-amber-500 focus:outline-none"
-            />
           </div>
         </div>
       </div>

@@ -946,8 +946,8 @@ export function DiagnosticsPage() {
             })}
           </div>
 
-          {/* Toolbar */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+          {/* Toolbar (2 aligned rows) */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -997,7 +997,7 @@ export function DiagnosticsPage() {
               </label>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 flex-1 justify-end min-w-[260px]">
+            <div className="flex flex-wrap items-center gap-2">
               <SearchableSelect
                 value={netCatFilter}
                 onChange={(val) => setNetCatFilter(val as 'ALL' | DeviceCategory)}
@@ -1008,12 +1008,11 @@ export function DiagnosticsPage() {
                   ),
                 ]}
                 searchPlaceholder="Categoría..."
-                className="min-w-[175px]"
+                className="w-full sm:w-[210px]"
                 buttonClassName="min-h-[42px] px-3 text-xs font-bold"
-                menuAlign="right"
                 ariaLabel="Filtrar por categoría de dispositivo"
               />
-              <div className="relative flex-1 min-w-[180px] max-w-xs">
+              <div className="relative flex-1 min-w-[200px]">
                 <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   value={netSearch}
