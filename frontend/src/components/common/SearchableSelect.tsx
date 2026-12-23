@@ -76,6 +76,10 @@ export function SearchableSelect({
     });
   }, [options, query]);
 
+  const filteredRef = useRef(filtered);
+  filteredRef.current = filtered;
+  const scrollOnNextRenderRef = useRef(false);
+
   const computeMenuStyle = useCallback((): React.CSSProperties => {
     const btn = triggerRef.current;
     if (!btn) {
@@ -159,13 +163,21 @@ export function SearchableSelect({
 
   useEffect(() => {
     if (open) {
-      const idx = filtered.findIndex((o) => o.value === value);
+      const idx = filteredRef.current.findIndex((o) => o.value === value);
       setActiveIndex(idx >= 0 ? idx : 0);
+      scrollOnNextRenderRef.current = true;
     }
-  }, [open, query, filtered, value]);
+  }, [open, query, value]);
 
   useEffect(() => {
-    if (!open) return;
+    if (open && filtered.length > 0 && activeIndex >= filtered.length) {
+      setActiveIndex(filtered.length - 1);
+    }
+  }, [open, filtered.length, activeIndex]);
+
+  useEffect(() => {
+    if (!open || !scrollOnNextRenderRef.current) return;
+    scrollOnNextRenderRef.current = false;
     const list = listRef.current;
     const el = optionRefs.current[activeIndex];
     if (!list || !el) return;
@@ -195,11 +207,13 @@ export function SearchableSelect({
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (filtered.length > 0) {
+        scrollOnNextRenderRef.current = true;
         setActiveIndex((i) => (i + 1) % filtered.length);
       }
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (filtered.length > 0) {
+        scrollOnNextRenderRef.current = true;
         setActiveIndex((i) => (i - 1 + filtered.length) % filtered.length);
       }
     } else if (e.key === 'Enter') {
