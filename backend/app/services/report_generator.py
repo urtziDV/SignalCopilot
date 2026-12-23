@@ -158,12 +158,126 @@ def _autosize_columns(ws, max_width: int = 44) -> None:
         ws.column_dimensions[get_column_letter(col_idx)].width = min(best, max_width)
 
 
+def _robot_variables(robot: Any) -> list[dict[str, Any]]:
+    try:
+        data = json.loads(getattr(robot, "variables_json", "[]") or "[]")
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def _append_robots_sheets(wb: Workbook, robots: list | None) -> None:
+    if not robots:
+        return
+    ws = wb.create_sheet("Robots")
+    headers = ["Tag", "Nombre", "Marca", "Modelo", "Controlador", "Protocolo", "Host", "Ref. PLC", "Variables", "Notas"]
+    ws.append(headers)
+    _style_header_row(ws, 1, len(headers))
+    for r in robots:
+        ws.append(
+            [
+                r.tag,
+                r.name,
+                (r.brand or "").upper(),
+                r.model,
+                r.controller,
+                r.protocol,
+                r.host,
+                r.plc_ref or "",
+                len(_robot_variables(r)),
+                r.notes or "",
+            ]
+        )
+    ws.freeze_panes = "A2"
+    _autosize_columns(ws)
+
+    ws_v = wb.create_sheet("Robots Variables")
+    v_headers = ["Robot", "Variable", "Rol", "Tipo E/S", "Dirección / NodeId / Tag", "Tipo dato", "Descripción"]
+    ws_v.append(v_headers)
+    _style_header_row(ws_v, 1, len(v_headers))
+    for r in robots:
+        for v in _robot_variables(r):
+            ws_v.append(
+                [
+                    r.tag,
+                    v.get("name", ""),
+                    v.get("role", ""),
+                    v.get("io_direction", ""),
+                    v.get("address", ""),
+                    v.get("data_type", ""),
+                    v.get("description", ""),
+                ]
+            )
+    ws_v.freeze_panes = "A2"
+    _autosize_columns(ws_v)
+
+
+def _append_topology_sheet(wb: Workbook, topology: dict[str, Any] | None) -> None:
+    if not topology:
+        return
+    ws = wb.create_sheet("Topología")
+    ws.append(["TOPOLOGÍA DE RED — LLDP / SNMP"])
+    ws["A1"].font = Font(size=13, bold=True, color="0F172A")
+    ws.append([])
+    ws.append(["Captura", topology.get("scanned_at") or "-"])
+    ws.append(["Simulada", "SÍ" if topology.get("simulated") else "NO"])
+    ws.append(["Interfaz", topology.get("interface") or "-"])
+    ws.append(["Origen", topology.get("source_ip") or "-"])
+    ws.append(["Nodos", len(topology.get("nodes") or [])])
+    ws.append(["Enlaces", len(topology.get("links") or [])])
+    ws.append(["En proyecto", topology.get("matched_count", 0)])
+    ws.append(["No registrados", topology.get("unexpected_count", 0)])
+    ws.append(["No visibles por LLDP/SNMP", topology.get("missing_count", 0)])
+    changes = topology.get("changes") or {}
+    ws.append([])
+    ws.append(["Cambios vs referencia", "Cantidad"])
+    _style_header_row(ws, ws.max_row, 2)
+    ws.append(["Nodos añadidos", len(changes.get("added_nodes") or [])])
+    ws.append(["Nodos eliminados", len(changes.get("removed_nodes") or [])])
+    ws.append(["Enlaces añadidos", len(changes.get("added_links") or [])])
+    ws.append(["Enlaces eliminados", len(changes.get("removed_links") or [])])
+    ws.append([])
+    ws.append(["Nodo", "Nombre", "IP", "MAC", "Tipo", "Categoría", "En proyecto", "Vía"])
+    _style_header_row(ws, ws.max_row, 8)
+    for n in topology.get("nodes") or []:
+        ws.append(
+            [
+                n.get("id", ""),
+                n.get("name", ""),
+                n.get("ip", ""),
+                n.get("mac", ""),
+                n.get("kind", ""),
+                n.get("category", ""),
+                "SÍ" if n.get("in_project") else "NO",
+                n.get("source", ""),
+            ]
+        )
+    ws.append([])
+    ws.append(["Puerto local", "Descripción", "Vecino", "Puerto remoto", "Desc. remota", "Vía"])
+    _style_header_row(ws, ws.max_row, 6)
+    node_names = {n.get("id"): n.get("name") or n.get("ip") or n.get("id") for n in (topology.get("nodes") or [])}
+    for l in topology.get("links") or []:
+        ws.append(
+            [
+                f"{node_names.get(l.get('local_node'), l.get('local_node'))} / {l.get('local_port', '')}",
+                l.get("local_port_desc", ""),
+                node_names.get(l.get("remote_node"), l.get("remote_node")),
+                l.get("remote_port", ""),
+                l.get("remote_port_desc", ""),
+                l.get("discovered_by", ""),
+            ]
+        )
+    _autosize_columns(ws)
+
+
 def generate_fat_excel(
     project: Project,
     signals: list[Signal],
     events: list[CheckEvent],
     checklist: list | None = None,
     drives: list | None = None,
+    robots: list | None = None,
+    topology: dict[str, Any] | None = None,
 ) -> bytes:
     summary = compute_project_summary(project, signals, events)
     wb = Workbook()
@@ -387,6 +501,9 @@ def generate_fat_excel(
         ws_mot.freeze_panes = "A2"
         _autosize_columns(ws_mot)
 
+    _append_robots_sheets(wb, robots)
+    _append_topology_sheet(wb, topology)
+
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -398,6 +515,8 @@ def generate_as_built_excel(
     actuators: list,
     drives: list,
     checklist: list,
+    robots: list | None = None,
+    topology: dict[str, Any] | None = None,
 ) -> bytes:
     """Export a clean As-Built / Field Modifications workbook for EPLAN / SEE Electrical."""
     wb = Workbook()
@@ -519,6 +638,9 @@ def generate_as_built_excel(
     ws_ci.freeze_panes = "A2"
     _autosize_columns(ws_ci)
 
+    _append_robots_sheets(wb, robots)
+    _append_topology_sheet(wb, topology)
+
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -551,6 +673,8 @@ def generate_fat_pdf(
     uploads_dir: Path,
     checklist: list | None = None,
     drives: list | None = None,
+    robots: list | None = None,
+    topology: dict[str, Any] | None = None,
 ) -> bytes:
     summary = compute_project_summary(project, signals, events)
     buf = io.BytesIO()
@@ -852,6 +976,100 @@ def generate_fat_pdf(
             )
         )
         story.append(m_table)
+
+    # Robots
+    if robots:
+        story.append(Paragraph(f"6. Robots ({len(robots)})", section_style))
+        r_rows = [["Tag", "Marca / Modelo", "Protocolo", "Ref. PLC", "Variables", "Notas"]]
+        for r in robots:
+            r_rows.append(
+                [
+                    r.tag,
+                    Paragraph(f"{(r.brand or '').upper()} {r.model or ''}".strip() or "-", cell_style),
+                    r.protocol or "-",
+                    getattr(r, "plc_ref", "") or "-",
+                    str(len(_robot_variables(r))),
+                    Paragraph((r.notes or "-") or "-", cell_style),
+                ]
+            )
+        r_table = Table(
+            r_rows,
+            colWidths=[28 * mm, 65 * mm, 28 * mm, 35 * mm, 20 * mm, 95 * mm],
+            repeatRows=1,
+        )
+        r_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 7.5),
+                    ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#CBD5E1")),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+                ]
+            )
+        )
+        story.append(r_table)
+
+    # Topología de red
+    if topology:
+        story.append(Paragraph("7. Topología de red (LLDP / SNMP)", section_style))
+        t_changes = topology.get("changes") or {}
+        t_summary = (
+            f"Captura: {topology.get('scanned_at') or '-'} &nbsp;|&nbsp; "
+            f"Interfaz: {topology.get('interface') or '-'} &nbsp;|&nbsp; "
+            f"Nodos: {len(topology.get('nodes') or [])} &nbsp;|&nbsp; "
+            f"Enlaces: {len(topology.get('links') or [])} &nbsp;|&nbsp; "
+            f"No registrados: {topology.get('unexpected_count', 0)} &nbsp;|&nbsp; "
+            f"No visibles: {topology.get('missing_count', 0)}"
+        )
+        story.append(Paragraph(t_summary, subtitle_style))
+        if topology.get("simulated"):
+            story.append(Paragraph("<b>Captura simulada</b>", subtitle_style))
+        if t_changes.get("baseline_available"):
+            story.append(
+                Paragraph(
+                    f"Cambios vs referencia: +{len(t_changes.get('added_nodes') or [])} nodos, "
+                    f"-{len(t_changes.get('removed_nodes') or [])} nodos, "
+                    f"+{len(t_changes.get('added_links') or [])} enlaces, "
+                    f"-{len(t_changes.get('removed_links') or [])} enlaces",
+                    subtitle_style,
+                )
+            )
+        t_node_names = {
+            n.get("id"): n.get("name") or n.get("ip") or n.get("id") for n in (topology.get("nodes") or [])
+        }
+        t_rows = [["Origen", "Puerto local", "Vecino", "Puerto remoto", "Vía"]]
+        for l in (topology.get("links") or [])[:80]:
+            t_rows.append(
+                [
+                    Paragraph(str(t_node_names.get(l.get("local_node"), l.get("local_node") or "-")), cell_style),
+                    Paragraph(str(l.get("local_port") or "-"), cell_style),
+                    Paragraph(str(t_node_names.get(l.get("remote_node"), l.get("remote_node") or "-")), cell_style),
+                    Paragraph(str(l.get("remote_port") or "-"), cell_style),
+                    str(l.get("discovered_by") or "-"),
+                ]
+            )
+        if len(t_rows) == 1:
+            t_rows.append(["-", "-", "-", "-", "-"])
+        t_table = Table(
+            t_rows,
+            colWidths=[70 * mm, 35 * mm, 80 * mm, 40 * mm, 28 * mm],
+            repeatRows=1,
+        )
+        t_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 7.5),
+                    ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#CBD5E1")),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+                ]
+            )
+        )
+        story.append(t_table)
 
     story.append(Spacer(1, 8 * mm))
     sig_table = Table(

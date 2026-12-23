@@ -280,30 +280,61 @@ def _driver_lib_available(driver_type: str) -> bool:
     return False
 
 
+class ConnectionTestRequest(BaseModel):
+    driver_type: str | None = None
+    vendor: str | None = None
+    host: str | None = None
+    port: int | None = None
+    rack: int | None = None
+    slot: int | None = None
+    endpoint_url: str | None = None
+    username: str | None = None
+    password: str | None = None
+
+
 @router.post("/projects/{project_id}/connection/test")
-async def test_project_connection(project_id: int, db: AsyncSession = Depends(get_db)) -> dict:
+async def test_project_connection(
+    project_id: int,
+    payload: ConnectionTestRequest | None = None,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
     project = await db.get(Project, project_id)
     if project is None:
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
     res = await db.execute(select(PLCConnection).where(PLCConnection.project_id == project_id))
     conn = res.scalars().first()
-    driver_type = conn.driver_type if conn else "mock"
-    vendor = conn.vendor if conn else "siemens"
+    # Test the values currently shown in the connection form (fall back to the saved connection).
+    driver_type = (payload.driver_type if payload and payload.driver_type else (conn.driver_type if conn else "mock")) or "mock"
+    vendor = (payload.vendor if payload and payload.vendor else (conn.vendor if conn else "siemens")) or "siemens"
+    host = (payload.host if payload and payload.host is not None else (conn.host if conn else "127.0.0.1")) or ""
+    port = payload.port if payload and payload.port is not None else (conn.port if conn else 102)
+    rack = payload.rack if payload and payload.rack is not None else (conn.rack if conn else 0)
+    slot = payload.slot if payload and payload.slot is not None else (conn.slot if conn else 1)
+    endpoint_url = payload.endpoint_url if payload and payload.endpoint_url is not None else (conn.endpoint_url if conn else "")
+    username = payload.username if payload and payload.username is not None else (conn.username if conn else "")
+    password = payload.password if payload and payload.password is not None else (conn.password if conn else "")
     lib_ok = _driver_lib_available(driver_type)
 
     if driver_type == "mock":
         tcp = {"reachable": True, "host": "127.0.0.1", "port": 0, "latency_ms": 0.5, "error": None}
     else:
-        host, port = extract_host_port(
-            conn.host if conn else "127.0.0.1",
-            conn.port if conn else 102,
-            conn.endpoint_url if conn else "",
-            driver_type,
-        )
+        host, port = extract_host_port(host, port, endpoint_url or "", driver_type)
         tcp = await check_tcp_port(host, port, timeout_sec=2.0)
 
-    rt = await registry.ensure_runtime(project_id, db)
-    h = rt.driver.health()
+    h = await registry.probe_connection(
+        project_id,
+        {
+            "driver_type": driver_type,
+            "vendor": vendor,
+            "host": host,
+            "port": port,
+            "rack": rack,
+            "slot": slot,
+            "endpoint_url": endpoint_url,
+            "username": username,
+            "password": password,
+        },
+    )
     return {
         "driver_type": driver_type,
         "vendor": vendor,

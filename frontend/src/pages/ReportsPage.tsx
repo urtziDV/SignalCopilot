@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { ClipboardCheck, Download, FileSpreadsheet, FileText, RefreshCw, AlertTriangle } from 'lucide-react';
 import { api } from '../api/client';
+import { useI18n } from '../i18n';
 import { IOTypeBadge, StatusBadge } from '../components/common/StatusBadge';
 import { ChecklistPanel } from '../components/reports/ChecklistPanel';
 import { type ReportsSubTab, useProjectStore } from '../store/stores';
 import type { ProjectSummary } from '../types';
 
 export function ReportsPage() {
+  const { t } = useI18n();
   const { activeProjectId } = useProjectStore();
   const [subTab, setSubTab] = useState<ReportsSubTab>('summary');
   const [summary, setSummary] = useState<ProjectSummary | null>(null);
@@ -29,7 +31,7 @@ export function ReportsPage() {
   if (!activeProjectId) {
     return (
       <div className="mx-auto max-w-3xl p-8 text-center text-slate-400">
-        Selecciona un proyecto para ver el resumen FAT y exportar actas.
+        {t('reports.selectProject')}
       </div>
     );
   }
@@ -38,7 +40,7 @@ export function ReportsPage() {
     <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-white">Informes FAT / SAT & Punch List</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-white">{t('reports.title')}</h1>
           <p className="text-sm text-slate-400">
             Resumen ejecutivo de verificación de señales, valores analógicos y listado de incidencias para taller.
           </p>
@@ -56,7 +58,7 @@ export function ReportsPage() {
             className="min-h-[46px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center gap-2"
           >
             <FileSpreadsheet className="h-5 w-5" />
-            Exportar Excel (.xlsx)
+            {t('reports.exportExcel')}
           </a>
           <a
             href={api.asBuiltExcelUrl(activeProjectId)}
@@ -78,8 +80,8 @@ export function ReportsPage() {
 
       <div className="inline-flex flex-wrap rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
         {[
-          { id: 'summary' as ReportsSubTab, label: 'Resumen & Punch List', icon: FileText },
-          { id: 'checklist' as ReportsSubTab, label: 'Checklist Pre-Arranque', icon: ClipboardCheck },
+          { id: 'summary' as ReportsSubTab, label: t('reports.tab.summary'), icon: FileText },
+          { id: 'checklist' as ReportsSubTab, label: t('reports.tab.checklist'), icon: ClipboardCheck },
         ].map((t) => {
           const Icon = t.icon;
           const active = subTab === t.id;

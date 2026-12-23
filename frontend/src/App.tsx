@@ -13,12 +13,16 @@ import { applyThemeToDocument, useProjectStore, useUiStore } from './store/store
 
 export function App() {
   const { activeProjectId, fetchProjects } = useProjectStore();
-  const { activeTab, theme, qrModalOpen, setQrModalOpen, helpModalOpen, setHelpModalOpen, toast, clearToast } = useUiStore();
+  const { activeTab, theme, language, qrModalOpen, setQrModalOpen, helpModalOpen, setHelpModalOpen, toast, clearToast } = useUiStore();
   const { sendMessage } = useLiveSocket(activeProjectId);
 
   useEffect(() => {
     applyThemeToDocument(theme);
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   useEffect(() => {
     fetchProjects();

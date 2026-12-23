@@ -36,3 +36,6 @@ Thumbs.db
 # Compiled Windows launcher & installer outputs
 SignalCopilot.exe
 release/
+
+# temporary test data dirs
+signalcopilot-tests-*/

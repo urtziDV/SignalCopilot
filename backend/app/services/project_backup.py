@@ -140,6 +140,7 @@ async def export_project_zip(db: AsyncSession, project_id: int) -> tuple[str, by
         manifest: dict[str, Any] = {
             "format_version": BACKUP_FORMAT_VERSION,
             "exported_at": datetime.now(timezone.utc).isoformat(),
+            "credentials_omitted": True,
             "project": {
                 "name": proj.name,
                 "description": proj.description,
@@ -156,8 +157,7 @@ async def export_project_zip(db: AsyncSession, project_id: int) -> tuple[str, by
                     "rack": c.rack,
                     "slot": c.slot,
                     "endpoint_url": c.endpoint_url,
-                    "username": c.username,
-                    "password": c.password,
+                    # Credentials are intentionally not exported in project backups.
                     "is_active": bool(c.is_active),
                     "config_json": c.config_json,
                 }
@@ -264,8 +264,7 @@ async def export_project_zip(db: AsyncSession, project_id: int) -> tuple[str, by
                     "host": r.host,
                     "port": r.port,
                     "endpoint_url": r.endpoint_url,
-                    "username": r.username,
-                    "password": r.password,
+                    # Credentials are intentionally not exported in project backups.
                     "plc_ref": r.plc_ref,
                     "notes": r.notes,
                     "variables_json": r.variables_json,

@@ -1,10 +1,18 @@
 import asyncio
+import io
+import json
+import zipfile
 from types import SimpleNamespace
+
+from fastapi.testclient import TestClient
+from openpyxl import load_workbook
 
 from app.services.network_topology import _ber_oid, _decode_oid, _diff_snapshots, _read_tlv, parse_lldp_frame
 from app.services.robot_backup_importer import parse_robot_backup
 from app.services.robot_reader import read_robot_live
 from app.services.robot_templates import suggest_role
+from app.main import app
+from app.drivers.registry import registry
 
 
 class FakeSignal:
@@ -204,3 +212,96 @@ def test_topology_diff_detects_changes():
     assert [n["id"] for n in changes["removed_nodes"]] == ["b"]
     assert len(changes["added_links"]) == 1
     assert len(changes["removed_links"]) == 0
+
+
+def test_reports_robots_topology_and_backup_privacy():
+    try:
+        with TestClient(app) as client:
+            demo = client.post("/api/projects/demo")
+            assert demo.status_code == 200
+            pid = demo.json()["id"]
+
+            robot = client.post(
+                f"/api/projects/{pid}/robots",
+                json={
+                    "tag": "R1",
+                    "name": "Robot demo",
+                    "brand": "kawasaki",
+                    "protocol": "ethernet_ip",
+                    "host": "10.0.0.5",
+                    "port": 44818,
+                    "username": "robot-user",
+                    "password": "robot-pass",
+                    "variables": [
+                        {"name": "i_motor_on", "role": "servo_on", "io_direction": "DI", "address": "$IN[1065]", "data_type": "BOOL", "description": "Motor ON"}
+                    ],
+                },
+            )
+            assert robot.status_code == 201, robot.text
+            assert robot.json()["protocol"] == "ethernet_ip"
+
+            # Test connection uses the values sent in the request, not the saved connection.
+            probe = client.post(
+                f"/api/projects/{pid}/connection/test",
+                json={"driver_type": "mock", "vendor": "siemens", "host": "127.0.0.1", "port": 102},
+            )
+            assert probe.status_code == 200, probe.text
+            assert probe.json()["driver_type"] == "mock"
+            assert probe.json()["driver_health"]["connected"] is True
+
+            topo = client.post(f"/api/projects/{pid}/network/topology/scan", json={"simulate": True})
+            assert topo.status_code == 200, topo.text
+            assert topo.json()["simulated"] is True
+
+            # FAT Excel now contains robots and topology sheets.
+            xlsx = client.get(f"/api/projects/{pid}/reports/excel")
+            assert xlsx.status_code == 200
+            wb = load_workbook(io.BytesIO(xlsx.content))
+            assert "Robots" in wb.sheetnames
+            assert "Robots Variables" in wb.sheetnames
+            assert "Topología" in wb.sheetnames
+            ws_robots = wb["Robots"]
+            rows = list(ws_robots.iter_rows(values_only=True))
+            assert any(row and row[0] == "R1" for row in rows)
+
+            # PDF still renders with the new sections.
+            pdf = client.get(f"/api/projects/{pid}/reports/pdf")
+            assert pdf.status_code == 200
+            assert pdf.content.startswith(b"%PDF")
+
+            # Backup excludes credentials but keeps robots.
+            exp = client.get(f"/api/projects/{pid}/export-zip")
+            assert exp.status_code == 200
+            zf = zipfile.ZipFile(io.BytesIO(exp.content))
+            manifest = json.loads(zf.read("manifest.json"))
+            assert manifest.get("credentials_omitted") is True
+            assert manifest["robots"][0]["tag"] == "R1"
+            assert "username" not in manifest["robots"][0]
+            assert "password" not in manifest["robots"][0]
+            for conn in manifest.get("connections", []):
+                assert "username" not in conn
+                assert "password" not in conn
+    finally:
+        asyncio.run(registry.shutdown_all())
+
+
+def test_wiring_check_endpoint_runs_with_mock_driver():
+    try:
+        with TestClient(app) as client:
+            demo = client.post("/api/projects/demo")
+            assert demo.status_code == 200
+            pid = demo.json()["id"]
+            sigs = client.get(f"/api/projects/{pid}/signals").json()
+            do_sig = next(s for s in sigs if s["io_type"] == "DO" and not s.get("is_safety"))
+            di_sig = next(s for s in sigs if s["io_type"] == "DI")
+            res = client.post(
+                f"/api/projects/{pid}/wiring-check/run",
+                json={"pairs": [{"do_signal_id": do_sig["id"], "di_signal_id": di_sig["id"]}], "pulse_ms": 300},
+            )
+            assert res.status_code == 200, res.text
+            body = res.json()
+            assert len(body["results"]) == 1
+            assert body["results"][0]["do_signal_id"] == do_sig["id"]
+            assert body["results"][0]["status"] in ("OK", "NOK", "ALREADY_ON", "ERROR")
+    finally:
+        asyncio.run(registry.shutdown_all())

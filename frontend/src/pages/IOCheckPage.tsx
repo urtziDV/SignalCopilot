@@ -23,6 +23,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { useI18n } from '../i18n';
 import { ExpectedSignalPicker } from '../components/common/ExpectedSignalPicker';
 import { SearchableSelect } from '../components/common/SearchableSelect';
 import { BusBadge, NormalStateBadge, SafetyBadge, StatusBadge } from '../components/common/StatusBadge';
@@ -51,14 +52,24 @@ function PlcRefBadge({
   large?: boolean;
 }) {
   const hasState = active !== null && active !== undefined;
-  const tone = !hasState
-    ? 'border-violet-500/40 bg-violet-500/15 text-violet-300'
-    : active
-      ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-300'
-      : 'border-slate-600 bg-slate-800 text-slate-400';
+  const expectsIoState = /^PLC\.(IN|OUT)\[/i.test(plcRef);
+  const unavailable = !hasState && expectsIoState;
+  const tone = unavailable
+    ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+    : !hasState
+      ? 'border-violet-500/40 bg-violet-500/15 text-violet-300'
+      : active
+        ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-300'
+        : 'border-slate-600 bg-slate-800 text-slate-400';
   return (
     <span
-      title={hasState ? `${plcRef}: ${active ? 'ON' : 'OFF'} en el PLC` : `${plcRef} (estado PLC no disponible)`}
+      title={
+        hasState
+          ? `${plcRef}: ${active ? 'ON' : 'OFF'} en el PLC`
+          : unavailable
+            ? `${plcRef}: estado PLC no disponible (requiere el servidor OPC UA del PLC en :4840 o driver OPC UA)`
+            : `${plcRef} (estado PLC no disponible)`
+      }
       className={`inline-flex items-center gap-1 rounded${large ? '-lg px-2.5' : ' px-1.5'} border py-0.5 font-mono-ind ${
         large ? 'text-base' : 'text-[10px]'
       } font-extrabold ${tone}`}
@@ -72,6 +83,12 @@ function PlcRefBadge({
             }`}
           />
           <span>{active ? 'ON' : 'OFF'}</span>
+        </>
+      )}
+      {unavailable && (
+        <>
+          <span className={`inline-block rounded-full bg-amber-400/70 ${large ? 'h-2 w-2' : 'h-1.5 w-1.5'}`} />
+          <span>—</span>
         </>
       )}
     </span>
@@ -136,6 +153,7 @@ function sortSignals(list: Signal[], sortBy: SortField, sortDir: SortDir): Signa
 }
 
 export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unknown>) => boolean }) {
+  const { t } = useI18n();
   const { activeProjectId, signals, schematics, upsertLocalSignal } = useProjectStore();
   const hasSchematics = schematics.length > 0;
   const { readings, lastEdge, clearLastEdge, analogHistory, leases, peers, clientId, driverType, connectionMode } =
@@ -228,7 +246,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
   if (!activeProjectId) {
     return (
       <div className="mx-auto max-w-3xl p-8 text-center text-slate-400">
-        Carga o selecciona un proyecto en <b>Proyectos</b> para iniciar el I/O Check.
+        {t('iocheck.selectProject')}
       </div>
     );
   }

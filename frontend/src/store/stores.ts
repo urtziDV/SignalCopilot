@@ -13,8 +13,8 @@ import type {
 export type AppTab = 'projects' | 'network_hw' | 'iocheck' | 'motion' | 'diagnostics' | 'reports';
 export type ProjectSubTab = 'list' | 'import' | 'audit';
 export type NetworkSubTab = 'hardware' | 'network' | 'scanner' | 'topology' | 'fieldbus';
-export type MotionSubTab = 'actuators' | 'motors' | 'drives' | 'robots';
-export type DiagOnlineSubTab = 'interlocks' | 'watch' | 'trace' | 'opcua' | 'nc_chatter';
+export type MotionSubTab = 'actuators' | 'motors' | 'drives' | 'robots' | 'handshake';
+export type DiagOnlineSubTab = 'interlocks' | 'watch' | 'trace' | 'opcua' | 'nc_chatter' | 'wiring';
 export type ReportsSubTab = 'summary' | 'checklist';
 
 interface ProjectState {
@@ -286,6 +286,16 @@ function loadInitialTheme(): AppTheme {
   }
 }
 
+export type AppLanguage = 'es' | 'en';
+
+export function loadInitialLanguage(): AppLanguage {
+  try {
+    return window.localStorage.getItem('signalcopilot_language') === 'en' ? 'en' : 'es';
+  } catch {
+    return 'es';
+  }
+}
+
 export function applyThemeToDocument(theme: AppTheme): void {
   const root = document.documentElement;
   root.classList.toggle('light', theme === 'light');
@@ -321,6 +331,7 @@ interface UiState {
   reportsSubTab: ReportsSubTab;
   technicianName: string;
   theme: AppTheme;
+  language: AppLanguage;
   soundEnabled: boolean;
   mockDrawerOpen: boolean;
   qrModalOpen: boolean;
@@ -338,6 +349,7 @@ interface UiState {
   setTechnicianName: (name: string) => void;
   setTheme: (theme: AppTheme) => void;
   toggleTheme: () => void;
+  setLanguage: (language: AppLanguage) => void;
   setSoundEnabled: (val: boolean) => void;
   setMockDrawerOpen: (val: boolean) => void;
   setQrModalOpen: (val: boolean) => void;
@@ -359,6 +371,7 @@ export const useUiStore = create<UiState>((set) => ({
   reportsSubTab: 'summary',
   technicianName: loadInitialTechnician(),
   theme: loadInitialTheme(),
+  language: loadInitialLanguage(),
   soundEnabled: true,
   mockDrawerOpen: false,
   qrModalOpen: false,
@@ -402,6 +415,15 @@ export const useUiStore = create<UiState>((set) => ({
       applyThemeToDocument(next);
       return { theme: next };
     }),
+  setLanguage: (language) => {
+    try {
+      window.localStorage.setItem('signalcopilot_language', language);
+    } catch {
+      // Ignore storage errors
+    }
+    document.documentElement.lang = language;
+    set({ language });
+  },
   setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
   setMockDrawerOpen: (mockDrawerOpen) => set({ mockDrawerOpen }),
   setQrModalOpen: (qrModalOpen) => set({ qrModalOpen }),

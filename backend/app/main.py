@@ -42,6 +42,12 @@ async def lifespan(_app: FastAPI):
     finally:
         if update_task and not update_task.done():
             update_task.cancel()
+        try:
+            from app.services.robot_reader import close_all_robot_sessions
+
+            await close_all_robot_sessions()
+        except Exception:
+            pass
         await registry.shutdown_all()
 
 

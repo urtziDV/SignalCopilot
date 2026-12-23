@@ -1345,6 +1345,121 @@ namespace SignalCopilotSetup
             worker.Start();
         }
 
+        private bool ConfirmFromWorker(string message, string title)
+        {
+            if (InvokeRequired)
+            {
+                bool answer = false;
+                Invoke(new Action(delegate
+                {
+                    answer = MessageBox.Show(this, message, title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+                }));
+                return answer;
+            }
+            return MessageBox.Show(this, message, title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+        }
+
+        private bool StopRunningApp(string targetDir)
+        {
+            List<Process> targets = new List<Process>();
+            foreach (Process p in Process.GetProcessesByName("SignalCopilot"))
+            {
+                targets.Add(p);
+            }
+            foreach (string procName in new string[] { "python", "pythonw" })
+            {
+                foreach (Process p in Process.GetProcessesByName(procName))
+                {
+                    try
+                    {
+                        string exe = p.MainModule.FileName;
+                        if (!string.IsNullOrEmpty(exe) && exe.StartsWith(targetDir, StringComparison.OrdinalIgnoreCase))
+                            targets.Add(p);
+                    }
+                    catch { }
+                }
+            }
+            if (targets.Count == 0) return true;
+
+            if (!ConfirmFromWorker(
+                "SignalCopilot está en ejecución. Para actualizar hay que cerrarlo.\n\n¿Cerrar SignalCopilot y continuar con la instalación?",
+                "SignalCopilot — Aplicación en ejecución"))
+                return false;
+
+            foreach (Process p in targets)
+            {
+                try
+                {
+                    p.Kill();
+                    if (!p.WaitForExit(5000)) Log("No se pudo esperar al cierre de " + p.ProcessName);
+                }
+                catch (Exception ex)
+                {
+                    Log("No se pudo cerrar " + p.ProcessName + ": " + ex.Message);
+                }
+            }
+            Thread.Sleep(800);
+            // If a launcher/backend survived, report it instead of failing later with "access denied".
+            foreach (Process p in Process.GetProcessesByName("SignalCopilot"))
+            {
+                try
+                {
+                    string exe = p.MainModule.FileName;
+                    if (!string.IsNullOrEmpty(exe) && exe.StartsWith(targetDir, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Log("SignalCopilot sigue en ejecución después de intentar cerrarlo");
+                        return false;
+                    }
+                }
+                catch { }
+            }
+            return true;
+        }
+
+        private string EnsurePythonInstalled(out string version)
+        {
+            string pythonExe = FindPython(out version);
+            if (!string.IsNullOrEmpty(pythonExe)) return pythonExe;
+
+            if (!ConfirmFromWorker(
+                "No se encontró Python 3.11 o superior en este equipo.\n\n" +
+                "¿Quieres descargar e instalar Python 3.12 automáticamente? (requiere conexión a internet, ~25 MB)",
+                "SignalCopilot — Falta Python"))
+                return null;
+
+            string installer = Path.Combine(Path.GetTempPath(), "python-3.12.8-amd64.exe");
+            try
+            {
+                SetProgress("Descargando Python 3.12 desde python.org...", 63);
+                using (WebClient wc = new WebClient())
+                {
+                    wc.Headers.Add("User-Agent", "SignalCopilot-Setup");
+                    wc.DownloadFile("https://www.python.org/ftp/python/3.12.8/python-3.12.8-amd64.exe", installer);
+                }
+                SetProgress("Instalando Python 3.12 (puede tardar un minuto)...", 67);
+                string outText;
+                int code = RunProcess(
+                    installer,
+                    "/quiet InstallAllUsers=0 PrependPath=0 Include_pip=1 Include_launcher=0",
+                    "",
+                    "Instalar Python 3.12",
+                    out outText,
+                    0);
+                Log("Instalador de Python -> exit " + code);
+                if (code != 0) Log("Salida instalador Python: " + LastLine(outText));
+            }
+            catch (Exception ex)
+            {
+                Log("Error descargando/instalando Python: " + ex.Message);
+            }
+            finally
+            {
+                try { if (File.Exists(installer)) File.Delete(installer); } catch { }
+            }
+            pythonExe = FindPython(out version);
+            return pythonExe;
+        }
+
         private void SetProgress(string message, int percent)
         {
             if (InvokeRequired)
@@ -1531,6 +1646,12 @@ namespace SignalCopilotSetup
             {
                 tempZip = ResolveZipPackage(out isTemp);
 
+                SetProgress("Comprobando procesos en ejecución...", 32);
+                if (!StopRunningApp(targetDir))
+                {
+                    throw new Exception("No se pudo cerrar SignalCopilot (sigue en ejecución). Ciérralo manualmente y reintenta la instalación.");
+                }
+
                 SetProgress("Extrayendo archivos...", 38);
                 ZipFile.ExtractToDirectory(tempZip, extractDir);
 
@@ -1576,11 +1697,11 @@ namespace SignalCopilotSetup
                 {
                     SetProgress("Localizando Python 3.11+...", 63);
                     string pythonVersion;
-                    string pythonExe = FindPython(out pythonVersion);
+                    string pythonExe = EnsurePythonInstalled(out pythonVersion);
                     if (string.IsNullOrEmpty(pythonExe))
                     {
                         throw new Exception(
-                            "No se encontró Python 3.11 o superior en este equipo. " +
+                            "No se encontró Python 3.11 o superior en este equipo y no se pudo instalar automáticamente. " +
                             "Instálalo desde https://www.python.org/downloads/ (marca 'Add python.exe to PATH') " +
                             "y vuelve a ejecutar el instalador.");
                     }

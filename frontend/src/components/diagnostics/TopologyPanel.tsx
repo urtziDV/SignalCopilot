@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, GitBranch, Info, RefreshCw, Save, ShieldAl
 import { api } from '../../api/client';
 import { SearchableSelect } from '../common/SearchableSelect';
 import { useProjectStore, useUiStore } from '../../store/stores';
+import { useI18n } from '../../i18n';
 import type {
   NetworkAdapter,
   NetworkDiagnosticIssue,
@@ -159,11 +160,18 @@ function TopologyGraph({ result }: { result: TopologyScanResponse }) {
 }
 
 export function TopologyPanel() {
+  const { t } = useI18n();
   const { activeProjectId } = useProjectStore();
   const { showToast } = useUiStore();
   const [adapters, setAdapters] = useState<NetworkAdapter[]>([]);
   const [sourceIp, setSourceIp] = useState('');
   const [community, setCommunity] = useState('public');
+  const [snmpVersion, setSnmpVersion] = useState('2c');
+  const [snmpUser, setSnmpUser] = useState('');
+  const [authProto, setAuthProto] = useState('sha');
+  const [authPass, setAuthPass] = useState('');
+  const [privProto, setPrivProto] = useState('none');
+  const [privPass, setPrivPass] = useState('');
   const [snmpTargets, setSnmpTargets] = useState('');
   const [simulate, setSimulate] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -203,6 +211,12 @@ export function TopologyPanel() {
         listen_sec: 2.0,
         simulate,
         snmp_targets: targets,
+        snmp_version: snmpVersion,
+        snmp_username: snmpUser.trim(),
+        snmp_auth_protocol: authProto,
+        snmp_auth_password: authPass,
+        snmp_priv_protocol: privProto,
+        snmp_priv_password: privPass,
       });
       setResult(res);
       showToast(
@@ -272,7 +286,7 @@ export function TopologyPanel() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-extrabold text-white flex items-center gap-2">
-              <GitBranch className="h-5 w-5 text-sky-400" /> Topología de red (LLDP / SNMP)
+              <GitBranch className="h-5 w-5 text-sky-400" /> {t('topology.title')}
             </h2>
             <p className="text-[11px] text-slate-400">
               Captura LLDP pasiva en la NIC seleccionada y consulta LLDP-MIB por SNMP v2c a los switches. Compara los vecinos con el inventario del proyecto.
@@ -317,12 +331,30 @@ export function TopologyPanel() {
             menuWidthClass="min-w-[260px]"
             ariaLabel="NIC para captura LLDP"
           />
-          <input
-            value={community}
-            onChange={(e) => setCommunity(e.target.value)}
-            placeholder="Comunidad SNMP (public)"
-            className="min-h-[40px] w-[170px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-mono-ind text-white"
-          />
+          <select
+            value={snmpVersion}
+            onChange={(e) => setSnmpVersion(e.target.value)}
+            className="min-h-[40px] rounded-lg border border-slate-700 bg-slate-950 px-2 text-xs font-bold text-white"
+            aria-label="Versión SNMP"
+          >
+            <option value="2c">SNMP v2c</option>
+            <option value="3">SNMP v3 (USM)</option>
+          </select>
+          {snmpVersion === '2c' ? (
+            <input
+              value={community}
+              onChange={(e) => setCommunity(e.target.value)}
+              placeholder="Comunidad SNMP (public)"
+              className="min-h-[40px] w-[170px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-mono-ind text-white"
+            />
+          ) : (
+            <input
+              value={snmpUser}
+              onChange={(e) => setSnmpUser(e.target.value)}
+              placeholder="Usuario SNMPv3"
+              className="min-h-[40px] w-[160px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-mono-ind text-white"
+            />
+          )}
           <input
             value={snmpTargets}
             onChange={(e) => setSnmpTargets(e.target.value)}
@@ -342,9 +374,56 @@ export function TopologyPanel() {
             <RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} /> {busy ? 'Escaneando...' : 'Escanear topología'}
           </button>
         </div>
+        {snmpVersion === '3' && (
+          <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-slate-800 bg-slate-950/50 p-2.5">
+            <label className="text-[10px] font-bold uppercase text-slate-500">Autenticación</label>
+            <select
+              value={authProto}
+              onChange={(e) => setAuthProto(e.target.value)}
+              className="min-h-[36px] rounded-lg border border-slate-700 bg-slate-950 px-2 text-xs font-bold text-white"
+              aria-label="Protocolo de autenticación SNMPv3"
+            >
+              <option value="none">Sin auth</option>
+              <option value="md5">MD5</option>
+              <option value="sha">SHA-1</option>
+              <option value="sha224">SHA-224</option>
+              <option value="sha256">SHA-256</option>
+              <option value="sha384">SHA-384</option>
+              <option value="sha512">SHA-512</option>
+            </select>
+            <input
+              type="password"
+              value={authPass}
+              onChange={(e) => setAuthPass(e.target.value)}
+              placeholder="Contraseña auth"
+              className="min-h-[36px] w-[160px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-mono-ind text-white"
+              autoComplete="off"
+            />
+            <label className="text-[10px] font-bold uppercase text-slate-500">Privacidad</label>
+            <select
+              value={privProto}
+              onChange={(e) => setPrivProto(e.target.value)}
+              className="min-h-[36px] rounded-lg border border-slate-700 bg-slate-950 px-2 text-xs font-bold text-white"
+              aria-label="Protocolo de privacidad SNMPv3"
+            >
+              <option value="none">Sin priv</option>
+              <option value="des">DES</option>
+              <option value="aes">AES-128</option>
+            </select>
+            <input
+              type="password"
+              value={privPass}
+              onChange={(e) => setPrivPass(e.target.value)}
+              placeholder="Contraseña priv"
+              className="min-h-[36px] w-[160px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-mono-ind text-white"
+              autoComplete="off"
+            />
+            <span className="text-[10px] text-slate-500">USM: authNoPriv o authPriv; no se guarda la contraseña.</span>
+          </div>
+        )}
         {!simulate && (
           <div className="text-[11px] text-slate-500">
-            LLDP pasivo requiere Npcap y normalmente permisos de administrador; SNMP usa UDP/161 (comunidad de solo lectura).
+            LLDP pasivo requiere Npcap y normalmente permisos de administrador; SNMP usa UDP/161 (v2c por comunidad o v3 con USM).
           </div>
         )}
       </div>

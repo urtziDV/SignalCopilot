@@ -1,8 +1,13 @@
-"""Live reader for robot variables mapped by the technician (OPC UA / CIP / mock)."""
+"""Live reader for robot variables mapped by the technician (OPC UA / CIP / mock).
+
+Connections are kept open per robot (session cache) so the 1-2 s UI polling does
+not open a new OPC UA/CIP session on every request.
+"""
 
 from __future__ import annotations
 
 import asyncio
+import threading
 from datetime import datetime, timezone
 from typing import Any
 
@@ -31,6 +36,10 @@ _ROLE_MOCK_VALUES: dict[str, Any] = {
     "sync": True,
     "cycle_time": 12.34,
 }
+
+# robot_id -> {"kind": "opcua"|"cip", "key": str, "client": ...}
+_SESSIONS: dict[int, dict[str, Any]] = {}
+_CIP_LOCK = threading.Lock()
 
 
 def _json_safe(value: Any) -> Any:
@@ -69,94 +78,151 @@ def _mock_value(variable: dict[str, Any]) -> Any:
     return None
 
 
-async def _read_opcua(robot: Any, variables: list[dict[str, Any]]) -> dict[str, Any]:
-    if not HAS_ASYNCUA:
-        return {"connected": False, "error": "Librería 'asyncua' no instalada.", "values": {}}
+async def close_robot_session(robot_id: int) -> None:
+    entry = _SESSIONS.pop(robot_id, None)
+    if not entry:
+        return
+    client = entry.get("client")
+    if entry.get("kind") == "opcua" and client is not None:
+        try:
+            await client.disconnect()
+        except Exception:
+            pass
+    elif entry.get("kind") == "cip" and client is not None:
+        try:
+            await asyncio.to_thread(client.close)
+        except Exception:
+            pass
+
+
+async def close_all_robot_sessions() -> None:
+    for rid in list(_SESSIONS.keys()):
+        await close_robot_session(rid)
+
+
+def _opcua_signature(robot: Any) -> str:
+    endpoint = (robot.endpoint_url or "").strip() or f"opc.tcp://{robot.host}:{robot.port or 4840}"
+    return f"opcua|{endpoint}|{robot.username or ''}|{robot.password or ''}"
+
+
+async def _get_opcua_client(robot: Any):
+    key = _opcua_signature(robot)
+    entry = _SESSIONS.get(robot.id)
+    if entry and entry.get("kind") == "opcua" and entry.get("key") == key and entry.get("client") is not None:
+        return entry["client"]
+    await close_robot_session(robot.id)
     endpoint = (robot.endpoint_url or "").strip() or f"opc.tcp://{robot.host}:{robot.port or 4840}"
     client = OpcUaClient(url=endpoint, timeout=5.0)
     if robot.username:
         client.set_user(robot.username)
         client.set_password(robot.password or "")
-    try:
-        await client.connect()
-    except Exception as exc:
-        return {"connected": False, "error": f"OPC UA connect error: {exc}", "values": {}}
+    await client.connect()
+    _SESSIONS[robot.id] = {"kind": "opcua", "key": key, "client": client}
+    return client
 
-    values: dict[str, Any] = {}
-    errors: list[str] = []
-    try:
-        nodes: list[tuple[int, Any]] = []
-        for idx, var in enumerate(variables):
-            try:
-                nid = _opcua_node_id(str(var.get("address") or ""))
-                if nid is None:
-                    continue
-                node = client.get_node(nid)
-                nodes.append((idx, node))
-            except Exception as exc:
-                errors.append(f"{var.get('name') or idx}: {exc}")
-        for start in range(0, len(nodes), 100):
-            chunk = nodes[start : start + 100]
-            try:
-                res = await client.read_values([n for _i, n in chunk])
-                for (idx, _node), val in zip(chunk, res):
-                    values[str(idx)] = _json_safe(val)
-                continue
-            except Exception as batch_exc:
-                errors.append(str(batch_exc))
-            for idx, node in chunk:
-                try:
-                    val = await node.read_value()
-                    values[str(idx)] = _json_safe(val)
-                except Exception as exc:
-                    errors.append(f"{variables[idx].get('name') or idx}: {exc}")
-    finally:
+
+async def _read_opcua(robot: Any, variables: list[dict[str, Any]]) -> dict[str, Any]:
+    if not HAS_ASYNCUA:
+        return {"connected": False, "error": "Librería 'asyncua' no instalada.", "values": {}}
+    last_error = ""
+    for attempt in range(2):
         try:
-            await client.disconnect()
-        except Exception:
-            pass
-    return {
-        "connected": True,
-        "error": "; ".join(errors[:3]) if errors and not values else None,
-        "values": values,
-    }
+            client = await _get_opcua_client(robot)
+            values: dict[str, Any] = {}
+            errors: list[str] = []
+            nodes: list[tuple[int, Any]] = []
+            for idx, var in enumerate(variables):
+                try:
+                    nid = _opcua_node_id(str(var.get("address") or ""))
+                    if nid is None:
+                        continue
+                    nodes.append((idx, client.get_node(nid)))
+                except Exception as exc:
+                    errors.append(f"{var.get('name') or idx}: {exc}")
+            for start in range(0, len(nodes), 100):
+                chunk = nodes[start : start + 100]
+                try:
+                    res = await client.read_values([n for _i, n in chunk])
+                    for (idx, _node), val in zip(chunk, res):
+                        values[str(idx)] = _json_safe(val)
+                    continue
+                except Exception as batch_exc:
+                    errors.append(str(batch_exc))
+                for idx, node in chunk:
+                    try:
+                        values[str(idx)] = _json_safe(await node.read_value())
+                    except Exception as exc:
+                        errors.append(f"{variables[idx].get('name') or idx}: {exc}")
+            if errors and not values and attempt == 0:
+                # Session may have dropped: reconnect once with a clean client.
+                last_error = errors[0]
+                await close_robot_session(robot.id)
+                continue
+            return {
+                "connected": True,
+                "error": "; ".join(errors[:3]) if errors and not values else None,
+                "values": values,
+            }
+        except Exception as exc:
+            last_error = str(exc)
+            await close_robot_session(robot.id)
+            if attempt == 0:
+                continue
+    return {"connected": False, "error": f"OPC UA connect/read error: {last_error}", "values": {}}
 
 
-def _read_cip_sync(host: str, tags: list[str]) -> tuple[dict[int, Any], str | None]:
+def _cip_key(robot: Any) -> str:
+    return f"cip|{robot.host}|{robot.port or 44818}"
+
+
+def _cip_read_sync(robot: Any, tags: list[str]) -> tuple[dict[int, Any], str | None, bool]:
+    """Return (values_by_tag_position, error, need_reconnect)."""
     if not HAS_PYCOMM3:
-        return {}, "Librería 'pycomm3' no instalada."
-    client = None
-    try:
-        client = LogixDriver(host)
+        return {}, "Librería 'pycomm3' no instalada.", False
+    key = _cip_key(robot)
+    entry = _SESSIONS.get(robot.id)
+    if not entry or entry.get("kind") != "cip" or entry.get("key") != key or entry.get("client") is None:
+        if entry and entry.get("kind") == "cip" and entry.get("client") is not None:
+            try:
+                entry["client"].close()
+            except Exception:
+                pass
+        client = LogixDriver(robot.host)
         client.open()
         if not tags:
-            return {}, None
+            _SESSIONS[robot.id] = {"kind": "cip", "key": key, "client": client}
+            return {}, None, False
         results = client.read(*tags)
         if not isinstance(results, list):
             results = [results]
-        out: dict[int, Any] = {}
-        for idx, res in enumerate(results):
-            if res is None:
-                continue
-            if getattr(res, "error", None):
-                continue
-            out[idx] = _json_safe(getattr(res, "value", None))
-        return out, None
-    except Exception as exc:
-        return {}, f"CIP read error: {exc}"
-    finally:
-        if client is not None:
-            try:
-                client.close()
-            except Exception:
-                pass
+        _SESSIONS[robot.id] = {"kind": "cip", "key": key, "client": client}
+    else:
+        if not tags:
+            return {}, None, False
+        results = entry["client"].read(*tags)
+        if not isinstance(results, list):
+            results = [results]
+    out: dict[int, Any] = {}
+    for idx, res in enumerate(results):
+        if res is None or getattr(res, "error", None):
+            continue
+        out[idx] = _json_safe(getattr(res, "value", None))
+    return out, None, False
+
+
+def _cip_drop(robot_id: int) -> None:
+    entry = _SESSIONS.pop(robot_id, None)
+    if entry and entry.get("kind") == "cip" and entry.get("client") is not None:
+        try:
+            entry["client"].close()
+        except Exception:
+            pass
 
 
 async def _read_cip(robot: Any, variables: list[dict[str, Any]]) -> dict[str, Any]:
     host = (robot.host or "").strip()
     if not host:
         return {"connected": False, "error": "Falta la IP del robot para CIP.", "values": {}}
-    index_to_var = {idx: v for idx, v in enumerate(variables)}
     tags: list[str] = []
     tag_to_index: dict[int, int] = {}
     for idx, var in enumerate(variables):
@@ -167,8 +233,27 @@ async def _read_cip(robot: Any, variables: list[dict[str, Any]]) -> dict[str, An
         tags.append(addr)
     if not tags:
         return {"connected": True, "error": None, "values": {}}
-    raw, error = await asyncio.to_thread(_read_cip_sync, host, tags)
-    values = {str(tag_to_index[i]): val for i, val in raw.items() if i in tag_to_index and tag_to_index[i] in index_to_var}
+
+    def worker() -> tuple[dict[int, Any], str | None]:
+        with _CIP_LOCK:
+            try:
+                raw, error, _reconnect = _cip_read_sync(robot, tags)
+                if error:
+                    return {}, error
+                return raw, None
+            except Exception as exc:
+                _cip_drop(robot.id)
+                return {}, f"CIP read error: {exc}"
+
+    raw, error = await asyncio.to_thread(worker)
+    if error and "CIP read error" in error:
+        # Retry once with a fresh session.
+        raw, error = await asyncio.to_thread(worker)
+    values = {
+        str(tag_to_index[i]): val
+        for i, val in raw.items()
+        if i in tag_to_index
+    }
     return {"connected": error is None, "error": error, "values": values}
 
 

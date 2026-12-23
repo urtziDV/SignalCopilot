@@ -21,6 +21,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { useI18n } from '../i18n';
 import { SearchableSelect } from '../components/common/SearchableSelect';
 import { ImportPage } from './ImportPage';
 import { AuditPage } from './AuditPage';
@@ -36,6 +37,7 @@ import type {
 } from '../types';
 
 export function ProjectsPage() {
+  const { t } = useI18n();
   const {
     projects,
     activeProjectId,
@@ -224,7 +226,18 @@ export function ProjectsPage() {
   const handleTestConn = async (pid: number) => {
     setBusyConn(true);
     try {
-      const res = await api.testConnection(pid);
+      // Test the form values currently shown, not only the saved connection.
+      const res = await api.testConnection(pid, {
+        driver_type: cDriver,
+        vendor: cVendor,
+        host: cHost.trim(),
+        port: cPort,
+        rack: cRack,
+        slot: cSlot,
+        endpoint_url: cEndpoint,
+        username: cUsername,
+        password: cPassword,
+      });
       setTestResult(res);
       showToast(
         res.tcp.reachable
@@ -313,9 +326,9 @@ export function ProjectsPage() {
       <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 pt-4">
         <div className="inline-flex flex-wrap rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
           {[
-            { id: 'list' as ProjectSubTab, label: 'Proyectos & PLC', icon: FolderKanban },
-            { id: 'import' as ProjectSubTab, label: 'Importar (RESUMEN / CAD)', icon: Upload },
-            { id: 'audit' as ProjectSubTab, label: 'Auditoría Offline', icon: FileSpreadsheet },
+            { id: 'list' as ProjectSubTab, label: t('proj.tab.list'), icon: FolderKanban },
+            { id: 'import' as ProjectSubTab, label: t('proj.tab.import'), icon: Upload },
+            { id: 'audit' as ProjectSubTab, label: t('proj.tab.audit'), icon: FileSpreadsheet },
           ].map((st) => {
             const Icon = st.icon;
             const active = projectSubTab === st.id;
@@ -343,7 +356,7 @@ export function ProjectsPage() {
     <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-5 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-white">Proyectos / Máquinas</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-white">{t('proj.title')}</h1>
           <p className="text-sm text-slate-400">
             Siemens S7-1200/1500, Omron NJ/NX, Rockwell Logix, redes ASi, IO-Link y ConveyLinx en una sola herramienta local.
           </p>
@@ -377,14 +390,14 @@ export function ProjectsPage() {
             className="min-h-[48px] px-4 flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100 font-bold text-sm"
           >
             <Plus className="h-5 w-5 text-sky-400" />
-            Nuevo Proyecto
+            {t('proj.new')}
           </button>
         </div>
       </div>
 
       {showForm && (
         <form onSubmit={handleCreate} className="rounded-2xl border border-slate-700 bg-slate-900 p-5 space-y-4">
-          <h2 className="text-base font-bold text-white">Crear proyecto y conexión PLC</h2>
+          <h2 className="text-base font-bold text-white">{t('proj.createTitle')}</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Nombre *</label>
@@ -805,7 +818,7 @@ export function ProjectsPage() {
       {projects.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/50 p-10 text-center space-y-4">
           <Database className="mx-auto h-12 w-12 text-slate-600" />
-          <div className="text-lg font-bold text-slate-200">No hay proyectos todavía</div>
+          <div className="text-lg font-bold text-slate-200">{t('proj.noProjects')}</div>
           <p className="text-sm text-slate-400 max-w-md mx-auto">
             Pulsa <b>Cargar Proyecto Demo</b> para probar Signal Hunter, cruces de cables, redes ASi / IO-Link,
             salidas seguras, analógicas 4–20 mA, diagnóstico y auditoría XML al instante.
@@ -868,7 +881,7 @@ export function ProjectsPage() {
 
                 <div>
                   <div className="flex justify-between text-xs text-slate-400 mb-1">
-                    <span>Progreso I/O Check</span>
+                    <span>{t('proj.progress')}</span>
                     <span className="font-mono-ind font-bold text-slate-200">{pct}%</span>
                   </div>
                   <div className="h-2.5 rounded-full bg-slate-800 overflow-hidden">
@@ -906,7 +919,7 @@ export function ProjectsPage() {
                   <a
                     href={api.exportProjectZipUrl(p.id)}
                     className="min-h-[46px] px-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-semibold text-sm flex items-center gap-1.5"
-                    title="Exportar proyecto completo (SQLite + fotos + PDFs) en .zip"
+                    title={t('proj.exportTitle')}
                   >
                     <Archive className="h-4 w-4" /> .zip
                   </a>

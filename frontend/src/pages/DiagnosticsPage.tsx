@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   Bot,
+  Cable,
   CheckCircle2,
   Cog,
   Cpu,
@@ -34,7 +35,10 @@ import { CylinderVisualCard } from '../components/diagnostics/CylinderVisualCard
 import { WatchtablePanel } from '../components/diagnostics/WatchtablePanel';
 import { TraceRecorderPanel } from '../components/diagnostics/TraceRecorderPanel';
 import { OpcUaBrowserPanel } from '../components/diagnostics/OpcUaBrowserPanel';
+import { useI18n } from '../i18n';
 import { TopologyPanel } from '../components/diagnostics/TopologyPanel';
+import { WiringCheckPanel } from '../components/diagnostics/WiringCheckPanel';
+import { HandshakeMonitorPanel } from '../components/diagnostics/HandshakeMonitorPanel';
 import { RobotsPanel } from '../components/robots/RobotsPanel';
 import { MotorCheckPanel } from '../components/drives/MotorCheckPanel';
 import { DrivesPage } from './DrivesPage';
@@ -67,12 +71,14 @@ type DiagTab =
   | 'motors'
   | 'drives'
   | 'robots'
+  | 'handshake'
   | 'interlocks'
   | 'watch'
   | 'trace'
   | 'opcua'
   | 'nc'
-  | 'chatter';
+  | 'chatter'
+  | 'wiring';
 
 function PneumaticCylinderIcon({ className }: { className?: string }) {
   return (
@@ -144,6 +150,7 @@ const DEVICE_CATEGORY_BADGE: Record<DeviceCategory, string> = {
 };
 
 export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection }) {
+  const { t } = useI18n();
   const { activeProjectId, signals, schematics } = useProjectStore();
   const { driverType } = useLiveStore();
   const hasSchematics = schematics.length > 0;
@@ -177,14 +184,14 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
         setNetworkSubTab(next);
       }
     } else if (section === 'motion') {
-      if (next === 'actuators' || next === 'motors' || next === 'drives' || next === 'robots') {
+      if (next === 'actuators' || next === 'motors' || next === 'drives' || next === 'robots' || next === 'handshake') {
         setMotionSubTab(next);
       }
     } else {
       if (next === 'nc' || next === 'chatter') {
         setOnlineNcSub(next);
         setDiagSubTab('nc_chatter');
-      } else if (next === 'interlocks' || next === 'watch' || next === 'trace' || next === 'opcua') {
+      } else if (next === 'interlocks' || next === 'watch' || next === 'trace' || next === 'opcua' || next === 'wiring') {
         setDiagSubTab(next);
       }
     }
@@ -765,17 +772,17 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
   const sectionHeader =
     section === 'network_hw'
       ? {
-          title: 'Redes & Hardware',
-          desc: 'Bastidores PLC, comprobación de equipos IP, escáner PROFINET DCP / EtherCAT, topología LLDP/SNMP y buses ASi / IO-Link.',
+          title: t('diag.title.network'),
+          desc: t('diag.desc.network'),
         }
       : section === 'motion'
         ? {
-            title: 'Actuadores & Motion',
-            desc: 'Accionamientos neumáticos / electroválvulas, puesta en marcha de Servos / Variadores y panel de Robots.',
+            title: t('diag.title.motion'),
+            desc: t('diag.desc.motion'),
           }
         : {
-            title: 'Diagnóstico Online',
-            desc: 'Árboles de enclavamientos, Watchtable en vivo, osciloscopio / trace de hasta 8 canales y chequeo NC / rebotes.',
+            title: t('diag.title.online'),
+            desc: t('diag.desc.online'),
           };
 
   const sectionTabs: Array<{
@@ -786,31 +793,33 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
   }> =
     section === 'network_hw'
       ? [
-          { id: 'hardware', label: 'Config. Hardware', icon: Cpu },
-          { id: 'network', label: 'Dispositivos IP', icon: Wifi },
-          { id: 'scanner', label: 'Escáner / PN / ECAT', icon: Radar },
-          { id: 'topology', label: 'Topología', icon: GitBranch, title: 'Topología LLDP / SNMP y comparación con el proyecto' },
-          { id: 'fieldbus', label: 'ASi / IO-Link', icon: Network },
+          { id: 'hardware', label: t('diag.tab.hardware'), icon: Cpu },
+          { id: 'network', label: t('diag.tab.network'), icon: Wifi },
+          { id: 'scanner', label: t('diag.tab.scanner'), icon: Radar },
+          { id: 'topology', label: t('diag.tab.topology'), icon: GitBranch, title: t('topology.title') },
+          { id: 'fieldbus', label: t('diag.tab.fieldbus'), icon: Network },
         ]
       : section === 'motion'
         ? [
             {
               id: 'actuators',
-              label: 'Accionamientos / EV',
+              label: t('diag.tab.actuators'),
               icon: PneumaticCylinderIcon,
               title: 'Accionamientos neumáticos y electroválvulas',
             },
-            { id: 'motors', label: 'Motores & Cintas', icon: RotateCw },
-            { id: 'drives', label: 'Servos & Variadores', icon: Cog },
-            { id: 'robots', label: 'Robots', icon: Bot, title: 'Panel de robots: variables, plantillas y backups' },
+            { id: 'motors', label: t('diag.tab.motors'), icon: RotateCw },
+            { id: 'drives', label: t('diag.tab.drives'), icon: Cog },
+            { id: 'robots', label: t('diag.tab.robots'), icon: Bot, title: t('robots.title') },
+            { id: 'handshake', label: t('diag.tab.handshake'), icon: Activity, title: t('handshake.title') },
           ]
         : [
-            { id: 'interlocks', label: '¿Por qué no arranca?', icon: GitBranch },
-            { id: 'watch', label: 'Watchtable', icon: Eye },
-            { id: 'trace', label: 'Osciloscopio / Trace', icon: LineChart },
-            { id: 'opcua', label: 'Explorador OPC UA', icon: Database },
-            { id: 'nc', label: 'Chequeo NC', icon: ShieldCheck },
-            { id: 'chatter', label: 'Rebotes', icon: Activity },
+            { id: 'interlocks', label: t('diag.tab.interlocks'), icon: GitBranch },
+            { id: 'watch', label: t('diag.tab.watch'), icon: Eye },
+            { id: 'trace', label: t('diag.tab.trace'), icon: LineChart },
+            { id: 'opcua', label: t('diag.tab.opcua'), icon: Database },
+            { id: 'nc', label: t('diag.tab.nc'), icon: ShieldCheck },
+            { id: 'chatter', label: t('diag.tab.chatter'), icon: Activity },
+            { id: 'wiring', label: t('diag.tab.wiring'), icon: Cable, title: t('wiring.title') },
           ];
 
   return (
@@ -857,6 +866,8 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
       {tab === 'opcua' && <OpcUaBrowserPanel />}
       {tab === 'topology' && <TopologyPanel />}
       {tab === 'robots' && <RobotsPanel />}
+      {tab === 'handshake' && <HandshakeMonitorPanel />}
+      {tab === 'wiring' && <WiringCheckPanel />}
 
       {/* ================== PLC HARDWARE CONFIG VIEWER (TIA / SYSMAC STYLE) ================== */}
       {tab === 'hardware' && (

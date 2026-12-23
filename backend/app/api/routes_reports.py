@@ -1,3 +1,4 @@
+import json
 import re
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -7,7 +8,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db.database import get_db
-from app.db.models import Actuator, CheckEvent, ChecklistItem, DriveAsset, Project, Signal
+from app.db.models import (
+    Actuator,
+    CheckEvent,
+    ChecklistItem,
+    DriveAsset,
+    Project,
+    RobotAsset,
+    Signal,
+    TopologySnapshot,
+)
 from app.schemas.control import ProjectSummaryResponse
 from app.services.report_generator import (
     compute_project_summary,
@@ -72,6 +82,33 @@ async def _load_actuators(db: AsyncSession, project_id: int) -> list[Actuator]:
     return list(res.scalars().all())
 
 
+async def _load_robots(db: AsyncSession, project_id: int) -> list[RobotAsset]:
+    res = await db.execute(
+        select(RobotAsset).where(RobotAsset.project_id == project_id).order_by(RobotAsset.tag)
+    )
+    return list(res.scalars().all())
+
+
+async def _load_topology(db: AsyncSession, project_id: int) -> dict | None:
+    res = await db.execute(
+        select(TopologySnapshot)
+        .where(TopologySnapshot.project_id == project_id)
+        .order_by(TopologySnapshot.created_at.desc())
+        .limit(1)
+    )
+    row = res.scalars().first()
+    if row is None:
+        return None
+    try:
+        data = json.loads(row.data_json or "{}")
+        if isinstance(data, dict):
+            data.setdefault("scanned_at", row.created_at.isoformat() if row.created_at else None)
+            return data
+    except Exception:
+        pass
+    return None
+
+
 @router.get("/reports/excel")
 async def download_excel_report(
     project_id: int,
@@ -80,7 +117,11 @@ async def download_excel_report(
     project, signals, events = await _load_project_bundle(db, project_id)
     checklist = await _load_checklist(db, project_id)
     drives = await _load_drives(db, project_id)
-    data = generate_fat_excel(project, signals, events, checklist=checklist, drives=drives)
+    robots = await _load_robots(db, project_id)
+    topology = await _load_topology(db, project_id)
+    data = generate_fat_excel(
+        project, signals, events, checklist=checklist, drives=drives, robots=robots, topology=topology
+    )
     fname = f"FAT_{_safe_filename(project.name)}.xlsx"
     return Response(
         content=data,
@@ -98,7 +139,11 @@ async def download_as_built_excel(
     checklist = await _load_checklist(db, project_id)
     drives = await _load_drives(db, project_id)
     actuators = await _load_actuators(db, project_id)
-    data = generate_as_built_excel(project, signals, actuators, drives, checklist)
+    robots = await _load_robots(db, project_id)
+    topology = await _load_topology(db, project_id)
+    data = generate_as_built_excel(
+        project, signals, actuators, drives, checklist, robots=robots, topology=topology
+    )
     fname = f"AsBuilt_{_safe_filename(project.name)}.xlsx"
     return Response(
         content=data,
@@ -115,7 +160,18 @@ async def download_pdf_report(
     project, signals, events = await _load_project_bundle(db, project_id)
     checklist = await _load_checklist(db, project_id)
     drives = await _load_drives(db, project_id)
-    data = generate_fat_pdf(project, signals, events, settings.UPLOADS_DIR, checklist=checklist, drives=drives)
+    robots = await _load_robots(db, project_id)
+    topology = await _load_topology(db, project_id)
+    data = generate_fat_pdf(
+        project,
+        signals,
+        events,
+        settings.UPLOADS_DIR,
+        checklist=checklist,
+        drives=drives,
+        robots=robots,
+        topology=topology,
+    )
     fname = f"FAT_{_safe_filename(project.name)}.pdf"
     return Response(
         content=data,

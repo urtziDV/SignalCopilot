@@ -247,6 +247,38 @@ class RuntimeRegistry:
             endpoint = f"opc.tcp://{conn.host}:4840"
         return OpcUaPlcStateMonitor(endpoint_url=endpoint, vendor=conn.vendor or "siemens")
 
+    async def probe_connection(self, project_id: int, values: dict) -> "DriverHealth":
+        """Connect a transient driver with the supplied form values (does not alter the runtime)."""
+        from app.drivers.base import DriverHealth
+
+        conn = PLCConnection(
+            project_id=project_id,
+            name="probe",
+            driver_type=str(values.get("driver_type") or "mock"),
+            vendor=str(values.get("vendor") or "siemens"),
+            host=str(values.get("host") or ""),
+            port=int(values.get("port") or 102),
+            rack=int(values.get("rack") or 0),
+            slot=int(values.get("slot") or 1),
+            endpoint_url=str(values.get("endpoint_url") or ""),
+            username=str(values.get("username") or ""),
+            password=str(values.get("password") or ""),
+        )
+        driver = self._build_driver(project_id, conn)
+        try:
+            await driver.connect()
+        except Exception:
+            pass
+        try:
+            health = driver.health()
+        except Exception as exc:
+            health = DriverHealth(driver_type=driver.driver_type, connected=False, last_error=str(exc))
+        try:
+            await driver.disconnect()
+        except Exception:
+            pass
+        return health
+
     async def ensure_runtime(self, project_id: int, db: AsyncSession) -> ProjectRuntime:
         override = self._mode_overrides.get(project_id)
         rt = self._runtimes.get(project_id)

@@ -1086,6 +1086,28 @@ export interface TopologyChanges {
   removed_links: TopologyLink[];
 }
 
+export interface WiringCheckResult {
+  do_signal_id: number;
+  do_tag: string;
+  do_address: string;
+  di_signal_id: number;
+  di_tag: string;
+  di_address: string;
+  status: 'OK' | 'NOK' | 'ALREADY_ON' | 'ERROR';
+  response_ms: number | null;
+  di_before: boolean | null;
+  di_after: boolean | null;
+  detail: string;
+}
+
+export interface WiringCheckResponse {
+  project_id: number;
+  pulse_ms: number;
+  results: WiringCheckResult[];
+  ok_count: number;
+  nok_count: number;
+}
+
 export interface TopologyScanResponse {
   simulated: boolean;
   source_ip: string;

@@ -121,6 +121,12 @@ class TopologyScanRequest(BaseModel):
     listen_sec: float = Field(default=2.0, ge=0.5, le=6.0)
     simulate: bool = False
     snmp_targets: list[str] = Field(default_factory=list)
+    snmp_version: str = Field(default="2c", max_length=8)
+    snmp_username: str = Field(default="", max_length=120)
+    snmp_auth_protocol: str = Field(default="sha", max_length=16)
+    snmp_auth_password: str = Field(default="", max_length=256)
+    snmp_priv_protocol: str = Field(default="none", max_length=16)
+    snmp_priv_password: str = Field(default="", max_length=256)
 
 
 class TopologyBaselineRequest(BaseModel):
@@ -424,7 +430,7 @@ async def run_topology_scan(
 ) -> dict:
     await _ensure_project(db, project_id)
     try:
-        return await scan_network_topology(
+        result = await scan_network_topology(
             db,
             project_id,
             source_ip=payload.source_ip,
@@ -432,7 +438,30 @@ async def run_topology_scan(
             listen_sec=payload.listen_sec,
             simulate=payload.simulate,
             snmp_targets=payload.snmp_targets,
+            snmp_version=payload.snmp_version,
+            snmp_username=payload.snmp_username,
+            snmp_auth_protocol=payload.snmp_auth_protocol,
+            snmp_auth_password=payload.snmp_auth_password,
+            snmp_priv_protocol=payload.snmp_priv_protocol,
+            snmp_priv_password=payload.snmp_priv_password,
         )
+        # Keep the latest scan for FAT/SAT reports (replace the previous non-baseline one).
+        old = await db.execute(
+            select(TopologySnapshot).where(
+                TopologySnapshot.project_id == project_id, TopologySnapshot.is_baseline.is_(False)
+            )
+        )
+        for row in old.scalars().all():
+            await db.delete(row)
+        db.add(
+            TopologySnapshot(
+                project_id=project_id,
+                is_baseline=False,
+                data_json=json.dumps(result, ensure_ascii=False),
+            )
+        )
+        await db.commit()
+        return result
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Error escaneando topología: {exc}") from exc
 

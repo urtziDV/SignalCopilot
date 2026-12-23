@@ -50,6 +50,7 @@ import type {
   UpdateStatus,
   VendorType,
   WatchItem,
+  WiringCheckResponse,
 } from '../types';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -353,8 +354,26 @@ export const api = {
     ),
 
   // Phase 2: Connection test & reconnect
-  testConnection: (projectId: number) =>
-    request<ConnectionTestResult>(`/api/projects/${projectId}/connection/test`, { method: 'POST' }),
+  testConnection: (
+    projectId: number,
+    payload?: {
+      driver_type?: string;
+      vendor?: string;
+      host?: string;
+      port?: number;
+      rack?: number;
+      slot?: number;
+      endpoint_url?: string;
+      username?: string;
+      password?: string;
+    },
+  ) =>
+    request<ConnectionTestResult>(`/api/projects/${projectId}/connection/test`, {
+      method: 'POST',
+      ...(payload
+        ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+        : {}),
+    }),
   reconnectDriver: (projectId: number) =>
     request(`/api/projects/${projectId}/connection/reconnect`, { method: 'POST' }),
 
@@ -858,6 +877,17 @@ export const api = {
     });
   },
 
+  // Auto wiring check (DO -> DI)
+  runWiringCheck: (
+    projectId: number,
+    payload: { pairs: Array<{ do_signal_id: number; di_signal_id: number }>; pulse_ms: number; stop_on_fail?: boolean },
+  ) =>
+    request<WiringCheckResponse>(`/api/projects/${projectId}/wiring-check/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
   // Network topology (LLDP / SNMP)
   scanTopology: (
     projectId: number,
@@ -867,6 +897,12 @@ export const api = {
       listen_sec?: number;
       simulate?: boolean;
       snmp_targets?: string[];
+      snmp_version?: string;
+      snmp_username?: string;
+      snmp_auth_protocol?: string;
+      snmp_auth_password?: string;
+      snmp_priv_protocol?: string;
+      snmp_priv_password?: string;
     },
   ) =>
     request<TopologyScanResponse>(`/api/projects/${projectId}/network/topology/scan`, {

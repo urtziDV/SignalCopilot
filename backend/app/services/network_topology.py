@@ -24,6 +24,32 @@ from app.services.l2_pcap import (
 )
 from app.services.network_checker import list_network_adapters
 
+try:  # SNMPv3 (USM) support; SNMPv2c uses the dependency-free client below.
+    from pysnmp.hlapi.v3arch.asyncio import (
+        ContextData,
+        ObjectIdentity,
+        ObjectType,
+        SnmpEngine,
+        UdpTransportTarget,
+        UsmUserData,
+        USM_AUTH_HMAC96_MD5,
+        USM_AUTH_HMAC96_SHA,
+        USM_AUTH_HMAC128_SHA224,
+        USM_AUTH_HMAC192_SHA256,
+        USM_AUTH_HMAC256_SHA384,
+        USM_AUTH_HMAC384_SHA512,
+        USM_PRIV_CBC56_DES,
+        USM_PRIV_CFB128_AES,
+        USM_PRIV_NONE,
+        USM_AUTH_NONE,
+    )
+    from pysnmp.hlapi.v3arch.asyncio import get_cmd as _v3_get_cmd
+    from pysnmp.hlapi.v3arch.asyncio import walk_cmd as _v3_walk_cmd
+
+    HAS_PYSNMP = True
+except Exception:  # pragma: no cover
+    HAS_PYSNMP = False
+
 LLDP_ETHERTYPE = 0x88CC
 
 
@@ -301,13 +327,17 @@ def _lldp_port_id_text(value: Any, subtype: Any = None) -> str:
     return _as_text(value)
 
 
-def _snmp_switch_topology(host: str, community: str, timeout: float = 0.8) -> dict[str, Any]:
-    """Read local ports and LLDP remote table of a switch through SNMP v2c."""
-    sys_name = _as_text(_snmp_get(host, community, "1.3.6.1.2.1.1.5.0", timeout)) or host
-    sys_descr = _as_text(_snmp_get(host, community, "1.3.6.1.2.1.1.1.0", timeout))
-
+def _parse_switch_topology(
+    host: str,
+    sys_name: str,
+    sys_descr: str,
+    local_walk: list[tuple[str, Any]],
+    rem_walk: list[tuple[str, Any]],
+    man_walk: list[tuple[str, Any]],
+) -> dict[str, Any]:
+    """Parse the LLDP-MIB walks of a switch into local ports and neighbors."""
     local_ports: dict[str, dict[str, Any]] = {}
-    for oid, value in _snmp_walk(host, community, "1.0.8802.1.1.2.1.3.7.1", timeout, 200):
+    for oid, value in local_walk:
         suffix = oid[len("1.0.8802.1.1.2.1.3.7.1.") :]
         parts = suffix.split(".")
         if len(parts) < 2:
@@ -321,7 +351,7 @@ def _snmp_switch_topology(host: str, community: str, timeout: float = 0.8) -> di
             entry["port_desc"] = _as_text(value)
 
     rem: dict[tuple[str, str, str], dict[str, Any]] = {}
-    for oid, value in _snmp_walk(host, community, "1.0.8802.1.1.2.1.4.1.1", timeout, 600):
+    for oid, value in rem_walk:
         suffix = oid[len("1.0.8802.1.1.2.1.4.1.1.") :]
         parts = suffix.split(".")
         if len(parts) < 4:
@@ -345,7 +375,7 @@ def _snmp_switch_topology(host: str, community: str, timeout: float = 0.8) -> di
             entry["sys_desc"] = _as_text(value)
 
     # Remote management addresses (index: timeMark.localPort.remIndex.addrSubtype.addrLen.addr...)
-    for oid, _value in _snmp_walk(host, community, "1.0.8802.1.1.2.1.4.2.1", timeout, 400):
+    for oid, _value in man_walk:
         suffix = oid[len("1.0.8802.1.1.2.1.4.2.1.") :]
         parts = suffix.split(".")
         if len(parts) < 7:
@@ -383,6 +413,153 @@ def _snmp_switch_topology(host: str, community: str, timeout: float = 0.8) -> di
         "local_ports": list(local_ports.values()),
         "neighbors": neighbors,
     }
+
+
+def _snmp_switch_topology(host: str, community: str, timeout: float = 0.8) -> dict[str, Any]:
+    """Read local ports and LLDP remote table of a switch through SNMP v2c."""
+    sys_name = _as_text(_snmp_get(host, community, "1.3.6.1.2.1.1.5.0", timeout)) or host
+    sys_descr = _as_text(_snmp_get(host, community, "1.3.6.1.2.1.1.1.0", timeout))
+    local_walk = _snmp_walk(host, community, "1.0.8802.1.1.2.1.3.7.1", timeout, 200)
+    rem_walk = _snmp_walk(host, community, "1.0.8802.1.1.2.1.4.1.1", timeout, 600)
+    man_walk = _snmp_walk(host, community, "1.0.8802.1.1.2.1.4.2.1", timeout, 400)
+    return _parse_switch_topology(host, sys_name, sys_descr, local_walk, rem_walk, man_walk)
+
+
+# ---------------------------------------------------------------------------
+# SNMPv3 (USM) support via pysnmp, used only when snmp_version == "3"
+# ---------------------------------------------------------------------------
+
+_V3_AUTH = {
+    "none": USM_AUTH_NONE if HAS_PYSNMP else None,
+    "md5": USM_AUTH_HMAC96_MD5 if HAS_PYSNMP else None,
+    "sha": USM_AUTH_HMAC96_SHA if HAS_PYSNMP else None,
+    "sha1": USM_AUTH_HMAC96_SHA if HAS_PYSNMP else None,
+    "sha224": USM_AUTH_HMAC128_SHA224 if HAS_PYSNMP else None,
+    "sha256": USM_AUTH_HMAC192_SHA256 if HAS_PYSNMP else None,
+    "sha384": USM_AUTH_HMAC256_SHA384 if HAS_PYSNMP else None,
+    "sha512": USM_AUTH_HMAC384_SHA512 if HAS_PYSNMP else None,
+}
+_V3_PRIV = {
+    "none": USM_PRIV_NONE if HAS_PYSNMP else None,
+    "des": USM_PRIV_CBC56_DES if HAS_PYSNMP else None,
+    "aes": USM_PRIV_CFB128_AES if HAS_PYSNMP else None,
+    "aes128": USM_PRIV_CFB128_AES if HAS_PYSNMP else None,
+}
+
+
+def _pysnmp_value(value: Any) -> Any:
+    if value is None:
+        return None
+    name = type(value).__name__
+    if name in ("NoSuchObject", "NoSuchInstance", "EndOfMibView", "Null"):
+        return None
+    if name in ("OctetString", "DisplayString", "Opaque"):
+        try:
+            return value.asOctets()
+        except Exception:
+            return bytes(value)
+    if name in ("ObjectIdentifier", "IpAddress"):
+        return str(value)
+    if name in (
+        "Integer",
+        "Integer32",
+        "Unsigned32",
+        "Gauge32",
+        "Counter32",
+        "Counter64",
+        "TimeTicks",
+        "Bits",
+    ):
+        try:
+            return int(value)
+        except Exception:
+            return str(value)
+    return str(value)
+
+
+async def _snmp_switch_topology_v3(host: str, creds: dict[str, Any], timeout: float = 1.0) -> dict[str, Any]:
+    """Read local ports and LLDP remote table of a switch through SNMPv3 (USM)."""
+    if not HAS_PYSNMP:
+        raise RuntimeError("pysnmp no está instalado (necesario para SNMPv3).")
+    username = str(creds.get("username") or "").strip()
+    if not username:
+        raise RuntimeError("SNMPv3 necesita usuario.")
+    auth_name = str(creds.get("auth_protocol") or "sha").strip().lower()
+    priv_name = str(creds.get("priv_protocol") or "none").strip().lower()
+    auth_pass = str(creds.get("auth_password") or "")
+    priv_pass = str(creds.get("priv_password") or "")
+    if auth_name == "none":
+        auth_proto = USM_AUTH_NONE
+        auth_pass = ""
+    else:
+        auth_proto = _V3_AUTH.get(auth_name, USM_AUTH_HMAC96_SHA)
+        if not auth_pass:
+            raise RuntimeError("SNMPv3 necesita contraseña de autenticación.")
+    if priv_name == "none":
+        priv_proto = USM_PRIV_NONE
+        priv_pass = ""
+    else:
+        priv_proto = _V3_PRIV.get(priv_name, USM_PRIV_CFB128_AES)
+        if not priv_pass:
+            raise RuntimeError("SNMPv3 necesita contraseña de privacidad.")
+
+    engine = SnmpEngine()
+    try:
+        user = UsmUserData(
+            username,
+            authKey=auth_pass or None,
+            privKey=priv_pass or None,
+            authProtocol=auth_proto,
+            privProtocol=priv_proto,
+        )
+        transport = await UdpTransportTarget.create((host, 161), timeout=timeout, retries=1)
+        context = ContextData()
+
+        async def get(oid: str) -> Any:
+            err, errstat, _erridx, vbs = await _v3_get_cmd(
+                engine, user, transport, context, ObjectType(ObjectIdentity(oid)), lookupMib=False
+            )
+            if err or int(errstat or 0) != 0 or not vbs:
+                return None
+            return _pysnmp_value(vbs[0][1])
+
+        async def walk(base: str, max_steps: int = 600) -> list[tuple[str, Any]]:
+            out: list[tuple[str, Any]] = []
+            prefix = base + "."
+            try:
+                async for err, errstat, _erridx, vbs in _v3_walk_cmd(
+                    engine,
+                    user,
+                    transport,
+                    context,
+                    ObjectType(ObjectIdentity(base)),
+                    lookupMib=False,
+                    lexicographicMode=False,
+                ):
+                    if err or int(errstat or 0) != 0:
+                        break
+                    for vb in vbs:
+                        oid = str(vb[0])
+                        if oid != base and not oid.startswith(prefix):
+                            continue
+                        out.append((oid, _pysnmp_value(vb[1])))
+                        if len(out) >= max_steps:
+                            return out
+            except Exception:
+                pass
+            return out
+
+        sys_name = _as_text(await get("1.3.6.1.2.1.1.5.0")) or host
+        sys_descr = _as_text(await get("1.3.6.1.2.1.1.1.0"))
+        local_walk = await walk("1.0.8802.1.1.2.1.3.7.1", 200)
+        rem_walk = await walk("1.0.8802.1.1.2.1.4.1.1", 600)
+        man_walk = await walk("1.0.8802.1.1.2.1.4.2.1", 400)
+        return _parse_switch_topology(host, sys_name, sys_descr, local_walk, rem_walk, man_walk)
+    finally:
+        try:
+            engine.close_dispatcher()
+        except Exception:
+            pass
 
 
 # ---------------------------------------------------------------------------
@@ -498,6 +675,12 @@ async def scan_network_topology(
     listen_sec: float = 2.0,
     simulate: bool = False,
     snmp_targets: list[str] | None = None,
+    snmp_version: str = "2c",
+    snmp_username: str = "",
+    snmp_auth_protocol: str = "sha",
+    snmp_auth_password: str = "",
+    snmp_priv_protocol: str = "none",
+    snmp_priv_password: str = "",
 ) -> dict[str, Any]:
     started = time.monotonic()
     inventory = await _build_inventory(db, project_id)
@@ -686,7 +869,15 @@ async def scan_network_topology(
                         }
                     )
 
-        # SNMP v2c on switches (or the IPs explicitly provided).
+        # SNMP on switches (or the IPs explicitly provided): v2c or v3 (USM).
+        use_v3 = str(snmp_version or "2c").lower() in ("3", "v3")
+        v3creds = {
+            "username": snmp_username,
+            "auth_protocol": snmp_auth_protocol,
+            "auth_password": snmp_auth_password,
+            "priv_protocol": snmp_priv_protocol,
+            "priv_password": snmp_priv_password,
+        }
         targets: list[str] = []
         for t in (snmp_targets or []):
             t = (t or "").strip()
@@ -699,7 +890,10 @@ async def scan_network_topology(
             targets = targets[:8]
         for target in targets:
             try:
-                sw = await asyncio.to_thread(_snmp_switch_topology, target, community, 0.8)
+                if use_v3:
+                    sw = await _snmp_switch_topology_v3(target, v3creds, 1.2)
+                else:
+                    sw = await asyncio.to_thread(_snmp_switch_topology, target, community, 0.8)
             except Exception as exc:
                 diagnostics.append(
                     _diagnostic(
@@ -707,7 +901,11 @@ async def scan_network_topology(
                         "SNMP_ERROR",
                         "SNMP sin respuesta",
                         f"{target}: {exc}",
-                        "Comprueba comunidad SNMP (por defecto public), ACL de gestión y que LLDP esté habilitado en el switch.",
+                        (
+                            "Revisa usuario, protocolos y contraseñas SNMPv3, ACL de gestión y que LLDP esté habilitado en el switch."
+                            if use_v3
+                            else "Comprueba comunidad SNMP (por defecto public), ACL de gestión y que LLDP esté habilitado en el switch."
+                        ),
                         [target],
                     )
                 )
@@ -782,6 +980,20 @@ async def scan_network_topology(
     missing = [item for item in inventory if not item.get("seen")]
     unexpected = [n for n in nodes if n.get("kind") not in ("local",) and not n.get("in_project")]
 
+    if missing:
+        diagnostics.append(
+            _diagnostic(
+                "INFO",
+                "NOT_SEEN_TOPOLOGY",
+                "Dispositivos no visibles por LLDP/SNMP",
+                f"{len(missing)} dispositivo(s) del inventario no aparecen en esta captura. "
+                "Esto no implica necesariamente que estén ausentes: solo se ven los equipos que anuncian LLDP "
+                "o que están conectados a un switch consultado por SNMP.",
+                "Revisa que LLDP esté habilitado y que los switches de la ruta estén en la lista SNMP antes de tratarlos como ausentes.",
+                [m.get("tag") or m.get("ip") or m.get("id") for m in missing][:20],
+            )
+        )
+
     if unexpected:
         diagnostics.append(
             _diagnostic(
@@ -810,8 +1022,14 @@ async def scan_network_topology(
         "inventory": inventory,
         "matched_count": sum(1 for n in nodes if n.get("in_project") and n.get("kind") != "local"),
         "unexpected_count": len(unexpected),
+        "snmp_version": "3" if str(snmp_version or "2c").lower() in ("3", "v3") else "2c",
         "missing_count": len(missing),
         "missing_in_project": missing,
+        "not_seen": missing,
+        "missing_note": (
+            "Dispositivos no visibles por LLDP/SNMP: no significa necesariamente que estén ausentes; "
+            "solo se descubren equipos que anuncian LLDP o conectados a switches consultados por SNMP."
+        ),
         "unexpected": unexpected,
         "changes": changes,
         "diagnostics": diagnostics,

@@ -1,6 +1,10 @@
+import asyncio
+import json
+import time
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
@@ -177,3 +181,152 @@ async def capture_linearity_point(
     read_obj = SignalRead.model_validate(sig)
     await registry.broadcast_signal_updated(sig.project_id, read_obj.model_dump(mode="json"))
     return read_obj
+
+class WireCheckPair(BaseModel):
+    do_signal_id: int
+    di_signal_id: int
+
+
+class WireCheckRequest(BaseModel):
+    pairs: list[WireCheckPair] = Field(..., min_length=1, max_length=64)
+    pulse_ms: int = Field(default=1200, ge=300, le=5000)
+    stop_on_fail: bool = False
+
+
+@router.post("/projects/{project_id}/wiring-check/run")
+async def run_wiring_check(
+    project_id: int,
+    payload: WireCheckRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Pulse each DO with the safety watchdog and verify its paired DI reacts."""
+    validated = []
+    for pair in payload.pairs:
+        do_sig = await _get_project_signal(db, project_id, pair.do_signal_id, "DO")
+        di_sig = await _get_project_signal(db, project_id, pair.di_signal_id, "DI")
+        if do_sig.is_safety:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Salida de seguridad (F-DO) {do_sig.tag}: el auto-chequeo esta bloqueado por seguridad.",
+            )
+        validated.append((do_sig, di_sig))
+
+    rt = await registry.ensure_runtime(project_id, db)
+    if not rt.driver.is_connected():
+        raise HTTPException(
+            status_code=400,
+            detail="PLC no conectado. El auto-chequeo de cableado necesita el driver conectado.",
+        )
+
+    results: list[dict] = []
+    for do_sig, di_sig in validated:
+        before_reading = rt.polling.last_readings.get(di_sig.id)
+        before_val = before_reading.bool_value if before_reading is not None else None
+        if before_val:
+            result = {
+                "do_signal_id": do_sig.id,
+                "do_tag": do_sig.tag,
+                "do_address": do_sig.address,
+                "di_signal_id": di_sig.id,
+                "di_tag": di_sig.tag,
+                "di_address": di_sig.address,
+                "status": "ALREADY_ON",
+                "response_ms": None,
+                "di_before": before_val,
+                "di_after": before_val,
+                "detail": "La entrada ya estaba activa antes del pulso; no se puede validar el cableado.",
+            }
+            results.append(result)
+            continue
+
+        t0 = time.monotonic()
+        try:
+            pulse = await registry.watchdog.trigger_pulse(
+                project_id=project_id,
+                signal_id=do_sig.id,
+                duration_sec=payload.pulse_ms / 1000.0,
+                owner_client_id="wiring-check",
+            )
+        except Exception as exc:
+            results.append(
+                {
+                    "do_signal_id": do_sig.id,
+                    "do_tag": do_sig.tag,
+                    "do_address": do_sig.address,
+                    "di_signal_id": di_sig.id,
+                    "di_tag": di_sig.tag,
+                    "di_address": di_sig.address,
+                    "status": "ERROR",
+                    "response_ms": None,
+                    "di_before": before_val,
+                    "di_after": None,
+                    "detail": str(exc),
+                }
+            )
+            continue
+
+        deadline = t0 + float(pulse.get("duration_sec") or payload.pulse_ms / 1000.0)
+        changed_at = None
+        while time.monotonic() < deadline:
+            reading = rt.polling.last_readings.get(di_sig.id)
+            if reading is not None and reading.bool_value:
+                changed_at = time.monotonic()
+                break
+            await asyncio.sleep(0.03)
+        try:
+            await registry.watchdog.release_hold(project_id, do_sig.id)
+        except Exception:
+            pass
+        await asyncio.sleep(0.15)
+        after_reading = rt.polling.last_readings.get(di_sig.id)
+        after_val = after_reading.bool_value if after_reading is not None else None
+        status = "OK" if changed_at is not None else "NOK"
+        result = {
+            "do_signal_id": do_sig.id,
+            "do_tag": do_sig.tag,
+            "do_address": do_sig.address,
+            "di_signal_id": di_sig.id,
+            "di_tag": di_sig.tag,
+            "di_address": di_sig.address,
+            "status": status,
+            "response_ms": round((changed_at - t0) * 1000.0, 1) if changed_at is not None else None,
+            "di_before": before_val,
+            "di_after": after_val,
+            "detail": (
+                f"DI {di_sig.tag} activada en {round((changed_at - t0) * 1000.0, 1)} ms"
+                if changed_at is not None
+                else f"DI {di_sig.tag} no responde al pulso de {do_sig.tag}"
+            ),
+        }
+        results.append(result)
+        db.add(
+            CheckEvent(
+                project_id=project_id,
+                signal_id=di_sig.id,
+                event_type="WIRE_CHECK",
+                message=f"Auto-cableado {do_sig.tag} -> {di_sig.tag}: {status}",
+                details_json=json.dumps(
+                    {
+                        "do_signal_id": do_sig.id,
+                        "do_tag": do_sig.tag,
+                        "di_signal_id": di_sig.id,
+                        "di_tag": di_sig.tag,
+                        "status": status,
+                        "response_ms": result["response_ms"],
+                    }
+                ),
+            )
+        )
+        await db.commit()
+        if payload.stop_on_fail and status != "OK":
+            break
+
+    ok_count = sum(1 for r in results if r["status"] == "OK")
+    nok_count = sum(1 for r in results if r["status"] == "NOK")
+    return {
+        "project_id": project_id,
+        "pulse_ms": payload.pulse_ms,
+        "results": results,
+        "ok_count": ok_count,
+        "nok_count": nok_count,
+    }

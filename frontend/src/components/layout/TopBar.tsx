@@ -7,6 +7,7 @@ import {
   FileText,
   FolderKanban,
   HelpCircle,
+  Languages,
   Moon,
   Network,
   OctagonX,
@@ -28,17 +29,19 @@ import type { NetworkAdapter, UpdateStatus } from '../../types';
 import { sound } from '../../utils/sound';
 import { UpdateModal } from '../common/UpdateModal';
 import { SearchableSelect } from '../common/SearchableSelect';
+import { useI18n } from '../../i18n';
 
-const NAV_ITEMS: Array<{ id: AppTab; label: string; icon: typeof FolderKanban }> = [
-  { id: 'projects', label: 'Proyecto', icon: FolderKanban },
-  { id: 'network_hw', label: 'Redes & Hardware', icon: Network },
-  { id: 'iocheck', label: 'I/O Check', icon: Activity },
-  { id: 'motion', label: 'Actuadores & Motion', icon: Cog },
-  { id: 'diagnostics', label: 'Diagnóstico Online', icon: Wrench },
-  { id: 'reports', label: 'Informes FAT', icon: FileText },
+const NAV_ITEMS: Array<{ id: AppTab; labelKey: string; icon: typeof FolderKanban }> = [
+  { id: 'projects', labelKey: 'nav.projects', icon: FolderKanban },
+  { id: 'network_hw', labelKey: 'nav.network', icon: Network },
+  { id: 'iocheck', labelKey: 'nav.iocheck', icon: Activity },
+  { id: 'motion', labelKey: 'nav.motion', icon: Cog },
+  { id: 'diagnostics', labelKey: 'nav.diagnostics', icon: Wrench },
+  { id: 'reports', labelKey: 'nav.reports', icon: FileText },
 ];
 
 export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) => boolean }) {
+  const { language, t } = useI18n();
   const { projects, activeProjectId, setActiveProject } = useProjectStore();
   const { connected, canSimulate, leases, peers, clientId, driverType, plcConnected, plcError, connectionMode } =
     useLiveStore();
@@ -156,6 +159,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
     setHelpModalOpen,
     selectedSourceIp,
     setSelectedSourceIp,
+    setLanguage,
     showToast,
   } = useUiStore();
 
@@ -224,8 +228,8 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
             sublabel: p.customer || p.machine_code || undefined,
             keywords: [p.name, p.customer, p.machine_code].filter(Boolean).join(' '),
           }))}
-          placeholder="Sin proyectos"
-          searchPlaceholder="Buscar proyecto..."
+          placeholder={t('top.noProjects')}
+          searchPlaceholder={t('top.searchProject')}
           className="max-w-[230px] flex-1 sm:flex-none"
           buttonClassName="min-h-[44px] bg-slate-900 font-medium"
           menuWidthClass="min-w-[240px]"
@@ -247,7 +251,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
                     ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
                     : 'border-rose-500/50 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
             }`}
-            title="Haz clic para conectar al PLC real, usar el simulador o desconectar"
+            title={t('top.connectTitle')}
           >
             <span
               className={`h-2.5 w-2.5 rounded-full ${
@@ -264,7 +268,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
               {!connected
                 ? 'WS Offline'
                 : connectionMode === 'disconnected'
-                  ? 'Desconectado'
+                  ? t('top.disconnected')
                   : driverType === 'mock'
                     ? 'Simulador'
                     : plcConnected
@@ -280,9 +284,9 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
                 <div className="font-bold text-slate-200">
                   Estado:{' '}
                   {connectionMode === 'disconnected'
-                    ? 'Desconectado'
+                    ? t('top.disconnected')
                     : driverType === 'mock'
-                      ? 'Simulador interno activo'
+                      ? t('top.simulatorActive')
                       : plcConnected
                         ? `Conectado a PLC (${driverLabel})`
                         : `Sin conexión al PLC (${driverLabel})`}
@@ -341,7 +345,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
                     );
                   }}
                   options={[
-                    { value: '', label: 'Automática (ruta Windows)' },
+                    { value: '', label: t('top.automaticWindows') },
                     ...adapters.map((a) => ({
                       value: a.ip,
                       label: `${a.name} · ${a.ip}`,
@@ -349,7 +353,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
                       keywords: `${a.name} ${a.ip} ${a.description}`,
                     })),
                   ]}
-                  searchPlaceholder="Buscar adaptador..."
+                  searchPlaceholder={t('top.searchAdapter')}
                   buttonClassName="min-h-[36px] px-2.5 text-[11px] font-semibold"
                   menuWidthClass="min-w-[260px]"
                   ariaLabel="Tarjeta de red rápida"
@@ -391,7 +395,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
           >
             <User className="h-3.5 w-3.5" />
             <span className="hidden sm:inline max-w-[96px] truncate">
-              {technicianName || 'Técnico'}
+              {technicianName || t('top.technician')}
             </span>
           </button>
 
@@ -438,7 +442,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
                   className="rounded-lg border border-slate-800 bg-slate-950/80 px-2.5 py-2 text-xs space-y-0.5"
                 >
                   <div className="font-bold text-white flex items-center justify-between gap-2">
-                    <span>{p.technician || 'Técnico'}</span>
+                    <span>{p.technician || t('top.technician')}</span>
                     <span className="text-[10px] uppercase text-slate-400">{p.active_tab}</span>
                   </div>
                   {p.focus_signal_tag && (
@@ -482,9 +486,19 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
 
         {/* Utility actions */}
         <button
+          onClick={() => setLanguage(language === 'es' ? 'en' : 'es')}
+          title={t('top.languageTitle')}
+          aria-label={t('top.languageTitle')}
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-1 rounded-lg border border-slate-700 bg-slate-900 text-sky-300 hover:bg-slate-800 transition text-xs font-extrabold"
+        >
+          <Languages className="h-5 w-5" />
+          <span>{language.toUpperCase()}</span>
+        </button>
+
+        <button
           onClick={toggleTheme}
-          title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-          aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+          title={theme === 'dark' ? t('top.themeLight') : t('top.themeDark')}
+          aria-label={theme === 'dark' ? t('top.themeLight') : t('top.themeDark')}
           className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-amber-300 hover:bg-slate-800 transition"
         >
           {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5 text-slate-700" />}
@@ -492,7 +506,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
 
         <button
           onClick={toggleSound}
-          title={soundEnabled ? 'Silenciar avisos' : 'Activar avisos sonoros'}
+          title={soundEnabled ? t('top.mute') : t('top.unmute')}
           className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border text-sm font-semibold transition ${
             soundEnabled
               ? 'border-slate-700 bg-slate-900 text-amber-300 hover:bg-slate-800'
@@ -504,8 +518,8 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
 
         <button
           onClick={() => setHelpModalOpen(true)}
-          title="Ayuda y guía de conexión PLC"
-          aria-label="Ayuda y guía de conexión PLC"
+          title={t('top.help')}
+          aria-label={t('top.help')}
           className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-sky-400 hover:bg-slate-800 transition"
         >
           <HelpCircle className="h-5 w-5" />
@@ -517,7 +531,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
           className="min-h-[44px] px-3 flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800 text-sm font-semibold"
         >
           <QrCode className="h-5 w-5 text-sky-400" />
-          <span className="hidden xl:inline">QR Móvil</span>
+          <span className="hidden xl:inline">{t('top.qrMobile')}</span>
         </button>
 
         {canSimulate && activeProjectId && (
@@ -568,7 +582,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
               }`}
             >
               <Icon className="h-4 w-4" />
-              <span>{item.label}</span>
+              <span>{t(item.labelKey)}</span>
             </button>
           );
         })}

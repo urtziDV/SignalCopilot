@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.database import get_db
 from app.db.models import Project, RobotAsset, Signal
 from app.services.robot_backup_importer import parse_robot_backup
-from app.services.robot_reader import read_robot_live
+from app.services.robot_reader import close_robot_session, read_robot_live
 from app.services.robot_templates import get_templates
 
 router = APIRouter(prefix="/api", tags=["robots"])
@@ -166,6 +166,10 @@ async def update_robot(
     robot = await _get_robot(db, robot_id)
     data = payload.model_dump(exclude_unset=True)
     variables = data.pop("variables", None)
+    connection_changed = any(
+        k in data and data[k] is not None and data[k] != getattr(robot, k, None)
+        for k in ("protocol", "host", "port", "endpoint_url", "username", "password")
+    )
     for key, value in data.items():
         if value is not None:
             setattr(robot, key, value)
@@ -173,12 +177,15 @@ async def update_robot(
         robot.variables_json = json.dumps(variables, ensure_ascii=False)
     await db.commit()
     await db.refresh(robot)
+    if connection_changed or variables is not None:
+        await close_robot_session(robot_id)
     return _robot_to_dict(robot)
 
 
 @router.delete("/robots/{robot_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_robot(robot_id: int, db: AsyncSession = Depends(get_db)) -> None:
     robot = await _get_robot(db, robot_id)
+    await close_robot_session(robot_id)
     await db.delete(robot)
     await db.commit()
 
