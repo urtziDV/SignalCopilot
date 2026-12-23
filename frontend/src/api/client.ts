@@ -1,6 +1,7 @@
 import type {
   ActuatorItem,
   AuditReport,
+  AutodetectPlcResult,
   ChatteringReport,
   CheckStatus,
   ConnectionTestResult,
@@ -20,6 +21,7 @@ import type {
   InterlockTreeItem,
   MockSimState,
   NCRestReport,
+  NetworkAdapter,
   NetworkDevice,
   NetworkDevicesResponse,
   NetworkInfo,
@@ -53,6 +55,18 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   getNetworkInfo: () => request<NetworkInfo>('/api/system/network-info'),
+  listNetworkAdapters: () => request<{ adapters: NetworkAdapter[] }>('/api/system/network-adapters'),
+  autodetectPlc: (payload: {
+    host: string;
+    vendor_hint?: string;
+    source_ip?: string;
+    timeout_ms?: number;
+  }) =>
+    request<AutodetectPlcResult>('/api/system/autodetect-plc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
 
   // Projects
   listProjects: () => request<Project[]>('/api/projects'),
@@ -595,7 +609,7 @@ export const api = {
     ),
   checkNetworkDevices: (
     projectId: number,
-    payload: { device_ids?: number[]; timeout_ms?: number; simulate?: boolean } = {},
+    payload: { device_ids?: number[]; timeout_ms?: number; simulate?: boolean; source_ip?: string } = {},
   ) =>
     request<NetworkDevicesResponse & { elapsed_ms: number; checked_count: number }>(
       `/api/projects/${projectId}/network/check`,
@@ -608,11 +622,12 @@ export const api = {
   checkSingleNetworkDevice: (
     projectId: number,
     deviceId: number,
-    opts: { timeout_ms?: number; simulate?: boolean } = {},
+    opts: { timeout_ms?: number; simulate?: boolean; source_ip?: string } = {},
   ) => {
     const params = new URLSearchParams();
     if (opts.timeout_ms) params.set('timeout_ms', String(opts.timeout_ms));
     if (opts.simulate) params.set('simulate', 'true');
+    if (opts.source_ip) params.set('source_ip', opts.source_ip);
     const qs = params.toString();
     return request<NetworkDevice>(
       `/api/projects/${projectId}/network/devices/${deviceId}/check${qs ? `?${qs}` : ''}`,

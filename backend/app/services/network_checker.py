@@ -1,6 +1,8 @@
 import asyncio
+import json
 import platform
 import re
+import socket
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -45,17 +47,28 @@ def parse_ping_output(stdout: str, returncode: int) -> tuple[bool, float | None]
     return True, round(ms, 2)
 
 
-async def ping_host(host: str, timeout_ms: int = 1200) -> tuple[bool, float | None, str]:
+async def ping_host(
+    host: str,
+    timeout_ms: int = 1200,
+    source_ip: str | None = None,
+) -> tuple[bool, float | None, str]:
     clean = (host or "").strip()
     if not is_valid_host(clean):
         return False, None, f"Host/IP inválido: {clean!r}"
 
+    clean_src = _valid_ipv4(source_ip or "") if source_ip else ""
     is_win = platform.system().lower().startswith("win")
     if is_win:
-        cmd = ["ping", "-n", "1", "-w", str(max(200, min(timeout_ms, 5000))), clean]
+        cmd = ["ping", "-n", "1", "-w", str(max(200, min(timeout_ms, 5000)))]
+        if clean_src:
+            cmd += ["-S", clean_src]
+        cmd.append(clean)
     else:
         wait_sec = max(1, round(timeout_ms / 1000))
-        cmd = ["ping", "-c", "1", "-W", str(wait_sec), clean]
+        cmd = ["ping", "-c", "1", "-W", str(wait_sec)]
+        if clean_src:
+            cmd += ["-I", clean_src]
+        cmd.append(clean)
 
     t0 = time.perf_counter()
     proc: asyncio.subprocess.Process | None = None
@@ -92,18 +105,28 @@ async def ping_host(host: str, timeout_ms: int = 1200) -> tuple[bool, float | No
     return False, None, stderr_txt or "Sin respuesta ICMP"
 
 
-async def probe_tcp(host: str, port: int, timeout_sec: float = 1.2) -> tuple[bool, float | None, str]:
+async def probe_tcp(
+    host: str,
+    port: int,
+    timeout_sec: float = 1.2,
+    source_ip: str | None = None,
+) -> tuple[bool, float | None, str]:
     clean = (host or "").strip()
     if not is_valid_host(clean):
         return False, None, f"Host/IP inválido: {clean!r}"
     if port < 1 or port > 65535:
         return False, None, f"Puerto TCP inválido: {port}"
 
+    clean_src = _valid_ipv4(source_ip or "") if source_ip else ""
+    conn_kwargs: dict[str, Any] = {}
+    if clean_src and clean != "127.0.0.1" and clean.lower() != "localhost":
+        conn_kwargs["local_addr"] = (clean_src, 0)
+
     t0 = time.perf_counter()
     writer = None
     try:
         _reader, writer = await asyncio.wait_for(
-            asyncio.open_connection(clean, port),
+            asyncio.open_connection(clean, port, **conn_kwargs),
             timeout=timeout_sec,
         )
         latency = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -156,6 +179,7 @@ async def probe_device(
     tcp_port: int | None,
     timeout_ms: int = 1200,
     simulate: bool = False,
+    source_ip: str | None = None,
 ) -> dict[str, Any]:
     if simulate:
         return _simulate_probe(ip_address, tcp_port)
@@ -172,8 +196,8 @@ async def probe_device(
     timeout_sec = max(0.2, min(timeout_ms / 1000.0, 5.0))
     if tcp_port is not None and 1 <= tcp_port <= 65535:
         (ping_ok, ping_ms, ping_err), (tcp_ok, tcp_ms, tcp_err) = await asyncio.gather(
-            ping_host(ip_address, timeout_ms=timeout_ms),
-            probe_tcp(ip_address, tcp_port, timeout_sec=timeout_sec),
+            ping_host(ip_address, timeout_ms=timeout_ms, source_ip=source_ip),
+            probe_tcp(ip_address, tcp_port, timeout_sec=timeout_sec, source_ip=source_ip),
         )
         if ping_ok and tcp_ok:
             status = "ONLINE"
@@ -199,7 +223,7 @@ async def probe_device(
             "error": error,
         }
 
-    ping_ok, ping_ms, ping_err = await ping_host(ip_address, timeout_ms=timeout_ms)
+    ping_ok, ping_ms, ping_err = await ping_host(ip_address, timeout_ms=timeout_ms, source_ip=source_ip)
     return {
         "status": "ONLINE" if ping_ok else "OFFLINE",
         "ping_ok": ping_ok,
@@ -250,6 +274,7 @@ async def check_devices_concurrent(
     timeout_ms: int = 1200,
     simulate: bool = False,
     max_concurrency: int = 20,
+    source_ip: str | None = None,
 ) -> list[dict[str, Any]]:
     sem = asyncio.Semaphore(max(1, max_concurrency))
     now = datetime.now(timezone.utc)
@@ -261,6 +286,7 @@ async def check_devices_concurrent(
                 dev.tcp_port,
                 timeout_ms=timeout_ms,
                 simulate=simulate,
+                source_ip=source_ip,
             )
             dev.last_status = res["status"]
             dev.last_ping_ok = res["ping_ok"]
@@ -397,3 +423,213 @@ async def sync_devices_from_project(db: AsyncSession, project_id: int) -> tuple[
         )
         return added, list(refreshed.scalars().all())
     return 0, existing
+
+
+_ADAPTER_CACHE: dict[str, Any] = {"ts": 0.0, "adapters": []}
+
+
+def _fallback_socket_adapters() -> list[dict[str, Any]]:
+    ips: set[str] = set()
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = info[4][0]
+            if not ip.startswith("127.") and not ip.startswith("169.254."):
+                ips.add(ip)
+    except OSError:
+        pass
+    out = [
+        {
+            "name": f"Interfaz {ip}",
+            "description": "",
+            "ip": ip,
+            "prefix_len": 24,
+            "status": "Up",
+            "label": f"{ip} (Interfaz)",
+        }
+        for ip in sorted(ips)
+    ]
+    return out
+
+
+async def list_network_adapters(cache_ttl_sec: float = 5.0) -> list[dict[str, Any]]:
+    now = time.monotonic()
+    if _ADAPTER_CACHE["adapters"] and (now - _ADAPTER_CACHE["ts"]) < cache_ttl_sec:
+        return list(_ADAPTER_CACHE["adapters"])
+
+    adapters: list[dict[str, Any]] = []
+    if platform.system().lower().startswith("win"):
+        ps_script = (
+            "$ErrorActionPreference='SilentlyContinue'; "
+            "$ad=@{}; Get-NetAdapter | ForEach-Object { $ad[$_.ifIndex]=$_ }; "
+            "$rows = Get-NetIPAddress -AddressFamily IPv4 | "
+            "Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | "
+            "ForEach-Object { "
+            "$a=$ad[$_.InterfaceIndex]; "
+            "[PSCustomObject]@{ "
+            "name=if($a){$a.Name}else{$_.InterfaceAlias}; "
+            "description=if($a){$a.InterfaceDescription}else{''}; "
+            "ip=$_.IPAddress; "
+            "prefix_len=[int]$_.PrefixLength; "
+            "status=if($a){[string]$a.Status}else{'Up'} "
+            "} }; "
+            "$rows | ConvertTo-Json -Compress"
+        )
+        proc = None
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "powershell",
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                ps_script,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            stdout_b, _ = await asyncio.wait_for(proc.communicate(), timeout=4.0)
+            raw = stdout_b.decode("utf-8", errors="ignore").strip()
+            if raw:
+                data = json.loads(raw)
+                items = data if isinstance(data, list) else [data]
+                for it in items:
+                    ip = str(it.get("ip") or "").strip()
+                    if not ip:
+                        continue
+                    name = str(it.get("name") or ip).strip()
+                    desc = str(it.get("description") or "").strip()
+                    prefix = int(it.get("prefix_len") or 24)
+                    st = str(it.get("status") or "Up").strip()
+                    adapters.append(
+                        {
+                            "name": name,
+                            "description": desc,
+                            "ip": ip,
+                            "prefix_len": prefix,
+                            "status": st,
+                            "label": f"{name} · {ip}/{prefix}" + (f" ({desc})" if desc else ""),
+                        }
+                    )
+        except Exception:
+            if proc is not None and proc.returncode is None:
+                try:
+                    proc.kill()
+                    await proc.wait()
+                except ProcessLookupError:
+                    pass
+            adapters = []
+
+    if not adapters:
+        adapters = _fallback_socket_adapters()
+
+    adapters.sort(key=lambda a: (0 if a["status"].lower() == "up" else 1, a["name"].lower(), a["ip"]))
+    _ADAPTER_CACHE["ts"] = now
+    _ADAPTER_CACHE["adapters"] = adapters
+    return list(adapters)
+
+
+async def autodetect_plc_protocol(
+    host: str,
+    vendor_hint: str = "",
+    source_ip: str | None = None,
+    timeout_ms: int = 1200,
+) -> dict[str, Any]:
+    clean = (host or "").strip()
+    if not is_valid_host(clean):
+        return {
+            "host": clean,
+            "valid_host": False,
+            "source_ip": source_ip or "",
+            "ping_ok": False,
+            "ping_latency_ms": None,
+            "ping_error": "Host/IP inválido",
+            "ports": [],
+            "suggested": None,
+            "message": f"Dirección IP o host inválido: {clean!r}",
+        }
+
+    timeout_sec = max(0.2, min(timeout_ms / 1000.0, 5.0))
+    targets = [
+        (102, "Siemens S7 (PUT/GET)"),
+        (4840, "OPC UA"),
+        (44818, "EtherNet/IP CIP"),
+        (80, "Web / Diagnóstico"),
+    ]
+    ping_task = ping_host(clean, timeout_ms=timeout_ms, source_ip=source_ip)
+    port_tasks = [probe_tcp(clean, p, timeout_sec=timeout_sec, source_ip=source_ip) for p, _ in targets]
+    results = await asyncio.gather(ping_task, *port_tasks)
+    ping_ok, ping_ms, ping_err = results[0]
+
+    port_rows: list[dict[str, Any]] = []
+    open_ports: set[int] = set()
+    for (p, label), (ok, ms, err) in zip(targets, results[1:]):
+        if ok:
+            open_ports.add(p)
+        port_rows.append(
+            {
+                "port": p,
+                "label": label,
+                "open": ok,
+                "latency_ms": ms,
+                "error": err,
+            }
+        )
+
+    vh = (vendor_hint or "").strip().lower()
+    suggested: dict[str, Any] | None = None
+    if 4840 in open_ports and 102 in open_ports:
+        suggested = {
+            "driver_type": "opcua",
+            "vendor": "siemens",
+            "port": 4840,
+            "endpoint_url": f"opc.tcp://{clean}:4840",
+            "reason": "Puertos OPC UA (:4840) y Siemens S7 (:102) abiertos. Se recomienda OPC UA (soporta DBs optimizados); también puedes usar S7 clásico (:102).",
+        }
+    elif 102 in open_ports:
+        suggested = {
+            "driver_type": "siemens_s7",
+            "vendor": "siemens",
+            "port": 102,
+            "endpoint_url": "",
+            "reason": "Puerto Siemens S7 (:102) abierto. Verifica que PUT/GET esté habilitado en TIA Portal.",
+        }
+    elif 44818 in open_ports:
+        drv = "rockwell_logix" if vh == "rockwell" else "omron_cip"
+        vend = "rockwell" if vh == "rockwell" else "omron"
+        suggested = {
+            "driver_type": drv,
+            "vendor": vend,
+            "port": 44818,
+            "endpoint_url": "",
+            "reason": (
+                "Puerto EtherNet/IP CIP (:44818) abierto. Sugerido Rockwell Logix CIP (revisa el Slot si es ControlLogix)."
+                if vend == "rockwell"
+                else "Puerto EtherNet/IP CIP (:44818) abierto. Sugerido Omron CIP (variables globales publicadas en red). Si es Rockwell, cambia a Rockwell Logix CIP."
+            ),
+        }
+    elif 4840 in open_ports:
+        vend = vh if vh in ("siemens", "omron", "rockwell") else "siemens"
+        suggested = {
+            "driver_type": "opcua",
+            "vendor": vend,
+            "port": 4840,
+            "endpoint_url": f"opc.tcp://{clean}:4840",
+            "reason": "Puerto OPC UA (:4840) abierto. Configura usuario y contraseña si el servidor requiere autenticación.",
+        }
+
+    if suggested is not None:
+        msg = suggested["reason"]
+    elif ping_ok:
+        msg = "El equipo responde a ping, pero los puertos PLC (102 / 4840 / 44818) están cerrados o filtrados. Activa PUT/GET, OPC UA o EtherNet/IP en el PLC."
+    else:
+        msg = "Sin respuesta ICMP ni puertos PLC abiertos. Comprueba el cableado, la subred de tu portátil y la tarjeta de red (NIC) seleccionada."
+
+    return {
+        "host": clean,
+        "valid_host": True,
+        "source_ip": source_ip or "",
+        "ping_ok": ping_ok,
+        "ping_latency_ms": ping_ms,
+        "ping_error": ping_err,
+        "ports": port_rows,
+        "suggested": suggested,
+        "message": msg,
+    }

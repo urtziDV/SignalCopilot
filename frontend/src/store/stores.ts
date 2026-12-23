@@ -276,12 +276,22 @@ export function applyThemeToDocument(theme: AppTheme): void {
   }
 }
 
+function loadInitialSourceIp(): string {
+  try {
+    return window.localStorage.getItem('signalcopilot_source_ip') || '';
+  } catch {
+    return '';
+  }
+}
+
 interface UiState {
   activeTab: AppTab;
   theme: AppTheme;
   soundEnabled: boolean;
   mockDrawerOpen: boolean;
   qrModalOpen: boolean;
+  helpModalOpen: boolean;
+  selectedSourceIp: string;
   expectedDiId: number | null;
   schematicViewer: SchematicViewerState;
   toast: { message: string; kind: 'info' | 'ok' | 'warn' | 'error' } | null;
@@ -291,6 +301,8 @@ interface UiState {
   setSoundEnabled: (val: boolean) => void;
   setMockDrawerOpen: (val: boolean) => void;
   setQrModalOpen: (val: boolean) => void;
+  setHelpModalOpen: (val: boolean) => void;
+  setSelectedSourceIp: (ip: string) => void;
   setExpectedDiId: (id: number | null) => void;
   openSchematicViewer: (opts?: Partial<Omit<SchematicViewerState, 'open'>>) => void;
   closeSchematicViewer: () => void;
@@ -304,6 +316,8 @@ export const useUiStore = create<UiState>((set) => ({
   soundEnabled: true,
   mockDrawerOpen: false,
   qrModalOpen: false,
+  helpModalOpen: false,
+  selectedSourceIp: loadInitialSourceIp(),
   expectedDiId: null,
   schematicViewer: { open: false, query: '', wireNumber: '', busType: '', busNode: '' },
   toast: null,
@@ -331,6 +345,15 @@ export const useUiStore = create<UiState>((set) => ({
   setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
   setMockDrawerOpen: (mockDrawerOpen) => set({ mockDrawerOpen }),
   setQrModalOpen: (qrModalOpen) => set({ qrModalOpen }),
+  setHelpModalOpen: (helpModalOpen) => set({ helpModalOpen }),
+  setSelectedSourceIp: (selectedSourceIp) => {
+    try {
+      window.localStorage.setItem('signalcopilot_source_ip', selectedSourceIp);
+    } catch {
+      // Ignore storage errors
+    }
+    set({ selectedSourceIp });
+  },
   setExpectedDiId: (expectedDiId) => set({ expectedDiId }),
   openSchematicViewer: (opts = {}) =>
     set({

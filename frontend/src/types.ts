@@ -696,3 +696,38 @@ export interface HardwareConfigResponse {
   racks: HardwareRack[];
   checked_at: string;
 }
+
+export interface NetworkAdapter {
+  name: string;
+  description: string;
+  ip: string;
+  prefix_len: number;
+  status: string;
+  label: string;
+}
+
+export interface AutodetectPortResult {
+  port: number;
+  label: string;
+  open: boolean;
+  latency_ms: number | null;
+  error: string;
+}
+
+export interface AutodetectPlcResult {
+  host: string;
+  valid_host: boolean;
+  source_ip: string;
+  ping_ok: boolean;
+  ping_latency_ms: number | null;
+  ping_error: string;
+  ports: AutodetectPortResult[];
+  suggested: {
+    driver_type: DriverType;
+    vendor: VendorType;
+    port: number;
+    endpoint_url: string;
+    reason: string;
+  } | null;
+  message: string;
+}

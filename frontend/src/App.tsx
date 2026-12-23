@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useLiveSocket } from './api/useLiveSocket';
 import { QrModal } from './components/layout/QrModal';
 import { TopBar } from './components/layout/TopBar';
+import { HelpModal } from './components/common/HelpModal';
 import { SchematicViewerModal } from './components/common/SchematicViewerModal';
 import { MockSimulatorDrawer } from './components/mock/MockSimulatorDrawer';
 import { ImportPage } from './pages/ImportPage';
@@ -15,7 +16,7 @@ import { applyThemeToDocument, useProjectStore, useUiStore } from './store/store
 
 export function App() {
   const { activeProjectId, fetchProjects } = useProjectStore();
-  const { activeTab, theme, qrModalOpen, setQrModalOpen, toast, clearToast } = useUiStore();
+  const { activeTab, theme, qrModalOpen, setQrModalOpen, helpModalOpen, setHelpModalOpen, toast, clearToast } = useUiStore();
   const { sendMessage } = useLiveSocket(activeProjectId);
 
   useEffect(() => {
@@ -51,6 +52,7 @@ export function App() {
 
       <MockSimulatorDrawer />
       <QrModal open={qrModalOpen} onClose={() => setQrModalOpen(false)} />
+      <HelpModal open={helpModalOpen} onClose={() => setHelpModalOpen(false)} />
       <SchematicViewerModal />
 
       {toast && (

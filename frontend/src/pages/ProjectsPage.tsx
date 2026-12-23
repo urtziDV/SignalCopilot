@@ -5,12 +5,14 @@ import {
   Eye,
   EyeOff,
   FileText,
+  HelpCircle,
   Plus,
   Rocket,
   Trash2,
   CheckCircle2,
   Database,
   PlugZap,
+  Radar,
   RefreshCw,
   Settings2,
   Upload,
@@ -18,7 +20,15 @@ import {
 import { api } from '../api/client';
 import { SearchableSelect } from '../components/common/SearchableSelect';
 import { useProjectStore, useUiStore } from '../store/stores';
-import type { ConnectionTestResult, DriverType, Project, SchematicDocument, VendorType } from '../types';
+import type {
+  AutodetectPlcResult,
+  ConnectionTestResult,
+  DriverType,
+  NetworkAdapter,
+  Project,
+  SchematicDocument,
+  VendorType,
+} from '../types';
 
 export function ProjectsPage() {
   const {
@@ -31,7 +41,14 @@ export function ProjectsPage() {
     loadDemo,
     loading,
   } = useProjectStore();
-  const { setActiveTab, showToast, openSchematicViewer } = useUiStore();
+  const {
+    setActiveTab,
+    showToast,
+    openSchematicViewer,
+    setHelpModalOpen,
+    selectedSourceIp,
+    setSelectedSourceIp,
+  } = useUiStore();
 
   const [schBusy, setSchBusy] = useState(false);
 
@@ -86,6 +103,9 @@ export function ProjectsPage() {
   const [showCPass, setShowCPass] = useState(false);
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
   const [busyConn, setBusyConn] = useState(false);
+  const [adapters, setAdapters] = useState<NetworkAdapter[]>([]);
+  const [detectBusy, setDetectBusy] = useState(false);
+  const [detectResult, setDetectResult] = useState<AutodetectPlcResult | null>(null);
 
   const openConnEditor = (p: Project) => {
     const conn = p.connections[0];
@@ -101,6 +121,51 @@ export function ProjectsPage() {
     setCPassword(conn?.password || '');
     setShowCPass(false);
     setTestResult(null);
+    setDetectResult(null);
+    api
+      .listNetworkAdapters()
+      .then((res) => setAdapters(res.adapters))
+      .catch(() => setAdapters([]));
+  };
+
+  const handleAutodetect = async () => {
+    const targetHost = cHost.trim();
+    if (!targetHost) {
+      showToast('Introduce primero la IP del PLC', 'warn');
+      return;
+    }
+    setDetectBusy(true);
+    setDetectResult(null);
+    try {
+      const res = await api.autodetectPlc({
+        host: targetHost,
+        vendor_hint: cVendor,
+        source_ip: selectedSourceIp || undefined,
+        timeout_ms: 1200,
+      });
+      setDetectResult(res);
+      if (res.suggested) {
+        showToast(`Protocolo sugerido: ${res.suggested.driver_type.toUpperCase()} (:${res.suggested.port})`, 'ok');
+      } else {
+        showToast('Sin puertos PLC abiertos detectados', 'warn');
+      }
+    } catch (e) {
+      showToast(`Error autodetectando: ${(e as Error).message}`, 'error');
+    } finally {
+      setDetectBusy(false);
+    }
+  };
+
+  const applyDetectedSuggestion = () => {
+    const s = detectResult?.suggested;
+    if (!s) return;
+    setCDriver(s.driver_type);
+    setCVendor(s.vendor);
+    setCPort(s.port);
+    if (s.endpoint_url) {
+      setCEndpoint(s.endpoint_url);
+    }
+    showToast(`Aplicado: ${s.driver_type} (${s.vendor.toUpperCase()}) · puerto ${s.port}`, 'ok');
   };
 
   const saveConnection = async () => {
@@ -378,20 +443,30 @@ export function ProjectsPage() {
           onClick={() => setEditingProj(null)}
         >
           <div
-            className="w-full max-w-xl rounded-2xl border border-slate-700 bg-slate-900 p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-6 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
                 <Settings2 className="h-5 w-5 text-amber-400" />
                 Conexión PLC — {editingProj.name}
               </h2>
-              <button
-                onClick={() => setEditingProj(null)}
-                className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-800 hover:text-white"
-              >
-                ✕
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setHelpModalOpen(true)}
+                  className="min-h-[34px] px-2.5 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 text-xs font-bold inline-flex items-center gap-1"
+                  title="Abrir guía de conexión Siemens / Omron / Rockwell"
+                >
+                  <HelpCircle className="h-3.5 w-3.5" /> Guía de conexión
+                </button>
+                <button
+                  onClick={() => setEditingProj(null)}
+                  className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -519,7 +594,75 @@ export function ProjectsPage() {
                   </div>
                 </>
               )}
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
+                  Tarjeta de red (NIC / USB Wi-Fi) para pruebas y ping
+                </label>
+                <SearchableSelect
+                  value={selectedSourceIp}
+                  onChange={(val) => setSelectedSourceIp(val)}
+                  options={[
+                    { value: '', label: 'Automática (ruta por defecto de Windows)' },
+                    ...adapters.map((a) => ({
+                      value: a.ip,
+                      label: a.label,
+                      sublabel: a.status !== 'Up' ? `Estado: ${a.status}` : undefined,
+                      keywords: `${a.name} ${a.ip} ${a.description}`,
+                    })),
+                  ]}
+                  searchPlaceholder="Buscar adaptador o IP..."
+                  buttonClassName="min-h-[42px] text-xs"
+                  ariaLabel="Tarjeta de red para pruebas PLC"
+                />
+              </div>
             </div>
+
+            {detectResult && (
+              <div
+                className={`rounded-xl border p-3.5 text-xs space-y-2.5 ${
+                  detectResult.suggested
+                    ? 'border-emerald-500/50 bg-emerald-950/25 text-emerald-100'
+                    : detectResult.ping_ok
+                      ? 'border-amber-500/50 bg-amber-950/25 text-amber-100'
+                      : 'border-rose-500/50 bg-rose-950/25 text-rose-100'
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-1.5 font-mono-ind">
+                  <span
+                    className={`rounded px-2 py-0.5 text-[10px] font-extrabold ${
+                      detectResult.ping_ok
+                        ? 'bg-emerald-500/25 text-emerald-300'
+                        : 'bg-rose-600/25 text-rose-300'
+                    }`}
+                  >
+                    ICMP {detectResult.ping_ok ? `OK (${detectResult.ping_latency_ms} ms)` : 'FAIL'}
+                  </span>
+                  {detectResult.ports.map((pr) => (
+                    <span
+                      key={pr.port}
+                      title={pr.error || pr.label}
+                      className={`rounded px-2 py-0.5 text-[10px] font-extrabold ${
+                        pr.open
+                          ? 'bg-emerald-500 text-slate-950'
+                          : 'bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      :{pr.port} {pr.label} {pr.open ? 'ABIERTO' : 'CERRADO'}
+                    </span>
+                  ))}
+                </div>
+                <div className="leading-snug text-slate-200">{detectResult.message}</div>
+                {detectResult.suggested && (
+                  <button
+                    type="button"
+                    onClick={applyDetectedSuggestion}
+                    className="min-h-[34px] px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold"
+                  >
+                    Aplicar sugerencia: {detectResult.suggested.driver_type.toUpperCase()} (:{detectResult.suggested.port})
+                  </button>
+                )}
+              </div>
+            )}
 
             {testResult && (
               <div
@@ -541,7 +684,16 @@ export function ProjectsPage() {
             )}
 
             <div className="flex flex-wrap justify-between gap-2 pt-2">
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleAutodetect}
+                  disabled={detectBusy || busyConn}
+                  className="min-h-[42px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <Radar className={`h-4 w-4 ${detectBusy ? 'animate-spin' : ''}`} />
+                  {detectBusy ? 'Escaneando...' : 'Autodetectar protocolo'}
+                </button>
                 <button
                   onClick={() => handleTestConn(editingProj.id)}
                   disabled={busyConn}

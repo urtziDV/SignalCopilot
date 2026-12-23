@@ -178,3 +178,36 @@ async def test_network_devices_crud_sync_and_check():
         finally:
             app.dependency_overrides.clear()
             await eng.dispose()
+
+
+@pytest.mark.asyncio
+async def test_network_adapters_and_autodetect_plc():
+    from app.main import app
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        # Adapters endpoint returns a list
+        ad_res = await client.get("/api/system/network-adapters")
+        assert ad_res.status_code == 200
+        adapters = ad_res.json()["adapters"]
+        assert isinstance(adapters, list)
+        assert len(adapters) >= 1
+        assert "ip" in adapters[0] and "label" in adapters[0]
+
+        # Autodetect on loopback succeeds with structured port list
+        det_res = await client.post(
+            "/api/system/autodetect-plc",
+            json={"host": "127.0.0.1", "vendor_hint": "siemens", "timeout_ms": 500},
+        )
+        assert det_res.status_code == 200
+        det = det_res.json()
+        assert det["valid_host"] is True
+        assert {p["port"] for p in det["ports"]} == {102, 4840, 44818, 80}
+
+        # Invalid host rejected cleanly
+        bad_res = await client.post(
+            "/api/system/autodetect-plc",
+            json={"host": "127.0.0.1; whoami"},
+        )
+        assert bad_res.status_code == 200
+        assert bad_res.json()["valid_host"] is False
+        assert bad_res.json()["suggested"] is None

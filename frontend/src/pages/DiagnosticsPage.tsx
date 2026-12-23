@@ -35,6 +35,7 @@ import type {
   InterlockEvalResult,
   InterlockTreeItem,
   NCRestReport,
+  NetworkAdapter,
   NetworkDevice,
   NetworkDevicesSummary,
 } from '../types';
@@ -92,7 +93,7 @@ export function DiagnosticsPage() {
   const { activeProjectId, signals, schematics } = useProjectStore();
   const { driverType } = useLiveStore();
   const hasSchematics = schematics.length > 0;
-  const { showToast, setMockDrawerOpen, openSchematicViewer } = useUiStore();
+  const { showToast, setMockDrawerOpen, openSchematicViewer, selectedSourceIp, setSelectedSourceIp } = useUiStore();
 
   const [tab, setTab] = useState<DiagTab>('network');
   const [hwConfig, setHwConfig] = useState<HardwareConfigResponse | null>(null);
@@ -128,6 +129,7 @@ export function DiagnosticsPage() {
   const [netCatFilter, setNetCatFilter] = useState<'ALL' | DeviceCategory>('ALL');
   const [netSearch, setNetSearch] = useState('');
   const [netAutoSyncedProjects, setNetAutoSyncedProjects] = useState<Record<number, boolean>>({});
+  const [netAdapters, setNetAdapters] = useState<NetworkAdapter[]>([]);
   const [showNetForm, setShowNetForm] = useState(false);
   const [ndTag, setNdTag] = useState('');
   const [ndName, setNdName] = useState('');
@@ -160,6 +162,10 @@ export function DiagnosticsPage() {
         });
       }
       if (activeT === 'network') {
+        api
+          .listNetworkAdapters()
+          .then((r) => setNetAdapters(r.adapters))
+          .catch(() => setNetAdapters([]));
         const res = await api.listNetworkDevices(pid);
         if (res.devices.length === 0 && !netAutoSyncedProjects[pid]) {
           setNetAutoSyncedProjects((prev) => ({ ...prev, [pid]: true }));
@@ -207,6 +213,7 @@ export function DiagnosticsPage() {
       const res = await api.checkNetworkDevices(activeProjectId, {
         timeout_ms: 1200,
         simulate: netSimulate,
+        source_ip: selectedSourceIp || undefined,
       });
       setNetDevices(res.devices);
       setNetSummary(res.summary);
@@ -230,7 +237,7 @@ export function DiagnosticsPage() {
       handleCheckAllDevices(true);
     }, 5000);
     return () => window.clearInterval(id);
-  }, [activeProjectId, tab, netAutoCheck, netSimulate]);
+  }, [activeProjectId, tab, netAutoCheck, netSimulate, selectedSourceIp]);
 
   const handleSyncDevices = async () => {
     if (!activeProjectId) return;
@@ -259,6 +266,7 @@ export function DiagnosticsPage() {
       const updated = await api.checkSingleNetworkDevice(activeProjectId, dev.id, {
         timeout_ms: 1200,
         simulate: netSimulate,
+        source_ip: selectedSourceIp || undefined,
       });
       setNetDevices((prev) => {
         const next = prev.map((d) => (d.id === updated.id ? updated : d));
@@ -1008,9 +1016,27 @@ export function DiagnosticsPage() {
                   ),
                 ]}
                 searchPlaceholder="Categoría..."
-                className="w-full sm:w-[210px]"
+                className="w-full sm:w-[195px]"
                 buttonClassName="min-h-[42px] px-3 text-xs font-bold"
                 ariaLabel="Filtrar por categoría de dispositivo"
+              />
+              <SearchableSelect
+                value={selectedSourceIp}
+                onChange={(val) => setSelectedSourceIp(val)}
+                options={[
+                  { value: '', label: 'NIC: Automática' },
+                  ...netAdapters.map((a) => ({
+                    value: a.ip,
+                    label: `${a.name} · ${a.ip}`,
+                    sublabel: a.description || undefined,
+                    keywords: `${a.name} ${a.ip} ${a.description}`,
+                  })),
+                ]}
+                searchPlaceholder="Tarjeta de red / Wi-Fi..."
+                className="w-full sm:w-[240px]"
+                buttonClassName="min-h-[42px] px-3 text-xs font-bold"
+                menuWidthClass="min-w-[260px]"
+                ariaLabel="Seleccionar tarjeta de red"
               />
               <div className="relative flex-1 min-w-[200px]">
                 <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />

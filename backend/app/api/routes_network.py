@@ -59,6 +59,7 @@ class NetworkCheckRequest(BaseModel):
     device_ids: list[int] | None = None
     timeout_ms: int = Field(default=1200, ge=200, le=5000)
     simulate: bool = False
+    source_ip: str | None = Field(default=None, max_length=64)
 
 
 async def _ensure_project(db: AsyncSession, project_id: int) -> Project:
@@ -186,6 +187,7 @@ async def check_network_devices(
             targets,
             timeout_ms=payload.timeout_ms,
             simulate=payload.simulate,
+            source_ip=payload.source_ip,
         )
         await db.commit()
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
@@ -205,13 +207,19 @@ async def check_single_network_device(
     device_id: int,
     timeout_ms: int = Query(default=1200, ge=200, le=5000),
     simulate: bool = Query(default=False),
+    source_ip: str | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     await _ensure_project(db, project_id)
     dev = await db.get(NetworkDevice, device_id)
     if dev is None or dev.project_id != project_id:
         raise HTTPException(status_code=404, detail="Dispositivo no encontrado")
-    await check_devices_concurrent([dev], timeout_ms=timeout_ms, simulate=simulate)
+    await check_devices_concurrent(
+        [dev],
+        timeout_ms=timeout_ms,
+        simulate=simulate,
+        source_ip=source_ip,
+    )
     await db.commit()
     await db.refresh(dev)
     return device_to_dict(dev)

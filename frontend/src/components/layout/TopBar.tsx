@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   FileText,
   FolderKanban,
+  HelpCircle,
   Moon,
   OctagonX,
   Plug,
@@ -118,6 +119,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
     mockDrawerOpen,
     setMockDrawerOpen,
     setQrModalOpen,
+    setHelpModalOpen,
     showToast,
   } = useUiStore();
 
@@ -354,6 +356,15 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
           }`}
         >
           {soundEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+        </button>
+
+        <button
+          onClick={() => setHelpModalOpen(true)}
+          title="Ayuda y guía de conexión PLC"
+          aria-label="Ayuda y guía de conexión PLC"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-sky-400 hover:bg-slate-800 transition"
+        >
+          <HelpCircle className="h-5 w-5" />
         </button>
 
         <button

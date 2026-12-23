@@ -1,6 +1,7 @@
 import socket
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +13,7 @@ from app.drivers.registry import registry
 from app.drivers.omron_cip_driver import HAS_PYCOMM3
 from app.drivers.opcua_driver import HAS_ASYNCUA
 from app.drivers.siemens_s7_driver import HAS_SNAP7
+from app.services.network_checker import autodetect_plc_protocol, list_network_adapters
 from app.schemas.project import (
     NetworkInfo,
     PLCConnectionCreate,
@@ -87,6 +89,29 @@ async def get_network_info() -> NetworkInfo:
         port=settings.PORT,
         addresses=ips,
         urls=urls,
+    )
+
+
+class AutodetectPlcRequest(BaseModel):
+    host: str = Field(..., min_length=1, max_length=255)
+    vendor_hint: str = Field(default="", max_length=32)
+    source_ip: str | None = Field(default=None, max_length=64)
+    timeout_ms: int = Field(default=1200, ge=200, le=5000)
+
+
+@router.get("/system/network-adapters")
+async def get_network_adapters() -> dict:
+    adapters = await list_network_adapters()
+    return {"adapters": adapters}
+
+
+@router.post("/system/autodetect-plc")
+async def autodetect_plc_endpoint(payload: AutodetectPlcRequest) -> dict:
+    return await autodetect_plc_protocol(
+        host=payload.host,
+        vendor_hint=payload.vendor_hint,
+        source_ip=payload.source_ip,
+        timeout_ms=payload.timeout_ms,
     )
 
 
