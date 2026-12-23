@@ -371,9 +371,16 @@ export function HandshakeMonitorPanel() {
                     <tr key={id} className={isNext ? 'bg-amber-500/10' : ''}>
                       <td className="px-2.5 py-1.5 font-mono-ind text-slate-300">{idx + 1}</td>
                       <td className="px-2.5 py-1.5">
-                        <span className="font-bold text-slate-100">{sig?.tag ?? id}</span>
-                        <span className="ml-1.5 font-mono-ind text-sky-300">{sig?.address}</span>
-                        {isNext && <span className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-300">SIGUIENTE</span>}
+                        <div>
+                          <span className="font-bold text-slate-100">{sig?.tag ?? id}</span>
+                          <span className="ml-1.5 font-mono-ind text-sky-300">{sig?.address}</span>
+                          {isNext && <span className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-300">SIGUIENTE</span>}
+                        </div>
+                        {sig?.description && (
+                          <div className="text-[10px] font-normal text-slate-500 truncate max-w-[320px]" title={sig.description}>
+                            {sig.description}
+                          </div>
+                        )}
                       </td>
                       <td className="px-2.5 py-1.5 text-slate-400">{sig?.io_type ?? '—'}</td>
                       <td className={`px-2.5 py-1.5 font-mono-ind font-bold ${val ? 'text-emerald-300' : 'text-slate-500'}`}>

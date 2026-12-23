@@ -219,13 +219,27 @@ export function WiringCheckPanel() {
                   return (
                     <tr key={`${p.doId}-${p.diId}`}>
                       <td className="px-2.5 py-1.5 text-slate-500">{idx + 1}</td>
-                      <td className="px-2.5 py-1.5 text-slate-100 font-bold">
-                        {doSig?.tag}
-                        <span className="ml-1 font-mono-ind text-sky-300">{doSig?.address}</span>
+                      <td className="px-2.5 py-1.5">
+                        <div className="text-slate-100 font-bold">
+                          {doSig?.tag}
+                          <span className="ml-1 font-mono-ind text-sky-300">{doSig?.address}</span>
+                        </div>
+                        {doSig?.description && (
+                          <div className="text-[10px] font-normal text-slate-500 truncate max-w-[320px]" title={doSig.description}>
+                            {doSig.description}
+                          </div>
+                        )}
                       </td>
-                      <td className="px-2.5 py-1.5 text-slate-100 font-bold">
-                        {diSig?.tag}
-                        <span className="ml-1 font-mono-ind text-sky-300">{diSig?.address}</span>
+                      <td className="px-2.5 py-1.5">
+                        <div className="text-slate-100 font-bold">
+                          {diSig?.tag}
+                          <span className="ml-1 font-mono-ind text-sky-300">{diSig?.address}</span>
+                        </div>
+                        {diSig?.description && (
+                          <div className="text-[10px] font-normal text-slate-500 truncate max-w-[320px]" title={diSig.description}>
+                            {diSig.description}
+                          </div>
+                        )}
                       </td>
                       <td className={`px-2.5 py-1.5 font-mono-ind font-bold ${diVal ? 'text-emerald-300' : 'text-slate-400'}`}>
                         {diVal === undefined ? '—' : diVal ? 'ON' : 'OFF'}
@@ -320,11 +334,31 @@ export function WiringCheckPanel() {
               <tbody className="divide-y divide-slate-800">
                 {result.results.map((r, i) => (
                   <tr key={`${r.do_signal_id}-${r.di_signal_id}-${i}`}>
-                    <td className="px-2.5 py-1.5 font-bold text-slate-100">
-                      {r.do_tag} <span className="font-mono-ind text-sky-300">{r.do_address}</span>
+                    <td className="px-2.5 py-1.5">
+                      <div className="font-bold text-slate-100">
+                        {r.do_tag} <span className="font-mono-ind text-sky-300">{r.do_address}</span>
+                      </div>
+                      {signalById.get(r.do_signal_id)?.description && (
+                        <div
+                          className="text-[10px] font-normal text-slate-500 truncate max-w-[320px]"
+                          title={signalById.get(r.do_signal_id)?.description}
+                        >
+                          {signalById.get(r.do_signal_id)?.description}
+                        </div>
+                      )}
                     </td>
-                    <td className="px-2.5 py-1.5 font-bold text-slate-100">
-                      {r.di_tag} <span className="font-mono-ind text-sky-300">{r.di_address}</span>
+                    <td className="px-2.5 py-1.5">
+                      <div className="font-bold text-slate-100">
+                        {r.di_tag} <span className="font-mono-ind text-sky-300">{r.di_address}</span>
+                      </div>
+                      {signalById.get(r.di_signal_id)?.description && (
+                        <div
+                          className="text-[10px] font-normal text-slate-500 truncate max-w-[320px]"
+                          title={signalById.get(r.di_signal_id)?.description}
+                        >
+                          {signalById.get(r.di_signal_id)?.description}
+                        </div>
+                      )}
                     </td>
                     <td className="px-2.5 py-1.5">
                       <span
