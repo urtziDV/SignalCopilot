@@ -216,7 +216,21 @@ cd ..
 
 ### 2. Iniciar la aplicación
 
-**Opción A — Ejecutable nativo `SignalCopilot.exe` (recomendado):**
+**Opción A — Instalador gráfico de Windows `SignalCopilot-Setup.exe` (recomendado):**
+
+Descarga `SignalCopilot-Setup.exe` desde [GitHub Releases](https://github.com/urtziDV/SignalCopilot/releases) o compílalo localmente con:
+
+```powershell
+.\scripts\build-installer.ps1
+```
+
+Genera `release\SignalCopilot-Setup.exe` y `release\SignalCopilot-win64.zip`. Al instalarlo:
+- Instala en `%LocalAppData%\SignalCopilot` (sin necesitar permisos de administrador).
+- Crea el entorno Python, instala dependencias + drivers PLC y añade accesos directos en Escritorio y Menú Inicio.
+- Conserva intacta la carpeta `backend\data\` en actualizaciones.
+- **Auto-actualización integrada:** al iniciar, SignalCopilot comprueba en segundo plano si existe una nueva release en GitHub; si la hay, muestra un aviso en la cabecera para **descargar en segundo plano** con barra de progreso e **instalar y reiniciar** con un clic.
+
+**Opción B — Ejecutable nativo `SignalCopilot.exe` (sin instalador):**
 
 ```powershell
 # Compila SignalCopilot.exe en la raíz del proyecto (no requiere SDKs externos)
@@ -228,7 +242,7 @@ Haz doble clic en **`SignalCopilot.exe`** (o crea un acceso directo en el Escrit
 - Si no está corriendo, levanta `uvicorn`, muestra la URL local + IPs Wi-Fi LAN y **abre el navegador automáticamente**.
 - Soporta `--port <N>` y `--no-browser`.
 
-**Opción B — Script PowerShell:**
+**Opción C — Script PowerShell:**
 
 ```powershell
 .\scripts\start-signalcopilot.ps1

@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react';
 import {
   Activity,
   Cog,
   Cpu,
+  Download,
   FileSpreadsheet,
   FileText,
   FolderKanban,
@@ -15,7 +17,9 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { type AppTab, useLiveStore, useProjectStore, useUiStore } from '../../store/stores';
+import type { UpdateStatus } from '../../types';
 import { sound } from '../../utils/sound';
+import { UpdateModal } from '../common/UpdateModal';
 
 const NAV_ITEMS: Array<{ id: AppTab; label: string; icon: typeof FolderKanban }> = [
   { id: 'projects', label: 'Proyectos', icon: FolderKanban },
@@ -40,6 +44,21 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
     setQrModalOpen,
     showToast,
   } = useUiStore();
+
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
+  const [updateOpen, setUpdateOpen] = useState(false);
+
+  useEffect(() => {
+    api.checkUpdates(false).then(setUpdateStatus).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!updateStatus || updateStatus.state !== 'downloading') return;
+    const t = window.setInterval(() => {
+      api.getUpdateStatus().then(setUpdateStatus).catch(() => undefined);
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [updateStatus?.state]);
 
   const handleStopAll = async () => {
     if (!activeProjectId) return;
@@ -122,6 +141,34 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
 
         <div className="flex-1" />
 
+        {/* Version / Auto-update pill */}
+        {updateStatus && (
+          <button
+            onClick={() => setUpdateOpen(true)}
+            title="Comprobar / instalar actualizaciones de GitHub"
+            className={`min-h-[38px] px-2.5 flex items-center gap-1.5 rounded-lg border text-[11px] font-mono-ind font-bold transition ${
+              updateStatus.state === 'ready'
+                ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200 animate-pulse'
+                : updateStatus.update_available || updateStatus.state === 'downloading'
+                  ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                  : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {(updateStatus.update_available ||
+              updateStatus.state === 'downloading' ||
+              updateStatus.state === 'ready') && <Download className="h-3.5 w-3.5" />}
+            <span>
+              {updateStatus.state === 'ready'
+                ? `Instalar v${updateStatus.latest_version}`
+                : updateStatus.state === 'downloading'
+                  ? `${updateStatus.progress_pct}%`
+                  : updateStatus.update_available
+                    ? `v${updateStatus.latest_version} disp.`
+                    : `v${updateStatus.current_version}`}
+            </span>
+          </button>
+        )}
+
         {/* Utility actions */}
         <button
           onClick={toggleSound}
@@ -197,6 +244,13 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
           );
         })}
       </nav>
+
+      <UpdateModal
+        open={updateOpen}
+        status={updateStatus}
+        onStatusChange={setUpdateStatus}
+        onClose={() => setUpdateOpen(false)}
+      />
     </header>
   );
 }

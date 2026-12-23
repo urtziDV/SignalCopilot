@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
@@ -15,20 +16,27 @@ from app.api import (
     routes_reports,
     routes_schematics,
     routes_signals,
+    routes_updates,
     ws_live,
 )
 from app.config import settings
 from app.db.database import init_db
 from app.drivers.registry import registry
+from app.services.updater import update_manager
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     await init_db()
     await registry.watchdog.start()
+    update_task = None
+    if settings.UPDATE_CHECK_ON_STARTUP:
+        update_task = asyncio.create_task(update_manager.check_for_updates(force=False))
     try:
         yield
     finally:
+        if update_task and not update_task.done():
+            update_task.cancel()
         await registry.shutdown_all()
 
 
@@ -57,6 +65,7 @@ app.include_router(routes_drives.router)
 app.include_router(routes_audit.router)
 app.include_router(routes_reports.router)
 app.include_router(routes_schematics.router)
+app.include_router(routes_updates.router)
 app.include_router(ws_live.router)
 
 # Static uploads for field photos

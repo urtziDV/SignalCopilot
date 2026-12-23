@@ -10,6 +10,8 @@ class Settings(BaseSettings):
 
     APP_NAME: str = "SignalCopilot"
     APP_VERSION: str = "0.1.0"
+    GITHUB_REPO: str = "urtziDV/SignalCopilot"
+    UPDATE_CHECK_ON_STARTUP: bool = True
     HOST: str = "0.0.0.0"
     PORT: int = 8000
 

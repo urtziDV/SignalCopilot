@@ -27,6 +27,7 @@ import type {
   SchematicDocument,
   SchematicMatch,
   Signal,
+  UpdateStatus,
   VendorType,
 } from '../types';
 
@@ -508,4 +509,11 @@ export const api = {
     if (opts.limit) params.set('limit', String(opts.limit));
     return request<SchematicMatch[]>(`/api/projects/${projectId}/schematics/lookup?${params.toString()}`);
   },
+
+  // Updates (GitHub Releases)
+  getUpdateStatus: () => request<UpdateStatus>('/api/updates/status'),
+  checkUpdates: (force = false) =>
+    request<UpdateStatus>(`/api/updates/check?force=${force ? 'true' : 'false'}`),
+  downloadUpdate: () => request<UpdateStatus>('/api/updates/download', { method: 'POST' }),
+  applyUpdate: () => request<UpdateStatus>('/api/updates/apply', { method: 'POST' }),
 };

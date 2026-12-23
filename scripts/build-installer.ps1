@@ -1,0 +1,83 @@
+﻿# Builds SignalCopilot.exe, release\SignalCopilot-win64.zip, and release\SignalCopilot-Setup.exe
+$ErrorActionPreference = "Stop"
+
+$Root = Split-Path -Parent $PSScriptRoot
+$ReleaseDir = Join-Path $Root "release"
+$StageDir = Join-Path $ReleaseDir "stage"
+$ZipPath = Join-Path $ReleaseDir "SignalCopilot-win64.zip"
+$SetupExe = Join-Path $ReleaseDir "SignalCopilot-Setup.exe"
+$SetupCs = Join-Path $PSScriptRoot "installer\SignalCopilotSetup.cs"
+$CscExe = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+
+if (-not (Test-Path $CscExe)) {
+    Write-Error "No se encontró csc.exe en $CscExe"
+}
+
+Write-Host "1/4 Compilando SignalCopilot.exe..." -ForegroundColor Cyan
+& (Join-Path $PSScriptRoot "build-launcher.ps1")
+
+Write-Host "2/4 Compilando frontend (npm run build)..." -ForegroundColor Cyan
+Push-Location (Join-Path $Root "frontend")
+npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error "Falló npm run build" }
+Pop-Location
+
+Write-Host "3/4 Empaquetando SignalCopilot-win64.zip..." -ForegroundColor Cyan
+if (Test-Path $ReleaseDir) { Remove-Item -Recurse -Force $ReleaseDir }
+New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
+
+$CopyDirs = @(
+    @("backend\app", "backend\app"),
+    @("backend\samples", "backend\samples"),
+    @("frontend\dist", "frontend\dist"),
+    @("scripts", "scripts"),
+    @("docs", "docs")
+)
+foreach ($pair in $CopyDirs) {
+    $src = Join-Path $Root $pair[0]
+    $dst = Join-Path $StageDir $pair[1]
+    if (Test-Path $src) {
+        New-Item -ItemType Directory -Force -Path $dst | Out-Null
+        Copy-Item -Path (Join-Path $src "*") -Destination $dst -Recurse -Force
+    }
+}
+# Clean any __pycache__ inside stage
+Get-ChildItem -Path $StageDir -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+
+foreach ($f in @("backend\requirements.txt", "backend\pyproject.toml", "SignalCopilot.exe", "README.md")) {
+    $src = Join-Path $Root $f
+    $dst = Join-Path $StageDir $f
+    if (Test-Path $src) {
+        $parent = Split-Path -Parent $dst
+        New-Item -ItemType Directory -Force -Path $parent | Out-Null
+        Copy-Item -Path $src -Destination $dst -Force
+    }
+}
+
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
+[System.IO.Compression.ZipFile]::CreateFromDirectory(
+    $StageDir,
+    $ZipPath,
+    [System.IO.Compression.CompressionLevel]::Optimal,
+    $false
+)
+Remove-Item -Recurse -Force $StageDir
+
+Write-Host "4/4 Compilando instalador GUI SignalCopilot-Setup.exe..." -ForegroundColor Cyan
+& $CscExe /nologo /optimize+ /target:winexe `
+    /r:System.Windows.Forms.dll `
+    /r:System.Drawing.dll `
+    /r:System.IO.Compression.FileSystem.dll `
+    /r:System.Web.Extensions.dll `
+    /r:Microsoft.CSharp.dll `
+    /out:"$SetupExe" "$SetupCs"
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "Falló la compilación de SignalCopilot-Setup.exe (código $LASTEXITCODE)"
+}
+
+Write-Host ""
+Write-Host "Artefactos generados en release\:" -ForegroundColor Green
+Get-ChildItem $ReleaseDir | ForEach-Object {
+    Write-Host ("  - {0} ({1:N0} bytes)" -f $_.Name, $_.Length) -ForegroundColor Green
+}

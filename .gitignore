@@ -33,5 +33,6 @@ Thumbs.db
 .idea/
 *.log
 
-# Compiled Windows launcher
+# Compiled Windows launcher & installer outputs
 SignalCopilot.exe
+release/

@@ -562,3 +562,18 @@ export interface SchematicMatch {
   score: number;
   file_url: string;
 }
+
+export interface UpdateStatus {
+  current_version: string;
+  latest_version: string;
+  update_available: boolean;
+  release_name: string;
+  release_notes: string;
+  release_url: string;
+  asset_url: string;
+  asset_name: string;
+  state: 'idle' | 'checking' | 'downloading' | 'ready' | 'applying' | 'error';
+  progress_pct: number;
+  message: string;
+  checked_at: string | null;
+}
