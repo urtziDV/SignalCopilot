@@ -107,6 +107,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
   const [subTab, setSubTab] = useState<SubTab>('DI');
   const [busFilter, setBusFilter] = useState<'ALL' | BusType>('ALL');
   const [safetyFilter, setSafetyFilter] = useState<'ALL' | 'STANDARD' | 'SAFETY'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | CheckStatus>('ALL');
   const [sortBy, setSortBy] = useState<SortField>('plc_ref');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
   const [search, setSearch] = useState('');
@@ -125,6 +126,22 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
     [signals],
   );
   const sortedDiForPicker = useMemo(() => sortSignals(diSignals, sortBy, sortDir), [diSignals, sortBy, sortDir]);
+
+  const statusCounts = useMemo(() => {
+    const base = (subTab === 'DI' ? diSignals : subTab === 'DO' ? doSignals : analogSignals).filter((s) => {
+      if (busFilter !== 'ALL' && s.bus_type !== busFilter) return false;
+      if (safetyFilter === 'SAFETY' && !s.is_safety) return false;
+      if (safetyFilter === 'STANDARD' && s.is_safety) return false;
+      return true;
+    });
+    return {
+      ALL: base.length,
+      PENDING: base.filter((s) => s.check_status === 'PENDING').length,
+      OK: base.filter((s) => s.check_status === 'OK').length,
+      NOK: base.filter((s) => s.check_status === 'NOK').length,
+      CROSSED: base.filter((s) => s.check_status === 'CROSSED').length,
+    };
+  }, [subTab, diSignals, doSignals, analogSignals, busFilter, safetyFilter]);
 
   useEffect(() => {
     if (!selectedAnalogId && analogSignals.length > 0) {
@@ -154,6 +171,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
       if (busFilter !== 'ALL' && s.bus_type !== busFilter) return false;
       if (safetyFilter === 'SAFETY' && !s.is_safety) return false;
       if (safetyFilter === 'STANDARD' && s.is_safety) return false;
+      if (statusFilter !== 'ALL' && s.check_status !== statusFilter) return false;
       if (!q) return true;
       return (
         s.tag.toLowerCase().includes(q) ||
@@ -384,6 +402,39 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                 {sf.label}
               </button>
             ))}
+          </div>
+
+          <div className="flex flex-wrap rounded-xl border border-slate-800 bg-slate-900 p-1 gap-0.5">
+            {(
+              [
+                { id: 'ALL' as const, label: 'Todos', activeCls: 'bg-slate-700 text-white' },
+                { id: 'PENDING' as const, label: 'Pend.', activeCls: 'bg-sky-500 text-slate-950' },
+                { id: 'OK' as const, label: 'OK', activeCls: 'bg-emerald-500 text-slate-950' },
+                { id: 'NOK' as const, label: 'NOK', activeCls: 'bg-rose-500 text-white' },
+                { id: 'CROSSED' as const, label: 'Cruces', activeCls: 'bg-amber-400 text-slate-950' },
+              ]
+            ).map((st) => {
+              const active = statusFilter === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setStatusFilter(st.id)}
+                  className={`min-h-[36px] px-2.5 rounded-lg text-[11px] font-bold flex items-center gap-1 transition ${
+                    active ? st.activeCls : 'text-slate-400 hover:text-slate-100'
+                  }`}
+                >
+                  <span>{st.label}</span>
+                  <span
+                    className={`rounded px-1 py-0 font-mono-ind text-[10px] ${
+                      active ? 'bg-black/20 text-current' : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {statusCounts[st.id]}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex items-center gap-1.5 ml-auto">
