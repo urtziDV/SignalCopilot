@@ -163,6 +163,7 @@ def generate_fat_excel(
     signals: list[Signal],
     events: list[CheckEvent],
     checklist: list | None = None,
+    drives: list | None = None,
 ) -> bytes:
     summary = compute_project_summary(project, signals, events)
     wb = Workbook()
@@ -319,7 +320,7 @@ def generate_fat_excel(
     # Sheet 5: Checklist Pre-Arranque
     if checklist:
         ws_ck = wb.create_sheet("Checklist Pre-Arranque")
-        ck_headers = ["Sección", "Punto de verificación", "Estado", "Notas", "Verificado (UTC)"]
+        ck_headers = ["Sección", "Punto de verificación", "Estado", "Notas", "Técnico", "Verificado (UTC)"]
         ws_ck.append(ck_headers)
         _style_header_row(ws_ck, 1, len(ck_headers))
         for ci in checklist:
@@ -330,6 +331,7 @@ def generate_fat_excel(
                     ci.title,
                     ci.status,
                     ci.notes,
+                    getattr(ci, "checked_by", "") or "",
                     ci.checked_at.strftime("%Y-%m-%d %H:%M") if ci.checked_at else "",
                 ]
             )
@@ -338,6 +340,184 @@ def generate_fat_excel(
                 ws_ck.cell(row=r_idx, column=3).fill = fill
         ws_ck.freeze_panes = "A2"
         _autosize_columns(ws_ck)
+
+    # Sheet 6: Motores y Cintas
+    if drives:
+        ws_mot = wb.create_sheet("Motores y Cintas")
+        mot_headers = [
+            "Tag",
+            "Ref. PLC",
+            "Descripción",
+            "Categoría",
+            "Fabricante / Modelo",
+            "Sentido de giro",
+            "In placa (A)",
+            "I medida (A)",
+            "Freno OK",
+            "Térmico OK",
+            "Notas motor",
+        ]
+        ws_mot.append(mot_headers)
+        _style_header_row(ws_mot, 1, len(mot_headers))
+        for d in drives:
+            r_idx = ws_mot.max_row + 1
+            rot = getattr(d, "rotation_status", "PENDING") or "PENDING"
+            rot_lbl = "OK" if rot == "OK" else "INVERTIDO" if rot == "INVERTED" else "PENDIENTE"
+            brake = getattr(d, "brake_ok", None)
+            thermal = getattr(d, "thermal_ok", None)
+            ws_mot.append(
+                [
+                    d.tag,
+                    getattr(d, "plc_ref", "") or "",
+                    d.name,
+                    "SERVO" if d.drive_category == "servo" else "VFD",
+                    f"{d.vendor.upper()} {d.model}".strip(),
+                    rot_lbl,
+                    getattr(d, "rated_current_a", None) if getattr(d, "rated_current_a", None) is not None else "",
+                    getattr(d, "measured_current_a", None) if getattr(d, "measured_current_a", None) is not None else "",
+                    "SÍ" if brake is True else "NO" if brake is False else "-",
+                    "SÍ" if thermal is True else "NO" if thermal is False else "-",
+                    getattr(d, "motor_notes", "") or "",
+                ]
+            )
+            if rot == "OK":
+                ws_mot.cell(row=r_idx, column=6).fill = STATUS_FILLS["OK"]
+            elif rot == "INVERTED":
+                ws_mot.cell(row=r_idx, column=6).fill = STATUS_FILLS["NOK"]
+        ws_mot.freeze_panes = "A2"
+        _autosize_columns(ws_mot)
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def generate_as_built_excel(
+    project: Project,
+    signals: list[Signal],
+    actuators: list,
+    drives: list,
+    checklist: list,
+) -> bytes:
+    """Export a clean As-Built / Field Modifications workbook for EPLAN / SEE Electrical."""
+    wb = Workbook()
+
+    crossed_or_nok = [s for s in signals if s.check_status in ("CROSSED", "NOK") or s.crossed_with_tag or (s.notes or "").strip()]
+    inv_or_fault_motors = [
+        d
+        for d in drives
+        if (getattr(d, "rotation_status", "PENDING") == "INVERTED")
+        or (getattr(d, "brake_ok", None) is False)
+        or (getattr(d, "thermal_ok", None) is False)
+        or (
+            getattr(d, "rated_current_a", None) is not None
+            and getattr(d, "measured_current_a", None) is not None
+            and d.measured_current_a > d.rated_current_a * 1.05
+        )
+        or (getattr(d, "motor_notes", "") or "").strip()
+    ]
+    bad_actuators = [a for a in actuators if a.last_result not in ("OK", "UNTESTED") or (a.last_message or "").strip()]
+    nok_checklist = [c for c in checklist if c.status == "NOK" or (c.notes or "").strip()]
+
+    # Sheet 1: Resumen As-Built
+    ws = wb.active
+    ws.title = "Resumen As-Built"
+    ws.append(["HOJA DE MODIFICACIONES AS-BUILT — SignalCopilot"])
+    ws["A1"].font = Font(size=14, bold=True, color="0F172A")
+    ws.append([])
+    ws.append(["Proyecto", project.name])
+    ws.append(["Cliente", project.customer or "-"])
+    ws.append(["Código máquina", project.machine_code or "-"])
+    ws.append(["Fecha emisión (UTC)", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")])
+    ws.append([])
+    ws.append(["Categoría de cambio", "Cantidad"])
+    _style_header_row(ws, 8, 2)
+    ws.append(["Cruces / Incidencias / Notas E/S", len(crossed_or_nok)])
+    ws.append(["Actuadores con anomalía / nota", len(bad_actuators)])
+    ws.append(["Motores invertidos / sobrecorriente / nota", len(inv_or_fault_motors)])
+    ws.append(["Puntos Checklist NOK / con nota", len(nok_checklist)])
+    _autosize_columns(ws)
+
+    # Sheet 2: Cruces y Cambios E-S
+    ws_es = wb.create_sheet("Cruces y Cambios E-S")
+    es_hdr = ["Tag", "Ref. PLC", "Dirección", "Tipo", "Armario", "Módulo", "Canal", "Hilo", "Estado", "Cruce con", "Notas / Cambio en campo", "Técnico"]
+    ws_es.append(es_hdr)
+    _style_header_row(ws_es, 1, len(es_hdr))
+    for s in crossed_or_nok:
+        r_idx = ws_es.max_row + 1
+        ws_es.append(
+            [
+                s.tag,
+                getattr(s, "plc_ref", "") or "",
+                s.address,
+                s.io_type,
+                s.cabinet,
+                s.module,
+                s.channel,
+                s.wire_number,
+                STATUS_LABELS.get(s.check_status, s.check_status),
+                s.crossed_with_tag or "",
+                s.notes,
+                s.checked_by or "",
+            ]
+        )
+        fill = STATUS_FILLS.get(s.check_status)
+        if fill:
+            ws_es.cell(row=r_idx, column=9).fill = fill
+    ws_es.freeze_panes = "A2"
+    _autosize_columns(ws_es)
+
+    # Sheet 3: Actuadores y Motores
+    ws_am = wb.create_sheet("Actuadores y Motores")
+    am_hdr = ["Tipo", "Tag / Nombre", "Ref. PLC", "Incidencia / Estado", "Detalle técnico", "Notas"]
+    ws_am.append(am_hdr)
+    _style_header_row(ws_am, 1, len(am_hdr))
+    for a in bad_actuators:
+        ws_am.append(
+            [
+                "Actuador / EV",
+                a.name,
+                getattr(a, "plc_ref", "") or "",
+                a.last_result,
+                f"Avance: {a.last_extend_ms or '-'} ms / Retroceso: {a.last_retract_ms or '-'} ms",
+                a.last_message or "",
+            ]
+        )
+    for d in inv_or_fault_motors:
+        rot = getattr(d, "rotation_status", "PENDING") or "PENDING"
+        rc = getattr(d, "rated_current_a", None)
+        mc = getattr(d, "measured_current_a", None)
+        details = []
+        if rot == "INVERTED":
+            details.append("Giro INVERTIDO")
+        if rc is not None or mc is not None:
+            details.append(f"I={mc if mc is not None else '-'}A / In={rc if rc is not None else '-'}A")
+        if getattr(d, "brake_ok", None) is False:
+            details.append("Freno NOK")
+        if getattr(d, "thermal_ok", None) is False:
+            details.append("Térmico NOK")
+        ws_am.append(
+            [
+                "SERVO" if d.drive_category == "servo" else "Motor / VFD",
+                d.tag,
+                getattr(d, "plc_ref", "") or "",
+                rot,
+                " · ".join(details) or "-",
+                getattr(d, "motor_notes", "") or "",
+            ]
+        )
+    ws_am.freeze_panes = "A2"
+    _autosize_columns(ws_am)
+
+    # Sheet 4: Checklist Incidencias
+    ws_ci = wb.create_sheet("Checklist Incidencias")
+    ci_hdr = ["Sección", "Punto", "Estado", "Notas / Acción oficina técnica", "Técnico"]
+    ws_ci.append(ci_hdr)
+    _style_header_row(ws_ci, 1, len(ci_hdr))
+    for c in nok_checklist:
+        ws_ci.append([c.section, c.title, c.status, c.notes, getattr(c, "checked_by", "") or ""])
+    ws_ci.freeze_panes = "A2"
+    _autosize_columns(ws_ci)
 
     buf = io.BytesIO()
     wb.save(buf)
@@ -370,6 +550,7 @@ def generate_fat_pdf(
     events: list[CheckEvent],
     uploads_dir: Path,
     checklist: list | None = None,
+    drives: list | None = None,
 ) -> bytes:
     summary = compute_project_summary(project, signals, events)
     buf = io.BytesIO()
@@ -629,6 +810,48 @@ def generate_fat_pdf(
             )
         )
         story.append(ck_table)
+
+    # Motores y Cintas
+    if drives:
+        story.append(Paragraph(f"5. Verificación de motores y cintas ({len(drives)})", section_style))
+        m_rows = [["Tag", "Descripción", "Tipo", "Giro", "In / I med (A)", "Freno", "Térmico"]]
+        for d in drives:
+            rot = getattr(d, "rotation_status", "PENDING") or "PENDING"
+            rot_lbl = "OK" if rot == "OK" else "INVERTIDO" if rot == "INVERTED" else "PEND."
+            rc = getattr(d, "rated_current_a", None)
+            mc = getattr(d, "measured_current_a", None)
+            brake = getattr(d, "brake_ok", None)
+            thermal = getattr(d, "thermal_ok", None)
+            m_rows.append(
+                [
+                    d.tag,
+                    Paragraph(d.name or "-", cell_style),
+                    "SERVO" if d.drive_category == "servo" else "VFD",
+                    rot_lbl,
+                    f"{rc if rc is not None else '-'} / {mc if mc is not None else '-'}",
+                    "SÍ" if brake is True else "NO" if brake is False else "-",
+                    "SÍ" if thermal is True else "NO" if thermal is False else "-",
+                ]
+            )
+        m_table = Table(
+            m_rows,
+            colWidths=[28 * mm, 100 * mm, 20 * mm, 28 * mm, 42 * mm, 24 * mm, 29 * mm],
+            repeatRows=1,
+        )
+        m_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 7.5),
+                    ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#CBD5E1")),
+                    ("ALIGN", (2, 1), (-1, -1), "CENTER"),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+                ]
+            )
+        )
+        story.append(m_table)
 
     story.append(Spacer(1, 8 * mm))
     sig_table = Table(

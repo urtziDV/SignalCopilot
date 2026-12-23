@@ -1,6 +1,6 @@
 [project]
 name = "signalcopilot-backend"
-version = "0.1.0"
+version = "0.2.0"
 description = "SignalCopilot backend for PLC commissioning, I/O check, diagnostics, and FAT/SAT reporting."
 requires-python = ">=3.11"
 dependencies = [

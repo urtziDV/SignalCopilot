@@ -136,25 +136,27 @@ class PollingEngine:
         while self._running:
             t0 = time.monotonic()
             try:
-                if self.driver.is_connected():
-                    readings, edges = await self.poll_once()
-                    if self._subscribers:
+                # Always call read_all(): drivers own their reconnect/backoff logic. Guarding
+                # on is_connected() here prevented a driver that failed its first connect
+                # from ever retrying, so the app received no readings at all.
+                readings, edges = await self.poll_once()
+                if self._subscribers:
+                    await self.broadcast(
+                        {
+                            "type": "values",
+                            "project_id": self.project_id,
+                            "timestamp": datetime.now(timezone.utc).isoformat(),
+                            "values": {str(sid): r.to_dict() for sid, r in readings.items()},
+                        }
+                    )
+                    for edge in edges:
                         await self.broadcast(
                             {
-                                "type": "values",
+                                "type": "di_edge",
                                 "project_id": self.project_id,
-                                "timestamp": datetime.now(timezone.utc).isoformat(),
-                                "values": {str(sid): r.to_dict() for sid, r in readings.items()},
+                                "edge": edge,
                             }
                         )
-                        for edge in edges:
-                            await self.broadcast(
-                                {
-                                    "type": "di_edge",
-                                    "project_id": self.project_id,
-                                    "edge": edge,
-                                }
-                            )
             except Exception as exc:
                 logger.warning("Polling error for project %s: %s", self.project_id, exc)
             elapsed = time.monotonic() - t0

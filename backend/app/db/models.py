@@ -200,6 +200,13 @@ class DriveAsset(Base):
 
     commissioning_status: Mapped[str] = mapped_column(String(24), default="PENDING", nullable=False)
     # PENDING | WIRING_OK | TUNED | FAULT
+    rated_current_a: Mapped[float | None] = mapped_column(Float, nullable=True)
+    measured_current_a: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rotation_status: Mapped[str] = mapped_column(String(16), default="PENDING", nullable=False)
+    # PENDING | OK | INVERTED
+    brake_ok: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    thermal_ok: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    motor_notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
     checklist_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)

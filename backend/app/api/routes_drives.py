@@ -52,6 +52,12 @@ class DriveUpdate(BaseModel):
     accel_time_sec: float | None = None
     vertical_axis: bool | None = None
     commissioning_status: Literal["PENDING", "WIRING_OK", "TUNED", "FAULT"] | None = None
+    rated_current_a: float | None = None
+    measured_current_a: float | None = None
+    rotation_status: Literal["PENDING", "OK", "INVERTED"] | None = None
+    brake_ok: bool | None = None
+    thermal_ok: bool | None = None
+    motor_notes: str | None = None
     checklist: dict[str, bool] | None = None
     notes: str | None = None
 
@@ -108,6 +114,12 @@ def _drive_to_dict(d: DriveAsset) -> dict:
         "accel_time_sec": d.accel_time_sec,
         "vertical_axis": d.vertical_axis,
         "commissioning_status": d.commissioning_status,
+        "rated_current_a": d.rated_current_a,
+        "measured_current_a": d.measured_current_a,
+        "rotation_status": d.rotation_status or "PENDING",
+        "brake_ok": d.brake_ok,
+        "thermal_ok": d.thermal_ok,
+        "motor_notes": d.motor_notes or "",
         "checklist": checklist,
         "notes": d.notes,
         "sizing": sizing,
@@ -149,9 +161,11 @@ async def update_drive(
     drive = await db.get(DriveAsset, drive_id)
     if drive is None:
         raise HTTPException(status_code=404, detail="Equipo no encontrado")
-    data = payload.model_dump(exclude_none=True)
-    if "checklist" in data:
+    data = payload.model_dump(exclude_unset=True)
+    if "checklist" in data and data["checklist"] is not None:
         drive.checklist_json = json.dumps(data.pop("checklist"))
+    elif "checklist" in data:
+        data.pop("checklist")
     for k, v in data.items():
         setattr(drive, k, v)
     await db.commit()

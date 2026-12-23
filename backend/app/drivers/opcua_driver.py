@@ -1,4 +1,5 @@
 import logging
+import re
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -32,6 +33,38 @@ except ImportError:
 BACKOFF_STEPS = (1.0, 2.0, 5.0, 10.0)
 
 
+_PLC_IN_TAG = re.compile(r"^IN0*(\d+)(?:[_\-\s].*)?$", re.IGNORECASE)
+_PLC_OUT_TAG = re.compile(r"^OUT0*(\d+)(?:[_\-\s].*)?$", re.IGNORECASE)
+
+
+def to_node_id(node_id: Any) -> Any:
+    """asyncua >= 3.x requires a ua.NodeId object; older versions accept strings."""
+    if ua is None:
+        return node_id
+    if isinstance(node_id, ua.NodeId):
+        return node_id
+    return ua.NodeId.from_string(str(node_id))
+
+
+def _siemens_io_array_node_id(spec: SignalSpec) -> str | None:
+    """Siemens PLC programs like ULMA 2188 expose physical I/O as PLC.IN[n].ON / PLC.OUT[n].
+
+    The importer keeps the physical address in ``spec.address`` (%I1051.0) and the
+    channel number in the tag (IN001_...). For OPC UA that channel maps to the
+    1-based element of the global DB arrays.
+    """
+    tag = (spec.tag or "").strip()
+    if spec.io_type == "DI":
+        match = _PLC_IN_TAG.match(tag)
+        if match:
+            return f'ns=3;s="PLC"."IN"[{int(match.group(1))}]."ON"'
+    if spec.io_type == "DO":
+        match = _PLC_OUT_TAG.match(tag)
+        if match:
+            return f'ns=3;s="PLC"."OUT"[{int(match.group(1))}]'
+    return None
+
+
 def build_opcua_node_id(spec: SignalSpec, vendor: str = "siemens") -> str:
     addr = (spec.address or "").strip()
     if addr.startswith("ns="):
@@ -40,6 +73,9 @@ def build_opcua_node_id(spec: SignalSpec, vendor: str = "siemens") -> str:
         ns = 3 if vendor == "siemens" else 4
         return f"ns={ns};{addr}"
     if vendor == "siemens":
+        mapped = _siemens_io_array_node_id(spec)
+        if mapped:
+            return mapped
         return f'ns=3;s="{spec.tag}"'
     return f"ns=4;s={addr or spec.tag}"
 
@@ -187,37 +223,56 @@ class OpcUaDriver(PLCDriver):
 
         t0 = time.monotonic()
         now_utc = datetime.now(timezone.utc)
-        specs = list(self._signals.values())
-        nodes = [self._client.get_node(build_opcua_node_id(s, self.vendor)) for s in specs]
-        readings: dict[int, SignalReading] = {}
+        specs: list[SignalSpec] = []
+        nodes: list[Any] = []
+        for spec in self._signals.values():
+            try:
+                nodes.append(self._client.get_node(to_node_id(build_opcua_node_id(spec, self.vendor))))
+                specs.append(spec)
+            except Exception:
+                # Invalid NodeId for this signal: leave it out instead of breaking the whole poll.
+                continue
+        if not specs:
+            return {}
 
-        try:
-            values = await self._client.read_values(nodes)
-            for spec, val in zip(specs, values):
-                readings[spec.id] = self._to_reading(spec, val, now_utc)
-            self._latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
-            self._last_read_at = now_utc
-            self._last_error = None
-            return readings
-        except Exception as batch_exc:
-            # Fallback to per-node read to isolate bad NodeIds without dropping connection.
-            errors = 0
-            for spec, node in zip(specs, nodes):
+        readings: dict[int, SignalReading] = {}
+        errors = 0
+        first_batch_error: str | None = None
+        chunk_size = 100
+        for start in range(0, len(specs), chunk_size):
+            chunk_specs = specs[start : start + chunk_size]
+            chunk_nodes = nodes[start : start + chunk_size]
+            try:
+                values = await self._client.read_values(chunk_nodes)
+                for spec, val in zip(chunk_specs, values):
+                    readings[spec.id] = self._to_reading(spec, val, now_utc)
+                continue
+            except Exception as batch_exc:
+                if first_batch_error is None:
+                    first_batch_error = str(batch_exc)
+            # Fallback per node so one bad signal does not blank the whole chunk.
+            for spec, node in zip(chunk_specs, chunk_nodes):
                 try:
                     val = await node.read_value()
                     readings[spec.id] = self._to_reading(spec, val, now_utc)
                 except Exception:
                     errors += 1
-            if errors == len(specs):
-                self._connected = False
-                self._last_error = f"OPC UA read error: {batch_exc}"
-                delay = BACKOFF_STEPS[min(self._retry_idx, len(BACKOFF_STEPS) - 1)]
-                self._retry_idx += 1
-                self._next_retry_mono = time.monotonic() + delay
-            else:
-                self._latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
-                self._last_read_at = now_utc
-            return readings
+
+        self._latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
+        if errors == len(specs):
+            self._connected = False
+            self._last_error = f"OPC UA read error: {first_batch_error or 'ningún nodo legible'}"
+            delay = BACKOFF_STEPS[min(self._retry_idx, len(BACKOFF_STEPS) - 1)]
+            self._retry_idx += 1
+            self._next_retry_mono = time.monotonic() + delay
+        else:
+            self._last_read_at = now_utc
+            self._last_error = (
+                f"OPC UA: {errors} de {len(specs)} señales no legibles ({first_batch_error})"
+                if errors
+                else None
+            )
+        return readings
 
     async def write_signal(self, signal_id: int, value: bool | float) -> None:
         spec = self._signals.get(signal_id)
@@ -225,7 +280,7 @@ class OpcUaDriver(PLCDriver):
             raise KeyError(f"Unknown signal_id={signal_id}")
         if not self._connected or self._client is None:
             raise RuntimeError(self._last_error or "OPC UA no conectado")
-        node = self._client.get_node(build_opcua_node_id(spec, self.vendor))
+        node = self._client.get_node(to_node_id(build_opcua_node_id(spec, self.vendor)))
         if spec.io_type in ("DI", "DO"):
             await node.write_value(bool(value))
         elif spec.data_type in ("INT", "WORD"):

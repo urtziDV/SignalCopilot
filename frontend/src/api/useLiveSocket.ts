@@ -45,6 +45,8 @@ export function useLiveSocket(projectId: number | null) {
             }
           } else if (msg.type === 'watchdog_state') {
             useLiveStore.getState().setLeases(msg.leases || []);
+          } else if (msg.type === 'presence_update') {
+            useLiveStore.getState().setPeers(msg.peers || []);
           } else if (msg.type === 'driver_status') {
             useLiveStore.getState().applyDriverStatus(msg);
           } else if (msg.type === 'signal_updated' && msg.signal) {
@@ -93,6 +95,30 @@ export function useLiveSocket(projectId: number | null) {
     }
     return false;
   };
+
+  // Broadcast live multi-technician presence whenever identity, tab, or focused signal changes
+  const connected = useLiveStore((s) => s.connected);
+  const technicianName = useUiStore((s) => s.technicianName);
+  const activeTab = useUiStore((s) => s.activeTab);
+  const expectedDiId = useUiStore((s) => s.expectedDiId);
+  const signals = useProjectStore((s) => s.signals);
+
+  useEffect(() => {
+    if (!connected || !projectId) return;
+    const focusSig = expectedDiId ? signals.find((s) => s.id === expectedDiId) : null;
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(
+        JSON.stringify({
+          type: 'presence',
+          technician: technicianName || 'Técnico',
+          active_tab: activeTab,
+          focus_signal_id: expectedDiId,
+          focus_signal_tag: focusSig?.tag || '',
+        }),
+      );
+    }
+  }, [connected, projectId, technicianName, activeTab, expectedDiId, signals.length]);
 
   return { sendMessage };
 }

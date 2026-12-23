@@ -7,10 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db.database import get_db
-from app.db.models import CheckEvent, ChecklistItem, Project, Signal
+from app.db.models import Actuator, CheckEvent, ChecklistItem, DriveAsset, Project, Signal
 from app.schemas.control import ProjectSummaryResponse
 from app.services.report_generator import (
     compute_project_summary,
+    generate_as_built_excel,
     generate_fat_excel,
     generate_fat_pdf,
 )
@@ -55,6 +56,22 @@ async def get_project_summary(
     return ProjectSummaryResponse(**summary)
 
 
+async def _load_drives(db: AsyncSession, project_id: int) -> list[DriveAsset]:
+    res = await db.execute(
+        select(DriveAsset)
+        .where(DriveAsset.project_id == project_id)
+        .order_by(DriveAsset.drive_category, DriveAsset.tag)
+    )
+    return list(res.scalars().all())
+
+
+async def _load_actuators(db: AsyncSession, project_id: int) -> list[Actuator]:
+    res = await db.execute(
+        select(Actuator).where(Actuator.project_id == project_id).order_by(Actuator.id)
+    )
+    return list(res.scalars().all())
+
+
 @router.get("/reports/excel")
 async def download_excel_report(
     project_id: int,
@@ -62,8 +79,27 @@ async def download_excel_report(
 ) -> Response:
     project, signals, events = await _load_project_bundle(db, project_id)
     checklist = await _load_checklist(db, project_id)
-    data = generate_fat_excel(project, signals, events, checklist=checklist)
+    drives = await _load_drives(db, project_id)
+    data = generate_fat_excel(project, signals, events, checklist=checklist, drives=drives)
     fname = f"FAT_{_safe_filename(project.name)}.xlsx"
+    return Response(
+        content=data,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
+
+
+@router.get("/reports/as-built-excel")
+async def download_as_built_excel(
+    project_id: int,
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    project, signals, _events = await _load_project_bundle(db, project_id)
+    checklist = await _load_checklist(db, project_id)
+    drives = await _load_drives(db, project_id)
+    actuators = await _load_actuators(db, project_id)
+    data = generate_as_built_excel(project, signals, actuators, drives, checklist)
+    fname = f"AsBuilt_{_safe_filename(project.name)}.xlsx"
     return Response(
         content=data,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -78,7 +114,8 @@ async def download_pdf_report(
 ) -> Response:
     project, signals, events = await _load_project_bundle(db, project_id)
     checklist = await _load_checklist(db, project_id)
-    data = generate_fat_pdf(project, signals, events, settings.UPLOADS_DIR, checklist=checklist)
+    drives = await _load_drives(db, project_id)
+    data = generate_fat_pdf(project, signals, events, settings.UPLOADS_DIR, checklist=checklist, drives=drives)
     fname = f"FAT_{_safe_filename(project.name)}.pdf"
     return Response(
         content=data,

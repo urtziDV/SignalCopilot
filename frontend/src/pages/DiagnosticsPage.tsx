@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Cog,
   Cpu,
+  Database,
   Eye,
   FileText,
   GitBranch,
@@ -15,6 +16,7 @@ import {
   Plus,
   Radar,
   RefreshCw,
+  RotateCw,
   Search,
   Server,
   ShieldAlert,
@@ -30,6 +32,8 @@ import { NetworkScannerPanel } from '../components/diagnostics/NetworkScannerPan
 import { CylinderVisualCard } from '../components/diagnostics/CylinderVisualCard';
 import { WatchtablePanel } from '../components/diagnostics/WatchtablePanel';
 import { TraceRecorderPanel } from '../components/diagnostics/TraceRecorderPanel';
+import { OpcUaBrowserPanel } from '../components/diagnostics/OpcUaBrowserPanel';
+import { MotorCheckPanel } from '../components/drives/MotorCheckPanel';
 import { DrivesPage } from './DrivesPage';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
 import type {
@@ -56,10 +60,12 @@ type DiagTab =
   | 'scanner'
   | 'fieldbus'
   | 'actuators'
+  | 'motors'
   | 'drives'
   | 'interlocks'
   | 'watch'
   | 'trace'
+  | 'opcua'
   | 'nc'
   | 'chatter';
 
@@ -166,14 +172,14 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
         setNetworkSubTab(next);
       }
     } else if (section === 'motion') {
-      if (next === 'actuators' || next === 'drives') {
+      if (next === 'actuators' || next === 'motors' || next === 'drives') {
         setMotionSubTab(next);
       }
     } else {
       if (next === 'nc' || next === 'chatter') {
         setOnlineNcSub(next);
         setDiagSubTab('nc_chatter');
-      } else if (next === 'interlocks' || next === 'watch' || next === 'trace') {
+      } else if (next === 'interlocks' || next === 'watch' || next === 'trace' || next === 'opcua') {
         setDiagSubTab(next);
       }
     }
@@ -788,12 +794,14 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
               icon: PneumaticCylinderIcon,
               title: 'Accionamientos neumáticos y electroválvulas',
             },
+            { id: 'motors', label: 'Motores & Cintas', icon: RotateCw },
             { id: 'drives', label: 'Servos & Variadores', icon: Cog },
           ]
         : [
             { id: 'interlocks', label: '¿Por qué no arranca?', icon: GitBranch },
             { id: 'watch', label: 'Watchtable', icon: Eye },
             { id: 'trace', label: 'Osciloscopio / Trace', icon: LineChart },
+            { id: 'opcua', label: 'Explorador OPC UA', icon: Database },
             { id: 'nc', label: 'Chequeo NC', icon: ShieldCheck },
             { id: 'chatter', label: 'Rebotes', icon: Activity },
           ];
@@ -834,10 +842,12 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
         })}
       </div>
 
-      {/* Embedded Motion / Watchtable / Trace Panels */}
+      {/* Embedded Motion / Watchtable / Trace / OPC UA Panels */}
+      {tab === 'motors' && <MotorCheckPanel />}
       {tab === 'drives' && <DrivesPage />}
       {tab === 'watch' && <WatchtablePanel />}
       {tab === 'trace' && <TraceRecorderPanel />}
+      {tab === 'opcua' && <OpcUaBrowserPanel />}
 
       {/* ================== PLC HARDWARE CONFIG VIEWER (TIA / SYSMAC STYLE) ================== */}
       {tab === 'hardware' && (

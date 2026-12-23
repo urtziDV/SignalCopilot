@@ -31,6 +31,7 @@ import type {
   NetworkDevice,
   NetworkDevicesResponse,
   NetworkInfo,
+  OpcUaBrowseResponse,
   ProfinetScanResponse,
   Project,
   ProjectSummary,
@@ -143,6 +144,7 @@ export const api = {
       check_status: CheckStatus;
       notes?: string;
       crossed_with_tag?: string | null;
+      checked_by?: string;
       also_mark_other_id?: number | null;
     },
   ) =>
@@ -335,6 +337,13 @@ export const api = {
   getSummary: (projectId: number) => request<ProjectSummary>(`/api/projects/${projectId}/summary`),
   excelReportUrl: (projectId: number) => `/api/projects/${projectId}/reports/excel`,
   pdfReportUrl: (projectId: number) => `/api/projects/${projectId}/reports/pdf`,
+  asBuiltExcelUrl: (projectId: number) => `/api/projects/${projectId}/reports/as-built-excel`,
+
+  // OPC UA Node Browser
+  browseOpcUa: (projectId: number, nodeId = 'i=85', simulate = false) =>
+    request<OpcUaBrowseResponse>(
+      `/api/projects/${projectId}/opcua/browse?node_id=${encodeURIComponent(nodeId)}&simulate=${simulate ? 'true' : 'false'}`,
+    ),
 
   // Phase 2: Connection test & reconnect
   testConnection: (projectId: number) =>
@@ -513,6 +522,12 @@ export const api = {
       accel_time_sec: number;
       vertical_axis: boolean;
       commissioning_status: DriveStatus;
+      rated_current_a: number | null;
+      measured_current_a: number | null;
+      rotation_status: 'PENDING' | 'OK' | 'INVERTED';
+      brake_ok: boolean | null;
+      thermal_ok: boolean | null;
+      motor_notes: string;
       checklist: Record<string, boolean>;
       notes: string;
     }>,

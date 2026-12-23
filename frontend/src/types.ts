@@ -381,6 +381,12 @@ export interface DriveAsset {
   accel_time_sec: number;
   vertical_axis: boolean;
   commissioning_status: DriveStatus;
+  rated_current_a?: number | null;
+  measured_current_a?: number | null;
+  rotation_status?: 'PENDING' | 'OK' | 'INVERTED';
+  brake_ok?: boolean | null;
+  thermal_ok?: boolean | null;
+  motor_notes?: string;
   checklist: Record<string, boolean>;
   notes: string;
   sizing: DriveSizingResult;
@@ -920,4 +926,31 @@ export interface ChecklistResponse {
     pending: number;
     progress_pct: number;
   };
+}
+
+export interface OpcUaBrowseNode {
+  node_id: string;
+  browse_name: string;
+  display_name: string;
+  node_class: 'Object' | 'Variable';
+  data_type: string;
+  has_children: boolean;
+  value: boolean | number | string | null;
+  signal_id?: number;
+  plc_ref?: string;
+}
+
+export interface OpcUaBrowseResponse {
+  node_id: string;
+  simulated: boolean;
+  nodes: OpcUaBrowseNode[];
+}
+
+export interface PeerPresence {
+  client_id: string;
+  technician: string;
+  active_tab: string;
+  focus_signal_id: number | null;
+  focus_signal_tag: string;
+  updated_at: string;
 }

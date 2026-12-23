@@ -9,7 +9,7 @@ const SECTIONS = ['Seguridad', 'Eléctrico & Neumática', 'Motores & Ejes', 'Com
 
 export function ChecklistPanel() {
   const { activeProjectId } = useProjectStore();
-  const { showToast } = useUiStore();
+  const { showToast, technicianName } = useUiStore();
 
   const [items, setItems] = useState<ChecklistItem[]>([]);
   const [summary, setSummary] = useState({ total: 0, ok: 0, nok: 0, na: 0, pending: 0, progress_pct: 0 });
@@ -46,6 +46,7 @@ export function ChecklistPanel() {
       await api.updateChecklistItem(activeProjectId, item.id, {
         status,
         notes: noteDrafts[item.id] ?? item.notes,
+        checked_by: technicianName || undefined,
       });
       await loadChecklist();
     } catch (e) {
@@ -171,7 +172,14 @@ export function ChecklistPanel() {
                 }`}
               >
                 <div className="flex-1 min-w-[240px] space-y-1">
-                  <div className="text-xs sm:text-sm font-bold text-white">{it.title}</div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs sm:text-sm font-bold text-white">{it.title}</span>
+                    {it.checked_by && (
+                      <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
+                        por {it.checked_by}
+                      </span>
+                    )}
+                  </div>
                   <input
                     value={noteDrafts[it.id] ?? ''}
                     onChange={(e) => setNoteDrafts((p) => ({ ...p, [it.id]: e.target.value }))}

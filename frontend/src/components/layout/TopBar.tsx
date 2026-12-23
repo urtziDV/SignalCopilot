@@ -16,6 +16,8 @@ import {
   Settings2,
   Sliders,
   Sun,
+  User,
+  Users,
   Volume2,
   VolumeX,
   Wrench,
@@ -38,12 +40,38 @@ const NAV_ITEMS: Array<{ id: AppTab; label: string; icon: typeof FolderKanban }>
 
 export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) => boolean }) {
   const { projects, activeProjectId, setActiveProject } = useProjectStore();
-  const { connected, canSimulate, leases, driverType, plcConnected, plcError, connectionMode } =
+  const { connected, canSimulate, leases, peers, clientId, driverType, plcConnected, plcError, connectionMode } =
     useLiveStore();
   const [connMenuOpen, setConnMenuOpen] = useState(false);
+  const [techMenuOpen, setTechMenuOpen] = useState(false);
+  const [peersMenuOpen, setPeersMenuOpen] = useState(false);
   const [connBusy, setConnBusy] = useState(false);
   const [adapters, setAdapters] = useState<NetworkAdapter[]>([]);
   const connMenuRef = useRef<HTMLDivElement | null>(null);
+  const techMenuRef = useRef<HTMLDivElement | null>(null);
+  const otherPeers = peers.filter((p) => p.client_id !== clientId);
+
+  useEffect(() => {
+    if (!techMenuOpen && !peersMenuOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (techMenuRef.current && !techMenuRef.current.contains(e.target as Node)) {
+        setTechMenuOpen(false);
+        setPeersMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setTechMenuOpen(false);
+        setPeersMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [techMenuOpen, peersMenuOpen]);
 
   useEffect(() => {
     if (!connMenuOpen) return;
@@ -116,6 +144,8 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
     activeTab,
     setActiveTab,
     setProjectSubTab,
+    technicianName,
+    setTechnicianName,
     theme,
     toggleTheme,
     soundEnabled,
@@ -343,6 +373,84 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
         </div>
 
         <div className="flex-1" />
+
+        {/* Multi-Technician Name + Online Peers */}
+        <div ref={techMenuRef} className="relative flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setTechMenuOpen((o) => !o);
+              setPeersMenuOpen(false);
+            }}
+            title="Identificarte como técnico (para registrar quién verifica cada señal)"
+            className={`min-h-[38px] px-2.5 flex items-center gap-1.5 rounded-lg border text-xs font-bold transition ${
+              technicianName
+                ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+                : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            <User className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline max-w-[96px] truncate">
+              {technicianName || 'Técnico'}
+            </span>
+          </button>
+
+          {otherPeers.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setPeersMenuOpen((o) => !o);
+                setTechMenuOpen(false);
+              }}
+              title="Otros técnicos conectados en este proyecto"
+              className="min-h-[38px] px-2 flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 text-xs font-bold"
+            >
+              <Users className="h-3.5 w-3.5" />
+              <span className="font-mono-ind">{otherPeers.length}</span>
+            </button>
+          )}
+
+          {techMenuOpen && (
+            <div className="absolute right-0 top-full mt-1.5 z-50 w-64 rounded-xl border border-slate-700 bg-slate-900 p-3 shadow-2xl space-y-2">
+              <div className="text-[11px] font-extrabold uppercase tracking-wide text-slate-300">
+                Tu nombre / iniciales
+              </div>
+              <input
+                value={technicianName}
+                onChange={(e) => setTechnicianName(e.target.value)}
+                placeholder="Ej. Urtzi / Aitor"
+                className="w-full min-h-[36px] rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs text-white focus:border-sky-400 focus:outline-none"
+              />
+              <div className="text-[10px] text-slate-400 leading-snug">
+                Se guarda en este dispositivo y etiqueta automáticamente tus verificaciones en I/O Check y Checklist.
+              </div>
+            </div>
+          )}
+
+          {peersMenuOpen && otherPeers.length > 0 && (
+            <div className="absolute right-0 top-full mt-1.5 z-50 w-72 rounded-xl border border-slate-700 bg-slate-900 p-2.5 shadow-2xl space-y-1.5">
+              <div className="px-1 text-[10px] font-extrabold uppercase tracking-wide text-emerald-300">
+                Compañeros en vivo ({otherPeers.length})
+              </div>
+              {otherPeers.map((p) => (
+                <div
+                  key={p.client_id}
+                  className="rounded-lg border border-slate-800 bg-slate-950/80 px-2.5 py-2 text-xs space-y-0.5"
+                >
+                  <div className="font-bold text-white flex items-center justify-between gap-2">
+                    <span>{p.technician || 'Técnico'}</span>
+                    <span className="text-[10px] uppercase text-slate-400">{p.active_tab}</span>
+                  </div>
+                  {p.focus_signal_tag && (
+                    <div className="text-[11px] font-mono-ind text-amber-300">
+                      Probando: {p.focus_signal_tag}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* Version / Auto-update pill */}
         {updateStatus && (

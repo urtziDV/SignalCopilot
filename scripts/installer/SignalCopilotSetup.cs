@@ -287,7 +287,7 @@ namespace SignalCopilotSetup
                 key.SetValue("Publisher", "urtziDV");
                 key.SetValue("InstallLocation", targetDir);
                 key.SetValue("DisplayIcon", Path.Combine(targetDir, "SignalCopilot.exe") + ",0");
-                key.SetValue("DisplayVersion", "0.1.0");
+                key.SetValue("DisplayVersion", "0.2.0");
                 key.SetValue("NoModify", 1);
                 key.SetValue("NoRepair", 1);
                 key.SetValue("UninstallString", "cmd.exe /c rmdir /s /q \"" + targetDir + "\"");

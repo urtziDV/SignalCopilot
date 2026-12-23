@@ -1,12 +1,20 @@
 import { create } from 'zustand';
 import { api } from '../api/client';
-import type { DIEdgeEvent, LiveReading, Project, SchematicDocument, Signal, WatchdogLease } from '../types';
+import type {
+  DIEdgeEvent,
+  LiveReading,
+  PeerPresence,
+  Project,
+  SchematicDocument,
+  Signal,
+  WatchdogLease,
+} from '../types';
 
 export type AppTab = 'projects' | 'network_hw' | 'iocheck' | 'motion' | 'diagnostics' | 'reports';
 export type ProjectSubTab = 'list' | 'import' | 'audit';
 export type NetworkSubTab = 'hardware' | 'network' | 'scanner' | 'fieldbus';
-export type MotionSubTab = 'actuators' | 'drives';
-export type DiagOnlineSubTab = 'interlocks' | 'watch' | 'trace' | 'nc_chatter';
+export type MotionSubTab = 'actuators' | 'motors' | 'drives';
+export type DiagOnlineSubTab = 'interlocks' | 'watch' | 'trace' | 'opcua' | 'nc_chatter';
 export type ReportsSubTab = 'summary' | 'checklist';
 
 interface ProjectState {
@@ -139,6 +147,7 @@ interface LiveState {
   lastEdge: DIEdgeEvent | null;
   recentEdges: DIEdgeEvent[];
   leases: WatchdogLease[];
+  peers: PeerPresence[];
   setConnected: (connected: boolean) => void;
   applySnapshot: (payload: {
     client_id: string;
@@ -149,6 +158,7 @@ interface LiveState {
     connection_mode?: 'simulator' | 'plc' | 'disconnected';
     values: Record<string, LiveReading>;
     leases: WatchdogLease[];
+    peers?: PeerPresence[];
   }) => void;
   applyDriverStatus: (payload: {
     driver_type: string;
@@ -161,6 +171,7 @@ interface LiveState {
   applyEdge: (edge: DIEdgeEvent) => void;
   clearLastEdge: () => void;
   setLeases: (leases: WatchdogLease[]) => void;
+  setPeers: (peers: PeerPresence[]) => void;
   resetLive: () => void;
 }
 
@@ -177,6 +188,7 @@ export const useLiveStore = create<LiveState>((set) => ({
   lastEdge: null,
   recentEdges: [],
   leases: [],
+  peers: [],
 
   setConnected: (connected) => set({ connected }),
 
@@ -201,6 +213,7 @@ export const useLiveStore = create<LiveState>((set) => ({
       readings,
       analogHistory,
       leases: payload.leases || [],
+      peers: payload.peers || [],
     });
   },
 
@@ -238,6 +251,7 @@ export const useLiveStore = create<LiveState>((set) => ({
   clearLastEdge: () => set({ lastEdge: null }),
 
   setLeases: (leases) => set({ leases }),
+  setPeers: (peers) => set({ peers }),
 
   resetLive: () =>
     set({
@@ -248,6 +262,7 @@ export const useLiveStore = create<LiveState>((set) => ({
       lastEdge: null,
       recentEdges: [],
       leases: [],
+      peers: [],
     }),
 }));
 
@@ -289,6 +304,14 @@ function loadInitialSourceIp(): string {
   }
 }
 
+function loadInitialTechnician(): string {
+  try {
+    return window.localStorage.getItem('signalcopilot_technician') || '';
+  } catch {
+    return '';
+  }
+}
+
 interface UiState {
   activeTab: AppTab;
   projectSubTab: ProjectSubTab;
@@ -296,6 +319,7 @@ interface UiState {
   motionSubTab: MotionSubTab;
   diagSubTab: DiagOnlineSubTab;
   reportsSubTab: ReportsSubTab;
+  technicianName: string;
   theme: AppTheme;
   soundEnabled: boolean;
   mockDrawerOpen: boolean;
@@ -311,6 +335,7 @@ interface UiState {
   setMotionSubTab: (sub: MotionSubTab) => void;
   setDiagSubTab: (sub: DiagOnlineSubTab) => void;
   setReportsSubTab: (sub: ReportsSubTab) => void;
+  setTechnicianName: (name: string) => void;
   setTheme: (theme: AppTheme) => void;
   toggleTheme: () => void;
   setSoundEnabled: (val: boolean) => void;
@@ -332,6 +357,7 @@ export const useUiStore = create<UiState>((set) => ({
   motionSubTab: 'actuators',
   diagSubTab: 'interlocks',
   reportsSubTab: 'summary',
+  technicianName: loadInitialTechnician(),
   theme: loadInitialTheme(),
   soundEnabled: true,
   mockDrawerOpen: false,
@@ -347,6 +373,15 @@ export const useUiStore = create<UiState>((set) => ({
   setMotionSubTab: (motionSubTab) => set({ motionSubTab }),
   setDiagSubTab: (diagSubTab) => set({ diagSubTab }),
   setReportsSubTab: (reportsSubTab) => set({ reportsSubTab }),
+  setTechnicianName: (technicianName) => {
+    const clean = technicianName.trim().slice(0, 60);
+    try {
+      window.localStorage.setItem('signalcopilot_technician', clean);
+    } catch {
+      // ignore storage errors
+    }
+    set({ technicianName: clean });
+  },
   setTheme: (theme) => {
     try {
       window.localStorage.setItem('signalcopilot_theme', theme);

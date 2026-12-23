@@ -34,6 +34,10 @@ except ImportError:
     HAS_SNAP7 = False
 
 BACKOFF_STEPS = (1.0, 2.0, 5.0, 10.0)
+# Consecutive signals are read in one block request. The gap is bridged (unused bytes are
+# simply ignored) up to this many bytes, which keeps a large I/O list to a handful of requests.
+MERGE_GAP_BYTES = 256
+MAX_CHUNK_BYTES = 400
 
 
 @dataclass(slots=True)
@@ -116,6 +120,7 @@ class SiemensS7Driver(PLCDriver):
         self._signals: dict[int, SignalSpec] = {}
         self._retry_idx = 0
         self._next_retry_mono = 0.0
+        self._max_chunk = MAX_CHUNK_BYTES
 
     def capabilities(self) -> DriverCapabilities:
         return DriverCapabilities(
@@ -152,6 +157,12 @@ class SiemensS7Driver(PLCDriver):
         client = snap7.client.Client()
         client.connect(self.host, self.rack, self.slot, self.port)
         self._client = client
+        try:
+            pdu = int(client.get_pdu_length())
+            # Leave room for the S7 header; never go below one word.
+            self._max_chunk = max(32, min(MAX_CHUNK_BYTES, pdu - 32))
+        except Exception:
+            self._max_chunk = MAX_CHUNK_BYTES
 
     async def connect(self) -> None:
         if not HAS_SNAP7:
@@ -183,54 +194,88 @@ class SiemensS7Driver(PLCDriver):
         self._client = None
         self._connected = False
 
+    def _to_reading(self, spec: SignalSpec, addr: S7Address, data: bytes, now_utc: datetime) -> SignalReading:
+        if addr.kind == "BOOL" and addr.bit_offset is not None:
+            bval = bool((data[0] >> addr.bit_offset) & 1)
+            return SignalReading(
+                signal_id=spec.id,
+                tag=spec.tag,
+                io_type=spec.io_type,
+                raw_value=1.0 if bval else 0.0,
+                bool_value=bval,
+                eng_value=None,
+                ma_value=None,
+                percent=None,
+                fault=None,
+                timestamp=now_utc,
+            )
+        if addr.size == 2:
+            raw = float(struct.unpack(">h", data[:2])[0])
+        else:
+            raw = float(struct.unpack(">f", data[:4])[0])
+        ma = raw_to_ma(raw, spec.raw_min, spec.raw_max)
+        eng = raw_to_eng(raw, spec.raw_min, spec.raw_max, spec.eng_min, spec.eng_max)
+        pct = raw_to_percent(raw, spec.raw_min, spec.raw_max)
+        fault = (
+            evaluate_analog_fault(raw, ma, spec.raw_min, spec.raw_max, spec.wire_break_ma)
+            if spec.io_type == "AI"
+            else None
+        )
+        return SignalReading(
+            signal_id=spec.id,
+            tag=spec.tag,
+            io_type=spec.io_type,
+            raw_value=raw,
+            bool_value=None,
+            eng_value=eng,
+            ma_value=ma,
+            percent=pct,
+            fault=fault,
+            timestamp=now_utc,
+        )
+
     def _read_all_sync(self) -> dict[int, SignalReading]:
         now_utc = datetime.now(timezone.utc)
         readings: dict[int, SignalReading] = {}
+
+        # Group by area/DB, then merge nearby addresses into contiguous read blocks.
+        groups: dict[tuple[str, int], list[tuple[SignalSpec, S7Address]]] = {}
         for spec in self._signals.values():
             try:
                 addr = parse_s7_address(spec.address)
             except ValueError:
                 continue
-            buf = self._client.read_area(_snap7_area(addr.area), addr.db_number, addr.byte_offset, addr.size)
-            if addr.kind == "BOOL" and addr.bit_offset is not None:
-                bval = bool((buf[0] >> addr.bit_offset) & 1)
-                readings[spec.id] = SignalReading(
-                    signal_id=spec.id,
-                    tag=spec.tag,
-                    io_type=spec.io_type,
-                    raw_value=1.0 if bval else 0.0,
-                    bool_value=bval,
-                    eng_value=None,
-                    ma_value=None,
-                    percent=None,
-                    fault=None,
-                    timestamp=now_utc,
-                )
-            else:
-                if addr.size == 2:
-                    raw = float(struct.unpack(">h", buf)[0])
+            groups.setdefault((addr.area, addr.db_number), []).append((spec, addr))
+
+        assert self._client is not None
+        for (area, db_number), items in groups.items():
+            items.sort(key=lambda pair: (pair[1].byte_offset, pair[1].size))
+            spans: list[dict[str, Any]] = []
+            for spec, addr in items:
+                end = addr.byte_offset + addr.size
+                if spans and addr.byte_offset <= spans[-1]["end"] + MERGE_GAP_BYTES:
+                    spans[-1]["end"] = max(spans[-1]["end"], end)
+                    spans[-1]["items"].append((spec, addr))
                 else:
-                    raw = float(struct.unpack(">f", buf)[0])
-                ma = raw_to_ma(raw, spec.raw_min, spec.raw_max)
-                eng = raw_to_eng(raw, spec.raw_min, spec.raw_max, spec.eng_min, spec.eng_max)
-                pct = raw_to_percent(raw, spec.raw_min, spec.raw_max)
-                fault = (
-                    evaluate_analog_fault(raw, ma, spec.raw_min, spec.raw_max, spec.wire_break_ma)
-                    if spec.io_type == "AI"
-                    else None
-                )
-                readings[spec.id] = SignalReading(
-                    signal_id=spec.id,
-                    tag=spec.tag,
-                    io_type=spec.io_type,
-                    raw_value=raw,
-                    bool_value=None,
-                    eng_value=eng,
-                    ma_value=ma,
-                    percent=pct,
-                    fault=fault,
-                    timestamp=now_utc,
-                )
+                    spans.append({"start": addr.byte_offset, "end": end, "items": [(spec, addr)]})
+
+            for span in spans:
+                buffer = bytearray()
+                cursor = span["start"]
+                while cursor < span["end"]:
+                    size = min(self._max_chunk, span["end"] - cursor)
+                    data = self._client.read_area(_snap7_area(area), db_number, cursor, size)
+                    if len(data) != size:
+                        raise RuntimeError(
+                            f"Lectura S7 incompleta en {area} {cursor}+{size}: {len(data)} bytes"
+                        )
+                    buffer.extend(data)
+                    cursor += size
+                for spec, addr in span["items"]:
+                    offset = addr.byte_offset - span["start"]
+                    readings[spec.id] = self._to_reading(
+                        spec, addr, bytes(buffer[offset : offset + addr.size]), now_utc
+                    )
         return readings
 
     async def read_all(self) -> dict[int, SignalReading]:

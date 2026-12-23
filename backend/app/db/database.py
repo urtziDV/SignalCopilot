@@ -55,6 +55,15 @@ _PLC_CONN_EXTRA_COLUMNS = [
     ("password", "VARCHAR(255) NOT NULL DEFAULT ''"),
 ]
 
+_DRIVE_EXTRA_COLUMNS = [
+    ("rated_current_a", "REAL"),
+    ("measured_current_a", "REAL"),
+    ("rotation_status", "VARCHAR(16) NOT NULL DEFAULT 'PENDING'"),
+    ("brake_ok", "BOOLEAN"),
+    ("thermal_ok", "BOOLEAN"),
+    ("motor_notes", "TEXT NOT NULL DEFAULT ''"),
+]
+
 
 async def init_db(target_engine: AsyncEngine | None = None) -> None:
     # Ensure models are imported so metadata is populated.
@@ -78,6 +87,11 @@ async def init_db(target_engine: AsyncEngine | None = None) -> None:
             tbl_cols = {row[1] for row in res_tbl.fetchall()}
             if "plc_ref" not in tbl_cols:
                 await conn.execute(text(f"ALTER TABLE {tbl} ADD COLUMN plc_ref VARCHAR(80) NOT NULL DEFAULT ''"))
+        res_drv = await conn.execute(text("PRAGMA table_info(drive_assets)"))
+        drv_cols = {row[1] for row in res_drv.fetchall()}
+        for col_name, col_def in _DRIVE_EXTRA_COLUMNS:
+            if col_name not in drv_cols:
+                await conn.execute(text(f"ALTER TABLE drive_assets ADD COLUMN {col_name} {col_def}"))
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:

@@ -183,6 +183,12 @@ async def export_project_zip(db: AsyncSession, project_id: int) -> tuple[str, by
                     "accel_time_sec": d.accel_time_sec,
                     "vertical_axis": bool(d.vertical_axis),
                     "commissioning_status": d.commissioning_status,
+                    "rated_current_a": d.rated_current_a,
+                    "measured_current_a": d.measured_current_a,
+                    "rotation_status": d.rotation_status or "PENDING",
+                    "brake_ok": d.brake_ok,
+                    "thermal_ok": d.thermal_ok,
+                    "motor_notes": d.motor_notes or "",
                     "checklist_json": d.checklist_json,
                     "notes": d.notes,
                 }

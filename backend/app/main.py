@@ -14,6 +14,7 @@ from app.api import (
     routes_io_control,
     routes_mock,
     routes_network,
+    routes_opcua,
     routes_projects,
     routes_reports,
     routes_schematics,
@@ -64,6 +65,7 @@ app.include_router(routes_signals.router)
 app.include_router(routes_io_control.router)
 app.include_router(routes_mock.router)
 app.include_router(routes_network.router)
+app.include_router(routes_opcua.router)
 app.include_router(routes_diagnostics.router)
 app.include_router(routes_drives.router)
 app.include_router(routes_audit.router)

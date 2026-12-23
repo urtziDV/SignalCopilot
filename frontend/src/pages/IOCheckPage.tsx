@@ -101,9 +101,9 @@ function sortSignals(list: Signal[], sortBy: SortField, sortDir: SortDir): Signa
 export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unknown>) => boolean }) {
   const { activeProjectId, signals, schematics, upsertLocalSignal } = useProjectStore();
   const hasSchematics = schematics.length > 0;
-  const { readings, lastEdge, clearLastEdge, analogHistory, leases, clientId, driverType, connectionMode } =
+  const { readings, lastEdge, clearLastEdge, analogHistory, leases, peers, clientId, driverType, connectionMode } =
     useLiveStore();
-  const { expectedDiId, setExpectedDiId, showToast, setMockDrawerOpen, openSchematicViewer } = useUiStore();
+  const { expectedDiId, setExpectedDiId, showToast, setMockDrawerOpen, openSchematicViewer, technicianName } = useUiStore();
 
   const selectExpectedDi = (id: number | null) => {
     setExpectedDiId(id);
@@ -228,6 +228,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
         check_status: status,
         notes: extra?.notes ?? (noteDraft.trim() || undefined),
         crossed_with_tag: extra?.crossedWithTag,
+        checked_by: technicianName || undefined,
         also_mark_other_id: extra?.alsoMarkOtherId,
       });
       upsertLocalSignal(updated);
@@ -879,9 +880,26 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                           <span className="text-[11px] font-bold text-amber-300">↔ {sig.crossed_with_tag}</span>
                         )}
                       </div>
-                      <div className="text-xs text-slate-400">
-                        {sig.description} · {[sig.cabinet, sig.module, sig.channel].filter(Boolean).join('/')}
-                        {sig.wire_number ? ` · Hilo ${sig.wire_number}` : ''}
+                      <div className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2">
+                        <span>
+                          {sig.description} · {[sig.cabinet, sig.module, sig.channel].filter(Boolean).join('/')}
+                          {sig.wire_number ? ` · Hilo ${sig.wire_number}` : ''}
+                        </span>
+                        {sig.checked_by && (
+                          <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
+                            por {sig.checked_by}
+                          </span>
+                        )}
+                        {peers
+                          .filter((p) => p.client_id !== clientId && p.focus_signal_id === sig.id)
+                          .map((p) => (
+                            <span
+                              key={p.client_id}
+                              className="rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-300"
+                            >
+                              {p.technician || 'Compañero'} probando
+                            </span>
+                          ))}
                       </div>
                     </div>
                   </button>
