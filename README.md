@@ -1,6 +1,8 @@
 <div align="center">
 
-# ⚡ SignalCopilot
+<img src="assets/signalcopilot-256.png" alt="SignalCopilot" width="96"/>
+
+# SignalCopilot
 
 ### La «navaja suiza» local para puesta en marcha de PLCs, I/O Check, diagnóstico online, servos/variadores y auditoría FAT/SAT
 

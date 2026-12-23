@@ -29,6 +29,7 @@ namespace SignalCopilotSetup
         public InstallerForm()
         {
             Text = "Instalador de SignalCopilot";
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             Size = new Size(560, 390);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -273,6 +274,7 @@ namespace SignalCopilotSetup
             dynamic shortcut = shell.CreateShortcut(lnkPath);
             shortcut.TargetPath = targetExe;
             shortcut.WorkingDirectory = workDir;
+            shortcut.IconLocation = targetExe + ",0";
             shortcut.Description = "SignalCopilot — PLC Commissioning & I/O Check";
             shortcut.Save();
         }
@@ -284,6 +286,7 @@ namespace SignalCopilotSetup
                 key.SetValue("DisplayName", "SignalCopilot");
                 key.SetValue("Publisher", "urtziDV");
                 key.SetValue("InstallLocation", targetDir);
+                key.SetValue("DisplayIcon", Path.Combine(targetDir, "SignalCopilot.exe") + ",0");
                 key.SetValue("DisplayVersion", "0.1.0");
                 key.SetValue("NoModify", 1);
                 key.SetValue("NoRepair", 1);

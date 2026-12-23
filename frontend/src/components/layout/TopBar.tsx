@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   Activity,
   Cog,
-  Cpu,
   Download,
   FileSpreadsheet,
   FileText,
@@ -87,9 +86,11 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
       <div className="flex flex-wrap items-center gap-2 px-3 py-2 lg:px-5">
         {/* Brand */}
         <div className="flex items-center gap-2 mr-1">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20">
-            <Cpu className="h-6 w-6 stroke-[2.4]" />
-          </div>
+          <img
+            src="/icon-192.png"
+            alt="SignalCopilot"
+            className="h-10 w-10 rounded-xl shadow-lg shadow-amber-500/20"
+          />
           <div className="hidden sm:block leading-tight">
             <div className="text-base font-extrabold tracking-tight text-white">SignalCopilot</div>
             <div className="text-[10px] font-semibold uppercase tracking-widest text-amber-400">

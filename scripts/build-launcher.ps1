@@ -5,6 +5,7 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $SrcCs = Join-Path $PSScriptRoot "launcher\SignalCopilotLauncher.cs"
 $OutExe = Join-Path $Root "SignalCopilot.exe"
+$IconPath = Join-Path $Root "assets\signalcopilot.ico"
 $CscExe = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 
 if (-not (Test-Path $CscExe)) {
@@ -16,7 +17,12 @@ if (-not (Test-Path $SrcCs)) {
 }
 
 Write-Host "Compilando SignalCopilot.exe..." -ForegroundColor Cyan
-& $CscExe /nologo /optimize+ /target:exe /out:"$OutExe" "$SrcCs"
+$CscArgs = @("/nologo", "/optimize+", "/target:exe", "/out:$OutExe")
+if (Test-Path $IconPath) {
+    $CscArgs += "/win32icon:$IconPath"
+}
+$CscArgs += $SrcCs
+& $CscExe @CscArgs
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Falló la compilación de SignalCopilot.exe (código $LASTEXITCODE)"
 }

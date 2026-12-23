@@ -7,6 +7,7 @@ $StageDir = Join-Path $ReleaseDir "stage"
 $ZipPath = Join-Path $ReleaseDir "SignalCopilot-win64.zip"
 $SetupExe = Join-Path $ReleaseDir "SignalCopilot-Setup.exe"
 $SetupCs = Join-Path $PSScriptRoot "installer\SignalCopilotSetup.cs"
+$IconPath = Join-Path $Root "assets\signalcopilot.ico"
 $CscExe = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 
 if (-not (Test-Path $CscExe)) {
@@ -30,6 +31,7 @@ $CopyDirs = @(
     @("backend\app", "backend\app"),
     @("backend\samples", "backend\samples"),
     @("frontend\dist", "frontend\dist"),
+    @("assets", "assets"),
     @("scripts", "scripts"),
     @("docs", "docs")
 )
@@ -65,13 +67,22 @@ if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
 Remove-Item -Recurse -Force $StageDir
 
 Write-Host "4/4 Compilando instalador GUI SignalCopilot-Setup.exe..." -ForegroundColor Cyan
-& $CscExe /nologo /optimize+ /target:winexe `
-    /r:System.Windows.Forms.dll `
-    /r:System.Drawing.dll `
-    /r:System.IO.Compression.FileSystem.dll `
-    /r:System.Web.Extensions.dll `
-    /r:Microsoft.CSharp.dll `
-    /out:"$SetupExe" "$SetupCs"
+$SetupArgs = @(
+    "/nologo",
+    "/optimize+",
+    "/target:winexe",
+    "/r:System.Windows.Forms.dll",
+    "/r:System.Drawing.dll",
+    "/r:System.IO.Compression.FileSystem.dll",
+    "/r:System.Web.Extensions.dll",
+    "/r:Microsoft.CSharp.dll",
+    "/out:$SetupExe"
+)
+if (Test-Path $IconPath) {
+    $SetupArgs += "/win32icon:$IconPath"
+}
+$SetupArgs += $SetupCs
+& $CscExe @SetupArgs
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Falló la compilación de SignalCopilot-Setup.exe (código $LASTEXITCODE)"
 }
