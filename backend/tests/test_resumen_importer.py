@@ -243,6 +243,55 @@ def test_resumen_ps3_intralogistics_ip_profinet_hidden_drives_and_iolink():
     assert parsed_without["elements_summary"]["io_intra"] == 2
 
 
+def test_resumen_network_vfds_merged_cells_and_servo_ip_backfill():
+    wb = Workbook()
+
+    ws_net = wb.active
+    ws_net.title = "Red Ethernet"
+    ws_net.append(["Boca Switch", "NOMBRE", "Dirección IP", "PUERTOS", "N", "Equipo", "Fabricante", "Referencia", "SW", "V", "TAG"])
+    ws_net.append(["", "PROF316A1", "10.61.0.51", "", 51, "SERVODRIVER S200", "SIEMENS", "6SL5510-1BE10-4AF0", "", "", "316A1"])
+    ws_net.append(["P5", "PROF5", "10.61.0.71", "", 71, "Variadores Motec", "LENZE", "I55 AM175F0ADA001LS", "", "", "400A1"])
+    ws_net.append(["", "PROF5A", "10.61.0.72", "", 72, "", "", "I55 AM211F0ADA001LS", "", "", "401A1"])
+    ws_net.append(["", "", "", "", "", "RANGO DIRECCIONES IP"])
+    ws_net.append(["192.168.101.71", "192.168.101.99", "VARIADORES"])
+
+    ws_in = wb.create_sheet("IN")
+    ws_in.append(["IN", "ENTRADAS"])
+    ws_in.append(["NÚMERO", "DIRECCIÓN", "NOMBRE", "DESCRIPCION", "PROG. PLC", "TEST I/O"])
+    ws_in.append([1, "I0.0", "10S1", "MARCHA", "IN_W0", ""])
+
+    ws_out = wb.create_sheet("OUT")
+    ws_out.append(["OUT", "SALIDAS"])
+    ws_out.append(["NÚMERO", "DIRECCIÓN", "NOMBRE", "DESCRIPCION", "PROG. PLC", "TEST I/O"])
+    ws_out.append([1, "Q0.0", "10K1", "PILOTO", "OUT_W0", ""])
+
+    ws_srv = wb.create_sheet("Servos SIEMENS")
+    ws_srv.append(["TAG", "Descripcion", "Fabricante", "Modelo Driver", "Referencia Driver"])
+    ws_srv.append(["316M1", "SERVO GARRA", "SIEMENS", "S200", "6SL5510-1BE10-4AF0"])
+
+    ws_mot = wb.create_sheet("MOT")
+    ws_mot.append(["MOT", "MOTORES DE LA INSTALACIÓN"])
+    ws_mot.append(["NÚMERO", "NOMBRE", "DESCRIPCIÓN", "TAG", "ZONA", "PD/VAR"])
+    ws_mot.append([1, "400M1", "CARRO RODILLOS", "MOT{1}", "1", "VAR"])
+    ws_mot.append([2, "401M1", "CARRO TRASLACION", "MOT{2}", "1", "VAR"])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    parsed = parse_resumen_workbook("NET_DRIVES.xlsm", buf.getvalue())
+
+    drives = parsed["drives_detected"]
+    assert len(drives) == 3  # 1 servo (backfilled IP, NOT duplicated) + 2 VFDs
+    by_tag = {d["tag"]: d for d in drives}
+    assert by_tag["316M1"]["ip_address"] == "10.61.0.51"
+    assert by_tag["400A1"]["drive_category"] == "vfd"
+    assert by_tag["400A1"]["vendor"] == "lenze"
+    assert by_tag["400A1"]["model"] == "Motec"
+    assert by_tag["400A1"]["ip_address"] == "10.61.0.71"
+    assert "CARRO RODILLOS" in by_tag["400A1"]["name"]
+    assert by_tag["401A1"]["ip_address"] == "10.61.0.72"
+    assert "CARRO TRASLACION" in by_tag["401A1"]["name"]
+
+
 _ENV_RESUMEN_PATH = os.environ.get("SIGNALCOPILOT_TEST_RESUMEN_PATH", "").strip()
 REAL_RESUMEN_PATH = Path(_ENV_RESUMEN_PATH) if _ENV_RESUMEN_PATH else None
 

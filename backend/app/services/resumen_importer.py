@@ -535,6 +535,217 @@ def _parse_io_sheet(
     return parsed, spares_skipped, asi_enriched
 
 
+LEADING_NUM_RE = re.compile(r"^(\d+)")
+
+
+def _leading_num_prefix(tag: str) -> str:
+    cleaned = (tag or "").strip()
+    if "-" in cleaned:
+        cleaned = cleaned.split("-")[-1].strip()
+    m = LEADING_NUM_RE.match(cleaned)
+    return m.group(1) if m else ""
+
+
+def _parse_mot_drive_descriptions(wb) -> dict[str, dict[str, str]]:
+    """Build lookup map (exact tag & numeric sheet prefix) -> {tag, description, kind} from visible MOT sheet."""
+    out: dict[str, dict[str, str]] = {}
+    if "MOT" not in wb.sheetnames:
+        return out
+    ws = wb["MOT"]
+    if getattr(ws, "sheet_state", "visible") != "visible":
+        return out
+    rows = list(ws.iter_rows(min_row=1, max_row=400, max_col=10, values_only=True))
+    header_idx: int | None = None
+    cols: dict[str, int] = {}
+    for i, r in enumerate(rows[:6]):
+        vals = [_norm_cell(c).upper() for c in r]
+        if "NOMBRE" in vals and any("DESCRIP" in h for h in vals):
+            header_idx = i
+            for ci, h in enumerate(vals):
+                if h == "NOMBRE":
+                    cols["nombre"] = ci
+                elif "DESCRIP" in h:
+                    cols["desc"] = ci
+                elif "PD/VAR" in h or h == "TIPO":
+                    cols["kind"] = ci
+            break
+    if header_idx is None:
+        return out
+    for r in rows[header_idx + 1 :]:
+        if not r:
+            continue
+        nombre = _norm_cell(r[cols["nombre"]]) if cols["nombre"] < len(r) else ""
+        desc = _norm_cell(r[cols["desc"]]) if cols["desc"] < len(r) else ""
+        kind = _norm_cell(r[cols["kind"]]).upper() if "kind" in cols and cols["kind"] < len(r) else ""
+        if not nombre or not desc:
+            continue
+        entry = {"tag": nombre, "description": desc, "kind": kind}
+        out[nombre.upper()] = entry
+        pref = _leading_num_prefix(nombre)
+        if pref and (pref not in out or kind in ("VAR", "SERVO")):
+            out[pref] = entry
+    return out
+
+
+def _classify_network_drive(equipo: str, fabricante: str, referencia: str) -> tuple[str, str, str] | None:
+    """Return (category, vendor, model) if row describes a Servo or VFD, else None."""
+    eq_up = (equipo or "").upper()
+    fab_up = (fabricante or "").upper()
+    ref_up = (referencia or "").upper()
+
+    is_servo = any(k in eq_up for k in ("SERVO", "S200", "S210", "S120", "V90", "SERVODRIVER"))
+    is_vfd = any(k in eq_up for k in ("VARIADOR", "INVERTER", "MOTEC", "G120", "MX2", "I550", "MS300", "MOVITRAC", "VFD"))
+    if not (is_servo or is_vfd):
+        return None
+
+    cat = "servo" if is_servo else "vfd"
+
+    if "LENZE" in fab_up or "I55" in ref_up or "MOTEC" in eq_up:
+        vendor = "lenze"
+    elif "OMRON" in fab_up or "MX2" in eq_up or "3G3" in ref_up or "R88D" in ref_up:
+        vendor = "omron"
+    elif "SIEMENS" in fab_up or "6SL" in ref_up or "6SE" in ref_up:
+        vendor = "siemens"
+    else:
+        vendor = "siemens"
+
+    model = ""
+    for token, label in (
+        ("S200", "S200"),
+        ("S210", "S210"),
+        ("S120", "S120"),
+        ("V90", "V90"),
+        ("G120C", "G120C"),
+        ("G120", "G120"),
+        ("MOTEC", "Motec"),
+        ("I550", "i550"),
+        ("MX2", "MX2"),
+        ("1S", "1S"),
+        ("G5", "G5"),
+        ("MS300", "MS300"),
+        ("MOVITRAC", "MOVITRAC"),
+    ):
+        if token in eq_up or token in ref_up:
+            model = label
+            break
+    if not model and "I55 AM" in ref_up:
+        model = "Motec"
+    if not model and "I55AE" in ref_up:
+        model = "i550"
+
+    return cat, vendor, model
+
+
+def _parse_network_drives(wb, mot_map: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
+    """Extract Servos and VFDs from visible 'Red Ethernet', handling vertically merged Equipo/Fabricante cells."""
+    if "Red Ethernet" not in wb.sheetnames:
+        return []
+    ws = wb["Red Ethernet"]
+    if getattr(ws, "sheet_state", "visible") != "visible":
+        return []
+
+    found: list[dict[str, Any]] = []
+    last_equipo = ""
+    last_fab = ""
+
+    for row in ws.iter_rows(min_row=2, max_row=150, max_col=12, values_only=True):
+        vals = [_norm_cell(c) for c in row]
+        if not any(vals[:11]):
+            last_equipo = ""
+            last_fab = ""
+            continue
+        port = vals[0]
+        ip_raw = vals[2]
+        equipo = vals[5]
+        fabricante = vals[6]
+        referencia = vals[7]
+        tag = vals[10] if len(vals) > 10 else ""
+
+        # Stop before IP range legend table
+        joined_up = f"{vals[0]} {vals[1]} {ip_raw} {equipo}".upper()
+        if "RANGO DIRECCIONES" in joined_up or "MASCÁRA DE RED" in joined_up or "MÁSCARA DE RED" in joined_up:
+            break
+
+        if equipo:
+            last_equipo = equipo
+            last_fab = fabricante
+        elif port:
+            # New switch port row without equipo resets carried-forward merged group
+            last_equipo = ""
+            last_fab = ""
+
+        ip_m = IPV4_RE.search(ip_raw)
+        ip = ip_m.group(1) if ip_m else ""
+        if not (tag or ip or referencia):
+            continue
+
+        eff_equipo = equipo or last_equipo
+        eff_fab = fabricante or last_fab
+        # Continuation rows only inherit merged cells if they carry an IP or reference
+        if not equipo and not (ip or referencia):
+            continue
+
+        classified = _classify_network_drive(eff_equipo, eff_fab, referencia)
+        if classified is None:
+            continue
+        cat, vendor, model = classified
+        if not tag:
+            continue
+
+        mot_info = mot_map.get(tag.upper()) or mot_map.get(_leading_num_prefix(tag))
+        if mot_info and mot_info.get("description"):
+            name = f"{mot_info['tag']} — {mot_info['description']}"
+        else:
+            name = f"{eff_equipo} {tag}".strip()
+
+        found.append(
+            {
+                "tag": tag,
+                "name": name[:200],
+                "drive_category": cat,
+                "vendor": vendor,
+                "model": model,
+                "reference": referencia[:200],
+                "ip_address": ip,
+            }
+        )
+
+    return found
+
+
+def _merge_drives(
+    sheet_drives: list[dict[str, Any]],
+    net_drives: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Merge visible sheet drives with Red Ethernet drives, backfilling IPs without duplicating."""
+    merged = [dict(d) for d in sheet_drives]
+    by_tag = {d["tag"].upper(): d for d in merged}
+    by_prefix_cat: dict[tuple[str, str], dict[str, Any]] = {}
+    for d in merged:
+        pref = _leading_num_prefix(d["tag"])
+        if pref:
+            by_prefix_cat[(pref, d["drive_category"])] = d
+
+    for nd in net_drives:
+        tag_up = nd["tag"].upper()
+        pref = _leading_num_prefix(nd["tag"])
+        existing = by_tag.get(tag_up) or (by_prefix_cat.get((pref, nd["drive_category"])) if pref else None)
+        if existing is not None:
+            if not existing.get("ip_address") and nd.get("ip_address"):
+                existing["ip_address"] = nd["ip_address"]
+            if not existing.get("reference") and nd.get("reference"):
+                existing["reference"] = nd["reference"]
+            if not existing.get("model") and nd.get("model"):
+                existing["model"] = nd["model"]
+            continue
+        merged.append(nd)
+        by_tag[tag_up] = nd
+        if pref:
+            by_prefix_cat[(pref, nd["drive_category"])] = nd
+
+    return merged
+
+
 def _parse_drives_sheets(wb) -> list[dict[str, Any]]:
     sheet_specs = [
         ("Servos SIEMENS", "servo", "siemens"),
@@ -1077,7 +1288,10 @@ def parse_resumen_workbook(
         ev_count, ev_items = _count_elements(wb, "EV")
         mot_count, mot_items = _count_elements(wb, "MOT")
         puerta_count, _puerta_items = _count_elements(wb, "PUERTA")
-        drives_detected = _parse_drives_sheets(wb)
+        sheet_drives = _parse_drives_sheets(wb)
+        mot_map = _parse_mot_drive_descriptions(wb)
+        net_drives = _parse_network_drives(wb, mot_map)
+        drives_detected = _merge_drives(sheet_drives, net_drives)
         sheet_names = list(wb.sheetnames)
     finally:
         wb.close()
@@ -1194,15 +1408,18 @@ async def commit_resumen_import(
                 )
             )
 
-    # Import detected Servos / VFDs if not already present by tag
+    # Import detected Servos / VFDs (and backfill IP address on existing ones)
     drives_imported = 0
     existing_drv_res = await db.execute(select(DriveAsset).where(DriveAsset.project_id == project_id))
-    existing_drv_tags = {d.tag for d in existing_drv_res.scalars().all()}
+    existing_drv_by_tag = {d.tag: d for d in existing_drv_res.scalars().all()}
     for drv in parsed.get("drives_detected", []):
-        if drv["tag"] in existing_drv_tags:
+        existing = existing_drv_by_tag.get(drv["tag"])
+        if existing is not None:
+            if not existing.ip_address and drv.get("ip_address"):
+                existing.ip_address = drv["ip_address"]
             continue
         db.add(DriveAsset(project_id=project_id, **drv))
-        existing_drv_tags.add(drv["tag"])
+        existing_drv_by_tag[drv["tag"]] = None  # type: ignore[assignment]
         drives_imported += 1
 
     db.add(
