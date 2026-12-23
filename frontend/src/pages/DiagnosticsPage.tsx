@@ -24,6 +24,7 @@ import { api } from '../api/client';
 import { BusBadge, NormalStateBadge } from '../components/common/StatusBadge';
 import { SearchableSelect } from '../components/common/SearchableSelect';
 import { NetworkScannerPanel } from '../components/diagnostics/NetworkScannerPanel';
+import { CylinderVisualCard } from '../components/diagnostics/CylinderVisualCard';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
 import type {
   ActuatorItem,
@@ -141,12 +142,17 @@ export function DiagnosticsPage() {
   const [ndIp, setNdIp] = useState('');
   const [ndPort, setNdPort] = useState('');
 
-  // Add actuator form
+  // Add actuator form & filters
   const [showActForm, setShowActForm] = useState(false);
   const [actName, setActName] = useState('');
   const [actDoExt, setActDoExt] = useState<number>(0);
+  const [actDoRet, setActDoRet] = useState<number>(0);
   const [actDiRet, setActDiRet] = useState<number>(0);
   const [actDiExt, setActDiExt] = useState<number>(0);
+  const [actSyncing, setActSyncing] = useState(false);
+  const [actAutoSyncedProjects, setActAutoSyncedProjects] = useState<Record<number, boolean>>({});
+  const [actFilter, setActFilter] = useState<'ALL' | 'WITH_SENSORS' | 'COIL_ONLY'>('ALL');
+  const [actSearch, setActSearch] = useState('');
 
   const diSignals = signals.filter((s) => s.io_type === 'DI');
   const doSignals = signals.filter((s) => s.io_type === 'DO');
@@ -187,7 +193,19 @@ export function DiagnosticsPage() {
       if (activeT === 'nc') setNcReport(await api.getNCRest(pid));
       if (activeT === 'chatter') setChatter(await api.getChattering(pid));
       if (activeT === 'fieldbus') setFieldbus(await api.getFieldbusDiag(pid));
-      if (activeT === 'actuators') setActuators(await api.listActuators(pid));
+      if (activeT === 'actuators') {
+        const list = await api.listActuators(pid);
+        if (list.length === 0 && !actAutoSyncedProjects[pid]) {
+          setActAutoSyncedProjects((prev) => ({ ...prev, [pid]: true }));
+          const synced = await api.syncActuators(pid);
+          setActuators(synced.actuators);
+          if (synced.added > 0) {
+            showToast(`${synced.added} actuadores / EVs detectados automáticamente`, 'info');
+          }
+        } else {
+          setActuators(list);
+        }
+      }
       if (activeT === 'interlocks') {
         const trees = await api.listInterlocks(pid);
         setInterlocks(trees);
@@ -384,18 +402,41 @@ export function DiagnosticsPage() {
     }
   };
 
+  const handleSyncActuators = async () => {
+    if (!activeProjectId || actSyncing) return;
+    setActSyncing(true);
+    try {
+      const res = await api.syncActuators(activeProjectId);
+      setActuators(res.actuators);
+      showToast(
+        res.added > 0
+          ? `${res.added} nuevos actuadores / EVs detectados y vinculados`
+          : 'Sin nuevos actuadores pendientes por detectar',
+        res.added > 0 ? 'ok' : 'info',
+      );
+    } catch (e) {
+      showToast(`Error detectando actuadores: ${(e as Error).message}`, 'error');
+    } finally {
+      setActSyncing(false);
+    }
+  };
+
   const handleCreateActuator = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!actName.trim() || !actDoExt) return;
     await api.createActuator(activeProjectId, {
       name: actName.trim(),
-      actuator_type: 'cylinder_single',
+      actuator_type: actDoRet ? 'cylinder_double' : 'cylinder_single',
       do_extend_id: actDoExt,
+      do_retract_id: actDoRet || null,
       di_retracted_id: actDiRet || null,
       di_extended_id: actDiExt || null,
       timeout_sec: 4.0,
     });
     setActName('');
+    setActDoRet(0);
+    setActDiRet(0);
+    setActDiExt(0);
     setShowActForm(false);
     setActuators(await api.listActuators(activeProjectId));
     showToast('Actuador creado', 'ok');
@@ -1588,32 +1629,82 @@ export function DiagnosticsPage() {
       {/* ================== ACTUATORS / CYLINDERS ================== */}
       {tab === 'actuators' && (
         <div className="space-y-4">
-          <div className="flex justify-end">
-            <button
-              onClick={() => {
-                setShowActForm(!showActForm);
-                if (!actDoExt && doSignals[0]) setActDoExt(doSignals[0].id);
-              }}
-              className="min-h-[42px] px-3 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-bold text-slate-100 flex items-center gap-1.5"
-            >
-              <Plus className="h-4 w-4 text-sky-400" /> Nuevo actuador
-            </button>
+          {/* Toolbar */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={actSyncing}
+                onClick={handleSyncActuators}
+                className="min-h-[42px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-extrabold text-xs uppercase tracking-wide flex items-center gap-2"
+              >
+                <RefreshCw className={`h-4 w-4 ${actSyncing ? 'animate-spin' : ''}`} />
+                {actSyncing ? 'Detectando...' : 'Detectar del proyecto'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowActForm(!showActForm);
+                  if (!actDoExt && doSignals[0]) setActDoExt(doSignals[0].id);
+                }}
+                className="min-h-[42px] px-3 rounded-xl border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-xs font-bold text-sky-300 flex items-center gap-1.5"
+              >
+                <Plus className="h-4 w-4" /> Nuevo actuador
+              </button>
+              <div className="flex items-center rounded-xl border border-slate-700 bg-slate-950 p-1 gap-1">
+                {(
+                  [
+                    { id: 'ALL' as const, label: `Todos (${actuators.length})` },
+                    {
+                      id: 'WITH_SENSORS' as const,
+                      label: `Con detectores (${actuators.filter((a) => a.di_retracted_id !== null || a.di_extended_id !== null).length})`,
+                    },
+                    {
+                      id: 'COIL_ONLY' as const,
+                      label: `Solo bobina (${actuators.filter((a) => a.di_retracted_id === null && a.di_extended_id === null).length})`,
+                    },
+                  ]
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setActFilter(f.id)}
+                    className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-bold transition ${
+                      actFilter === f.id
+                        ? 'bg-sky-500 text-slate-950'
+                        : 'text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="relative flex-1 min-w-[200px] max-w-xs">
+              <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                value={actSearch}
+                onChange={(e) => setActSearch(e.target.value)}
+                placeholder="Buscar EV, cilindro, tag, %Q..."
+                className="w-full min-h-[42px] rounded-xl border border-slate-700 bg-slate-950 pl-9 pr-3 text-xs text-white focus:border-amber-500 focus:outline-none"
+              />
+            </div>
           </div>
 
           {showActForm && (
-            <form onSubmit={handleCreateActuator} className="rounded-2xl border border-slate-700 bg-slate-900 p-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <form onSubmit={handleCreateActuator} className="rounded-2xl border border-slate-700 bg-slate-900 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <input
                 required
                 value={actName}
                 onChange={(e) => setActName(e.target.value)}
-                placeholder="Nombre cilindro"
+                placeholder="Nombre cilindro / EV"
                 className="min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white"
               />
               <SearchableSelect
                 value={String(actDoExt)}
                 onChange={(val) => setActDoExt(Number(val))}
                 options={[
-                  { value: '0', label: 'DO Avance...' },
+                  { value: '0', label: 'DO Avance (+)...' },
                   ...doSignals.map((s) => ({
                     value: String(s.id),
                     label: `${s.tag} (${s.address})`,
@@ -1623,10 +1714,29 @@ export function DiagnosticsPage() {
                       .join(' '),
                   })),
                 ]}
-                placeholder="DO Avance..."
+                placeholder="DO Avance (+)..."
                 searchPlaceholder="Buscar DO, comentario, %Q..."
                 buttonClassName="min-h-[42px] px-2 text-xs"
                 ariaLabel="DO de avance"
+              />
+              <SearchableSelect
+                value={String(actDoRet)}
+                onChange={(val) => setActDoRet(Number(val))}
+                options={[
+                  { value: '0', label: 'DO Retroceso (-) (opc.)' },
+                  ...doSignals.map((s) => ({
+                    value: String(s.id),
+                    label: `${s.tag} (${s.address})`,
+                    sublabel: s.description || undefined,
+                    keywords: [s.tag, s.address, s.description, s.wire_number, s.bus_node_address]
+                      .filter(Boolean)
+                      .join(' '),
+                  })),
+                ]}
+                placeholder="DO Retroceso (-) (opc.)"
+                searchPlaceholder="Buscar DO, comentario, %Q..."
+                buttonClassName="min-h-[42px] px-2 text-xs"
+                ariaLabel="DO de retroceso"
               />
               <SearchableSelect
                 value={String(actDiRet)}
@@ -1675,79 +1785,64 @@ export function DiagnosticsPage() {
             </form>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {actuators.map((act) => {
-              const ok = act.last_result === 'OK';
-              const untested = act.last_result === 'UNTESTED';
+          {(() => {
+            const q = actSearch.trim().toLowerCase();
+            const filtered = actuators.filter((a) => {
+              const hasSensors = a.di_retracted_id !== null || a.di_extended_id !== null;
+              if (actFilter === 'WITH_SENSORS' && !hasSensors) return false;
+              if (actFilter === 'COIL_ONLY' && hasSensors) return false;
+              if (!q) return true;
+              return [
+                a.name,
+                a.do_extend_tag,
+                a.do_extend_address,
+                a.do_retract_tag,
+                a.do_retract_address,
+                a.di_retracted_tag,
+                a.di_extended_tag,
+              ]
+                .filter(Boolean)
+                .some((v) => String(v).toLowerCase().includes(q));
+            });
+
+            if (actuators.length === 0) {
               return (
-                <div
-                  key={act.id}
-                  className={`rounded-2xl border p-5 space-y-3 ${
-                    untested
-                      ? 'border-slate-800 bg-slate-900'
-                      : ok
-                        ? 'border-emerald-500/60 bg-emerald-950/15'
-                        : 'border-rose-500 bg-rose-950/25'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-lg font-extrabold text-white">{act.name}</h3>
-                      <div className="text-xs font-mono-ind text-slate-400">
-                        Bobina: {act.do_extend_tag} · Ret: {act.di_retracted_tag || '-'} · Ext: {act.di_extended_tag || '-'}
-                      </div>
-                    </div>
-                    <button
-                      onClick={async () => {
-                        await api.deleteActuator(activeProjectId, act.id);
-                        setActuators((p) => p.filter((x) => x.id !== act.id));
-                      }}
-                      className="p-2 text-slate-500 hover:text-rose-400"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                <div className="rounded-2xl border border-dashed border-slate-700 p-8 text-center text-sm text-slate-400 space-y-1">
+                  <div>Sin actuadores configurados todavía.</div>
+                  <div className="text-xs text-slate-500">
+                    Pulsa <b>Detectar del proyecto</b> para agrupar automáticamente las electroválvulas (EVs) y sus finales de carrera.
                   </div>
-
-                  <div className="grid grid-cols-3 gap-2 text-center font-mono-ind">
-                    <div className="rounded-lg bg-slate-950 border border-slate-800 p-2">
-                      <div className="text-[10px] text-slate-500">AVANCE</div>
-                      <div className="text-sm font-bold text-white">
-                        {act.last_extend_ms !== null ? `${Math.round(act.last_extend_ms)} ms` : '—'}
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-slate-950 border border-slate-800 p-2">
-                      <div className="text-[10px] text-slate-500">RETROCESO</div>
-                      <div className="text-sm font-bold text-white">
-                        {act.last_retract_ms !== null ? `${Math.round(act.last_retract_ms)} ms` : '—'}
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-slate-950 border border-slate-800 p-2">
-                      <div className="text-[10px] text-slate-500">RESULTADO</div>
-                      <div className={`text-xs font-extrabold ${ok ? 'text-emerald-400' : untested ? 'text-slate-400' : 'text-rose-400'}`}>
-                        {act.last_result}
-                      </div>
-                    </div>
-                  </div>
-
-                  {act.last_message && (
-                    <div className="text-xs text-slate-200 bg-black/25 rounded-lg p-2.5">{act.last_message}</div>
-                  )}
-
-                  <button
-                    onClick={() => handleTestActuator(act)}
-                    disabled={testingActId === act.id}
-                    className="w-full min-h-[48px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 disabled:opacity-50"
-                  >
-                    <Play className="h-4 w-4" />
-                    {testingActId === act.id ? 'Ejecutando ciclo...' : 'Ejecutar Ciclo Seguro'}
-                  </button>
                 </div>
               );
-            })}
-            {actuators.length === 0 && (
-              <div className="text-sm text-slate-500">Sin actuadores configurados todavía.</div>
-            )}
-          </div>
+            }
+
+            if (filtered.length === 0) {
+              return (
+                <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 text-center text-xs text-slate-400">
+                  Ningún actuador coincide con los filtros actuales.
+                </div>
+              );
+            }
+
+            return (
+              <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
+                {filtered.map((act) => (
+                  <CylinderVisualCard
+                    key={act.id}
+                    projectId={activeProjectId}
+                    actuator={act}
+                    hasSchematics={hasSchematics}
+                    testing={testingActId === act.id}
+                    onTest={handleTestActuator}
+                    onDelete={async (a) => {
+                      await api.deleteActuator(activeProjectId, a.id);
+                      setActuators((p) => p.filter((x) => x.id !== a.id));
+                    }}
+                  />
+                ))}
+              </div>
+            );
+          })()}
         </div>
       )}
 

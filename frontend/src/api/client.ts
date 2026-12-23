@@ -369,6 +369,11 @@ export const api = {
     }),
   listActuators: (projectId: number) =>
     request<ActuatorItem[]>(`/api/projects/${projectId}/diagnostics/actuators`),
+  syncActuators: (projectId: number) =>
+    request<{ added: number; total: number; actuators: ActuatorItem[] }>(
+      `/api/projects/${projectId}/diagnostics/actuators/sync`,
+      { method: 'POST' },
+    ),
   createActuator: (
     projectId: number,
     payload: {

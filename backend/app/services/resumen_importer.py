@@ -8,6 +8,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import CheckEvent, DriveAsset, NetworkDevice, PLCConnection, Signal
+from app.services.actuator_sync import sync_actuators_from_project
 from app.services.analog_scaling import default_raw_max
 from app.services.importer import infer_is_safety
 
@@ -1501,6 +1502,13 @@ async def commit_resumen_import(
     )
     await db.commit()
 
+    # Auto-detect pneumatic actuators / EVs and pair with their end-of-stroke DI sensors
+    actuators_added, _ = await sync_actuators_from_project(
+        db,
+        project_id,
+        ev_hints=parsed.get("ev_sample", []),
+    )
+
     total_res = await db.execute(select(Signal).where(Signal.project_id == project_id))
     total = len(total_res.scalars().all())
 
@@ -1515,6 +1523,7 @@ async def commit_resumen_import(
         "conveylinx_enriched": parsed.get("conveylinx_enriched", 0),
         "drives_imported": drives_imported,
         "network_devices_imported": net_devices_imported,
+        "actuators_added": actuators_added,
         "plc_detected": plc_info,
         "elements_summary": parsed["elements_summary"],
     }

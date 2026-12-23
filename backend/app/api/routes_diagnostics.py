@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.database import get_db
 from app.db.models import Actuator, DriveAsset, InterlockTree, NetworkDevice, PLCConnection, Project, Signal
 from app.drivers.registry import registry
+from app.services.actuator_sync import sync_actuators_from_project
 from app.services.diagnostics import (
     evaluate_interlock_tree,
     get_chattering_diagnostics,
@@ -44,6 +45,19 @@ def _actuator_to_dict(a: Actuator, signals_by_id: dict[int, Signal]) -> dict:
         s = signals_by_id.get(sid)
         return s.tag if s else None
 
+    def _addr(sid: int | None) -> str | None:
+        if sid is None:
+            return None
+        s = signals_by_id.get(sid)
+        return s.address if s else None
+
+    def _desc(sid: int | None) -> str | None:
+        if sid is None:
+            return None
+        s = signals_by_id.get(sid)
+        return s.description if s else None
+
+    do_ext_sig = signals_by_id.get(a.do_extend_id)
     return {
         "id": a.id,
         "project_id": a.project_id,
@@ -51,12 +65,21 @@ def _actuator_to_dict(a: Actuator, signals_by_id: dict[int, Signal]) -> dict:
         "actuator_type": a.actuator_type,
         "do_extend_id": a.do_extend_id,
         "do_extend_tag": _tag(a.do_extend_id),
+        "do_extend_address": _addr(a.do_extend_id),
+        "do_extend_desc": _desc(a.do_extend_id),
+        "do_extend_wire": do_ext_sig.wire_number if do_ext_sig else "",
         "do_retract_id": a.do_retract_id,
         "do_retract_tag": _tag(a.do_retract_id),
+        "do_retract_address": _addr(a.do_retract_id),
+        "do_retract_desc": _desc(a.do_retract_id),
         "di_retracted_id": a.di_retracted_id,
         "di_retracted_tag": _tag(a.di_retracted_id),
+        "di_retracted_address": _addr(a.di_retracted_id),
+        "di_retracted_desc": _desc(a.di_retracted_id),
         "di_extended_id": a.di_extended_id,
         "di_extended_tag": _tag(a.di_extended_id),
+        "di_extended_address": _addr(a.di_extended_id),
+        "di_extended_desc": _desc(a.di_extended_id),
         "timeout_sec": a.timeout_sec,
         "last_extend_ms": a.last_extend_ms,
         "last_retract_ms": a.last_retract_ms,
@@ -141,6 +164,18 @@ async def list_actuators(project_id: int, db: AsyncSession = Depends(get_db)) ->
     by_id = {s.id: s for s in signals}
     res = await db.execute(select(Actuator).where(Actuator.project_id == project_id).order_by(Actuator.id))
     return [_actuator_to_dict(a, by_id) for a in res.scalars().all()]
+
+
+@router.post("/actuators/sync")
+async def sync_actuators(project_id: int, db: AsyncSession = Depends(get_db)) -> dict:
+    signals = await _load_signals(db, project_id)
+    by_id = {s.id: s for s in signals}
+    added, all_acts = await sync_actuators_from_project(db, project_id)
+    return {
+        "added": added,
+        "total": len(all_acts),
+        "actuators": [_actuator_to_dict(a, by_id) for a in all_acts],
+    }
 
 
 @router.post("/actuators", status_code=status.HTTP_201_CREATED)
