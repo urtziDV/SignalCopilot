@@ -24,9 +24,87 @@ import type {
   IpScanResponse,
   NetworkAdapter,
   NetworkCapabilities,
+  NetworkDiagnosticIssue,
   ProfinetDevice,
   ProfinetScanResponse,
 } from '../../types';
+
+function DiagnosticsBanner({ diagnostics, label }: { diagnostics?: NetworkDiagnosticIssue[]; label: string }) {
+  const list = diagnostics ?? [];
+  if (list.length === 0) {
+    return (
+      <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold text-emerald-300">
+        <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <span>{label}: red sana — sin anomalías ni duplicidades detectadas.</span>
+      </div>
+    );
+  }
+  const critCount = list.filter((d) => d.severity === 'CRITICAL').length;
+  const warnCount = list.filter((d) => d.severity === 'WARNING').length;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold uppercase tracking-wide">
+        <span className="text-slate-300">{label} · Diagnóstico automático:</span>
+        {critCount > 0 && (
+          <span className="rounded bg-rose-600 px-2 py-0.5 text-[10px] text-white">
+            {critCount} crítico{critCount > 1 ? 's' : ''}
+          </span>
+        )}
+        {warnCount > 0 && (
+          <span className="rounded bg-amber-500 px-2 py-0.5 text-[10px] text-slate-950">
+            {warnCount} aviso{warnCount > 1 ? 's' : ''}
+          </span>
+        )}
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+        {list.map((d, idx) => {
+          const isCrit = d.severity === 'CRITICAL';
+          const isWarn = d.severity === 'WARNING';
+          return (
+            <div
+              key={`${d.code}-${idx}`}
+              className={`rounded-xl border p-3 space-y-1 text-xs ${
+                isCrit
+                  ? 'border-rose-500 bg-rose-950/35'
+                  : isWarn
+                    ? 'border-amber-500/50 bg-amber-950/25'
+                    : 'border-sky-500/35 bg-sky-500/10'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="font-extrabold flex items-center gap-1.5 text-white">
+                  {isCrit ? (
+                    <ShieldAlert className="h-4 w-4 text-rose-400 shrink-0" />
+                  ) : isWarn ? (
+                    <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+                  ) : (
+                    <Info className="h-4 w-4 text-sky-400 shrink-0" />
+                  )}
+                  <span>{d.title}</span>
+                </div>
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[9px] font-black uppercase shrink-0 ${
+                    isCrit
+                      ? 'bg-rose-600 text-white'
+                      : isWarn
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'bg-sky-500 text-slate-950'
+                  }`}
+                >
+                  {d.severity}
+                </span>
+              </div>
+              <div className="text-slate-200">{d.detail}</div>
+              <div className="text-[11px] text-slate-400">
+                <b className="text-slate-300">Qué revisar:</b> {d.recommendation}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 type ScannerMode = 'ip' | 'profinet' | 'ethercat';
 
@@ -472,6 +550,28 @@ export function NetworkScannerPanel({ projectId, adapters, onDeviceAdded }: Netw
                 </div>
               </div>
 
+              <DiagnosticsBanner diagnostics={ipResult.diagnostics} label="IP Scanner" />
+
+              {ipResult.missing_project_devices && ipResult.missing_project_devices.length > 0 && (
+                <div className="rounded-xl border border-rose-500/50 bg-rose-950/20 px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-extrabold uppercase text-rose-300">Ausentes del proyecto:</span>
+                  {ipResult.missing_project_devices.slice(0, 12).map((m) => (
+                    <span
+                      key={m.ip}
+                      className="rounded border border-rose-500/40 bg-rose-950/40 px-2 py-0.5 font-mono-ind text-[11px] font-bold text-rose-200"
+                      title={m.name}
+                    >
+                      {m.tag} · {m.ip}
+                    </span>
+                  ))}
+                  {ipResult.missing_project_devices.length > 12 && (
+                    <span className="text-rose-300 font-bold">
+                      +{ipResult.missing_project_devices.length - 12} más
+                    </span>
+                  )}
+                </div>
+              )}
+
               <div className="rounded-2xl border border-slate-800 bg-slate-900 overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-950 text-slate-400 uppercase text-[10px]">
@@ -482,19 +582,28 @@ export function NetworkScannerPanel({ projectId, adapters, onDeviceAdded }: Netw
                       <th className="px-3.5 py-2.5">Fabricante (OUI)</th>
                       <th className="px-3.5 py-2.5">Puertos industriales</th>
                       <th className="px-3.5 py-2.5">Tipo sugerido</th>
+                      <th className="px-3.5 py-2.5">Anomalías</th>
                       <th className="px-3.5 py-2.5 text-right">Acción</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800">
-                    {ipHostsFiltered.map((h) => (
-                      <tr key={h.ip} className="hover:bg-slate-800/40">
+                    {ipHostsFiltered.map((h) => {
+                      const hasAnom = Boolean(h.anomalies && h.anomalies.length > 0);
+                      return (
+                      <tr key={h.ip} className={hasAnom ? 'bg-rose-950/20' : 'hover:bg-slate-800/40'}>
                         <td className="px-3.5 py-2.5 font-mono-ind font-bold text-sky-300 whitespace-nowrap">
                           <span className="inline-flex items-center gap-2">
-                            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
+                            <span
+                              className={`h-2.5 w-2.5 rounded-full ${
+                                hasAnom
+                                  ? 'bg-amber-400 shadow-[0_0_6px_#fbbf24]'
+                                  : 'bg-emerald-400 shadow-[0_0_6px_#34d399]'
+                              }`}
+                            />
                             {h.ip}
                           </span>
                         </td>
-                        <td className="px-3.5 py-2.5 font-mono-ind text-slate-300 whitespace-nowrap">
+                        <td className={`px-3.5 py-2.5 font-mono-ind whitespace-nowrap ${h.latency_ms !== null && h.latency_ms > 25 ? 'text-amber-300 font-bold' : 'text-slate-300'}`}>
                           {h.latency_ms !== null ? `${h.latency_ms} ms` : '-'}
                         </td>
                         <td className="px-3.5 py-2.5 font-mono-ind text-slate-300 whitespace-nowrap">
@@ -524,6 +633,28 @@ export function NetworkScannerPanel({ projectId, adapters, onDeviceAdded }: Netw
                             {CAT_LABEL[h.category] || h.category}
                           </span>
                         </td>
+                        <td className="px-3.5 py-2.5">
+                          {hasAnom ? (
+                            <div className="flex flex-wrap gap-1">
+                              {(h.anomalies ?? []).map((a, i) => (
+                                <span
+                                  key={i}
+                                  className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold ${
+                                    a.includes('DUPLICADA') || a.includes('CRÍTICA')
+                                      ? 'bg-rose-600 text-white'
+                                      : 'bg-amber-500 text-slate-950'
+                                  }`}
+                                >
+                                  {a}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                              OK
+                            </span>
+                          )}
+                        </td>
                         <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
                           {h.in_project ? (
                             <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
@@ -541,7 +672,8 @@ export function NetworkScannerPanel({ projectId, adapters, onDeviceAdded }: Netw
                           )}
                         </td>
                       </tr>
-                    ))}
+                    );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -613,18 +745,7 @@ export function NetworkScannerPanel({ projectId, adapters, onDeviceAdded }: Netw
                 </div>
               </div>
 
-              {pnResult.issues.length > 0 && (
-                <div className="rounded-xl border border-rose-500 bg-rose-950/35 p-3.5 space-y-1.5">
-                  <div className="text-xs font-extrabold uppercase tracking-wide text-rose-300 flex items-center gap-1.5">
-                    <ShieldAlert className="h-4 w-4" /> Anomalías PROFINET detectadas
-                  </div>
-                  <ul className="list-disc list-inside text-xs text-rose-200 space-y-0.5">
-                    {pnResult.issues.map((issue, idx) => (
-                      <li key={idx}>{issue}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              <DiagnosticsBanner diagnostics={pnResult.diagnostics} label="PROFINET DCP" />
 
               <div className="rounded-2xl border border-slate-800 bg-slate-900 overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -805,6 +926,8 @@ export function NetworkScannerPanel({ projectId, adapters, onDeviceAdded }: Netw
                   </div>
                 </div>
               </div>
+
+              <DiagnosticsBanner diagnostics={ecatResult.diagnostics} label="EtherCAT" />
 
               {/* Visual Daisy-Chain Topology */}
               <section className="rounded-2xl border border-slate-800 bg-slate-900 p-4 space-y-3">

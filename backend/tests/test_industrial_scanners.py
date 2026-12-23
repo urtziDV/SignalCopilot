@@ -8,7 +8,10 @@ from httpx import ASGITransport, AsyncClient
 from app.services.industrial_scanners import (
     ECAT_ETHERTYPE,
     PN_ETHERTYPE,
+    annotate_ethercat_issues,
+    annotate_ip_scan_issues,
     annotate_profinet_anomalies,
+    annotate_profinet_diagnostics,
     build_dcp_flash_led_frame,
     build_dcp_identify_all_frame,
     build_ecat_datagram,
@@ -16,6 +19,7 @@ from app.services.industrial_scanners import (
     decode_dl_status,
     decode_rx_errors,
     infer_device_type,
+    is_valid_profinet_name,
     lookup_oui_vendor,
     parse_dcp_identify_response,
     parse_ecat_datagram,
@@ -131,6 +135,84 @@ def test_ethercat_builders_and_decoders():
     rx = decode_rx_errors(bytes([0, 0, 3, 14, 0, 0, 0, 0]))
     assert rx[1]["invalid_frames"] == 3
     assert rx[1]["rx_errors"] == 14
+
+
+def test_ip_scan_diagnostics():
+    hosts = [
+        {"ip": "192.168.0.1", "latency_ms": 1.2, "mac": "28:63:36:10:00:01", "open_ports": [80], "category": "plc", "in_project": True},
+        {"ip": "192.168.0.10", "latency_ms": 95.0, "mac": "00:0E:8C:AA:00:01", "open_ports": [80], "category": "vfd", "in_project": False},
+        {"ip": "192.168.0.11", "latency_ms": None, "mac": "00:0E:8C:AA:00:01", "open_ports": [], "category": "other", "in_project": False},
+    ]
+    diags, missing = annotate_ip_scan_issues(
+        hosts,
+        scanned_ips={"192.168.0.1", "192.168.0.10", "192.168.0.11", "192.168.0.50"},
+        project_devices=[
+            {"ip": "192.168.0.1", "tag": "PLC", "name": "CPU", "category": "plc"},
+            {"ip": "192.168.0.50", "tag": "VFD1", "name": "Variador", "category": "vfd"},
+        ],
+    )
+    codes = {d["code"] for d in diags}
+    assert "DUP_MAC" in codes
+    assert "HIGH_LATENCY_CRIT" in codes
+    assert "ICMP_BLOCKED_ARP_ONLY" in codes
+    assert "PLC_PORTS_CLOSED" in codes
+    assert "MISSING_PROJECT_DEVICES" in codes
+    assert "UNDOCUMENTED_HOSTS" in codes
+    assert len(missing) == 1 and missing[0]["ip"] == "192.168.0.50"
+
+
+def test_profinet_extended_diagnostics():
+    assert is_valid_profinet_name("et200sp-armario-a1.linea1") is True
+    assert is_valid_profinet_name("Bad_Name") is False
+    assert is_valid_profinet_name("-bad-start") is False
+
+    devs = [
+        {"mac": "01", "ip": "192.168.0.1", "netmask": "255.255.255.0", "name_of_station": "plc-1", "role": "IO-Controller"},
+        {"mac": "02", "ip": "192.168.0.10", "netmask": "255.255.0.0", "name_of_station": "Bad_Drive", "role": "IO-Device"},
+        {"mac": "03", "ip": "192.168.0.10", "netmask": "255.255.255.0", "name_of_station": "plc-2", "role": "IO-Controller"},
+    ]
+    _, diags = annotate_profinet_diagnostics(devs)
+    codes = {d["code"] for d in diags}
+    assert "PN_DUP_IP" in codes
+    assert "PN_INVALID_NAME" in codes
+    assert "PN_SUBNET_MISMATCH" in codes
+    assert "PN_MULTI_CONTROLLER" in codes
+
+
+def test_ethercat_extended_diagnostics():
+    slaves = [
+        {
+            "position": 0,
+            "station_addr": "0x03E9",
+            "name": "Coupler",
+            "al_state": "OP",
+            "al_error_flag": False,
+            "al_status_code": "0x0000",
+            "al_status_text": "OK",
+            "dl_ports": [{"port": 0, "link": False, "comm": False}],
+            "rx_errors": [{"port": 0, "invalid_frames": 0, "rx_errors": 0}],
+            "total_rx_errors": 0,
+        },
+        {
+            "position": 1,
+            "station_addr": "0x03E9",
+            "name": "Servo",
+            "al_state": "SAFE-OP",
+            "al_error_flag": True,
+            "al_status_code": "0x001B",
+            "al_status_text": "Watchdog",
+            "dl_ports": [{"port": 0, "link": True, "comm": False}],
+            "rx_errors": [{"port": 1, "invalid_frames": 3, "rx_errors": 12}],
+            "total_rx_errors": 15,
+        },
+    ]
+    diags = annotate_ethercat_issues(slaves)
+    codes = {d["code"] for d in diags}
+    assert "ECAT_DUP_STATION_ADDR" in codes
+    assert "ECAT_AL_FAULT" in codes
+    assert "ECAT_RX_CRC_ERRORS" in codes
+    assert "ECAT_LINK_DOWN" in codes
+    assert "ECAT_LINK_NO_COMM" in codes
 
 
 @pytest.mark.asyncio

@@ -271,6 +271,11 @@ async def run_ip_scan(
     await _ensure_project(db, project_id)
     devices = await _list_devices(db, project_id)
     existing_ips = {d.ip_address.strip() for d in devices if d.ip_address}
+    project_devices = [
+        {"ip": d.ip_address.strip(), "tag": d.tag, "name": d.name, "category": d.category}
+        for d in devices
+        if d.ip_address
+    ]
     try:
         return await scan_ip_subnet(
             payload.target,
@@ -278,6 +283,7 @@ async def run_ip_scan(
             timeout_ms=payload.timeout_ms,
             simulate=payload.simulate,
             existing_ips=existing_ips,
+            project_devices=project_devices,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

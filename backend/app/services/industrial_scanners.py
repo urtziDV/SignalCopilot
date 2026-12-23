@@ -161,10 +161,36 @@ _ARP_LINE_RE = re.compile(
     r"(\d{1,3}(?:\.\d{1,3}){3})\s+([0-9a-fA-F]{2}(?:[:-][0-9a-fA-F]{2}){5})"
 )
 _RANGE_RE = re.compile(r"^(\d{1,3}\.\d{1,3}\.\d{1,3})\.(\d{1,3})-(\d{1,3})$")
+_PN_NAME_RE = re.compile(
+    r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$"
+)
 
 PN_MULTICAST_MAC = b"\x01\x0e\xcf\x00\x00\x00"
 PN_ETHERTYPE = 0x8892
 ECAT_ETHERTYPE = 0x88A4
+
+
+def _issue(
+    severity: str,
+    code: str,
+    title: str,
+    detail: str,
+    recommendation: str,
+    affected: list[str] | None = None,
+) -> dict[str, Any]:
+    return {
+        "severity": severity,
+        "code": code,
+        "title": title,
+        "detail": detail,
+        "recommendation": recommendation,
+        "affected": list(affected or []),
+    }
+
+
+def _sort_diagnostics(diagnostics: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    order = {"CRITICAL": 0, "WARNING": 1, "INFO": 2}
+    return sorted(diagnostics, key=lambda d: (order.get(d["severity"], 9), d["code"], d["title"]))
 
 
 # ---------------------------------------------------------------------------
@@ -319,7 +345,7 @@ def _simulated_ip_scan(target: str, existing_ips: set[str]) -> list[dict[str, An
         (10, "00:0E:8C:AA:11:0A", 1.8, [102, 80], "servo", 102, "Servo SINAMICS S200"),
         (15, "00:0C:2A:45:01:15", 2.4, [80, 502], "vfd", 80, "Variador Lenze i550/Motec"),
         (20, "00:14:97:08:77:20", 1.9, [80], "gateway", 80, "Pasarela ASi Bihl+Wiedemann"),
-        (30, "00:02:A2:51:12:30", 2.6, [80], "iolink_master", 80, "Master IO-Link IFM AL1300"),
+        (30, "00:02:A2:51:12:30", 42.5, [80], "iolink_master", 80, "Master IO-Link IFM AL1300"),
         (40, "00:0E:C6:22:91:40", 1.5, [44818, 80], "conveylinx", 44818, "ConveyLinx ERSC"),
         (250, "00:90:E8:77:33:FA", 0.9, [80, 443], "switch", 80, "Switch Industrial Managed"),
     ]
@@ -342,9 +368,191 @@ def _simulated_ip_scan(target: str, existing_ips: set[str]) -> list[dict[str, An
                 "default_tcp_port": def_port,
                 "in_project": ip in existing_ips,
                 "suggested_name": note,
+                "anomalies": [],
             }
         )
     return hosts
+
+
+def annotate_ip_scan_issues(
+    hosts: list[dict[str, Any]],
+    *,
+    scanned_ips: set[str] | None = None,
+    project_devices: list[dict[str, str]] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """Detect common IPv4 / industrial LAN faults on IP scan results."""
+    diagnostics: list[dict[str, Any]] = []
+    proj_devs = project_devices or []
+    proj_by_ip: dict[str, dict[str, str]] = {}
+    for d in proj_devs:
+        ip = (d.get("ip") or "").strip()
+        if ip:
+            proj_by_ip.setdefault(ip, d)
+
+    mac_to_ips: dict[str, list[str]] = {}
+    ip_counts: dict[str, int] = {}
+    for h in hosts:
+        h["anomalies"] = []
+        ip = (h.get("ip") or "").strip()
+        mac = normalize_mac(h.get("mac") or "")
+        if ip:
+            ip_counts[ip] = ip_counts.get(ip, 0) + 1
+        if mac and len(mac) == 17 and mac != "00:00:00:00:00:00":
+            mac_to_ips.setdefault(mac, [])
+            if ip not in mac_to_ips[mac]:
+                mac_to_ips[mac].append(ip)
+
+    # 1. Duplicate MAC (proxy/NAT or misconfigured secondary IP / clone)
+    for mac, ips in sorted(mac_to_ips.items()):
+        if len(ips) > 1:
+            diagnostics.append(
+                _issue(
+                    "CRITICAL",
+                    "DUP_MAC",
+                    f"MAC duplicada en múltiples IPs ({mac})",
+                    f"La dirección MAC {mac} responde con varias IPs: {', '.join(ips)}.",
+                    "Comprueba si hay dos equipos clonados, una interfaz con IP secundaria o un conversor/proxy ARP mal configurado.",
+                    ips,
+                )
+            )
+            for h in hosts:
+                if normalize_mac(h.get("mac") or "") == mac:
+                    h["anomalies"].append("MAC DUPLICADA")
+
+    # 2. Duplicate IP entries
+    for ip, cnt in sorted(ip_counts.items()):
+        if cnt > 1:
+            diagnostics.append(
+                _issue(
+                    "CRITICAL",
+                    "DUP_IP",
+                    f"IP duplicada detectada ({ip})",
+                    f"Se recibieron {cnt} respuestas para la misma IP {ip}.",
+                    "Desconecta el cable de red para aislar los dos equipos y asigna una dirección IP única a cada uno.",
+                    [ip],
+                )
+            )
+            for h in hosts:
+                if h.get("ip") == ip:
+                    h["anomalies"].append("IP DUPLICADA")
+
+    # 3. Per-host latency, ARP-only, and PLC closed ports
+    high_lat_crit: list[str] = []
+    high_lat_warn: list[str] = []
+    arp_only: list[str] = []
+    plc_ports_closed: list[str] = []
+
+    for h in hosts:
+        ip = h.get("ip") or ""
+        lat = h.get("latency_ms")
+        open_ports = set(h.get("open_ports") or [])
+        if lat is not None:
+            if lat > 80.0:
+                h["anomalies"].append(f"LATENCIA CRÍTICA ({lat} ms)")
+                high_lat_crit.append(f"{ip} ({lat} ms)")
+            elif lat > 25.0:
+                h["anomalies"].append(f"LATENCIA ALTA ({lat} ms)")
+                high_lat_warn.append(f"{ip} ({lat} ms)")
+        elif not open_ports:
+            h["anomalies"].append("SOLO ARP / ICMP BLOQUEADO")
+            arp_only.append(ip)
+
+        proj_dev = proj_by_ip.get(ip)
+        is_plc = h.get("category") == "plc" or (proj_dev and proj_dev.get("category") == "plc")
+        if is_plc and not (open_ports & {102, 4840, 44818}):
+            h["anomalies"].append("PUERTOS PLC CERRADOS")
+            plc_ports_closed.append(ip)
+
+    if high_lat_crit:
+        diagnostics.append(
+            _issue(
+                "CRITICAL",
+                "HIGH_LATENCY_CRIT",
+                f"Latencia crítica (>80 ms) en {len(high_lat_crit)} equipo(s)",
+                f"Equipos afectados: {', '.join(high_lat_crit)}.",
+                "Revisa cables RJ45, interferencias EMC, bucles Ethernet, modo dúplex o saturación del switch.",
+                high_lat_crit,
+            )
+        )
+    if high_lat_warn:
+        diagnostics.append(
+            _issue(
+                "WARNING",
+                "HIGH_LATENCY_WARN",
+                f"Latencia elevada (>25 ms) en {len(high_lat_warn)} equipo(s)",
+                f"Equipos afectados: {', '.join(high_lat_warn)}.",
+                "Inspecciona el puerto del switch, la calidad del cableado o si el equipo responde por Wi-Fi/radioenlace.",
+                high_lat_warn,
+            )
+        )
+    if arp_only:
+        diagnostics.append(
+            _issue(
+                "WARNING",
+                "ICMP_BLOCKED_ARP_ONLY",
+                f"{len(arp_only)} equipo(s) solo visibles por ARP (sin ICMP ni puertos TCP)",
+                f"Responden a nivel ARP pero tienen ping y puertos industriales cerrados: {', '.join(arp_only[:8])}.",
+                "Puede haber un firewall activo en el equipo o un registro antiguo en la caché ARP.",
+                arp_only[:12],
+            )
+        )
+    if plc_ports_closed:
+        diagnostics.append(
+            _issue(
+                "WARNING",
+                "PLC_PORTS_CLOSED",
+                f"PLC detectado sin puertos de comunicación abiertos ({len(plc_ports_closed)})",
+                f"Equipos PLC accesibles por red pero con puertos 102/4840/44818 cerrados: {', '.join(plc_ports_closed)}.",
+                "Activa PUT/GET (Siemens S7), el servidor OPC UA (:4840) o EtherNet/IP (:44818) en el proyecto del PLC.",
+                plc_ports_closed,
+            )
+        )
+
+    # 4. Missing project devices inside the scanned subnet
+    alive_ips = {(h.get("ip") or "").strip() for h in hosts}
+    missing_project_devices: list[dict[str, str]] = []
+    if scanned_ips and proj_devs:
+        seen_miss: set[str] = set()
+        for d in proj_devs:
+            ip = (d.get("ip") or "").strip()
+            if ip and ip in scanned_ips and ip not in alive_ips and ip not in seen_miss:
+                seen_miss.add(ip)
+                missing_project_devices.append(
+                    {
+                        "ip": ip,
+                        "tag": d.get("tag") or ip,
+                        "name": d.get("name") or d.get("tag") or ip,
+                        "category": d.get("category") or "other",
+                    }
+                )
+        if missing_project_devices:
+            labels = [f"{m['tag']} ({m['ip']})" for m in missing_project_devices[:10]]
+            diagnostics.append(
+                _issue(
+                    "CRITICAL",
+                    "MISSING_PROJECT_DEVICES",
+                    f"{len(missing_project_devices)} equipo(s) del proyecto no responden en la subred",
+                    f"No contestaron al escaneo: {', '.join(labels)}" + ("…" if len(missing_project_devices) > 10 else "."),
+                    "Verifica alimentación 24 VDC, cable Ethernet, VLAN/subred o si el equipo tiene todavía la IP de fábrica.",
+                    labels,
+                )
+            )
+
+    # 5. Undocumented active hosts
+    unknown_hosts = [h["ip"] for h in hosts if not h.get("in_project")]
+    if unknown_hosts and proj_devs:
+        diagnostics.append(
+            _issue(
+                "INFO",
+                "UNDOCUMENTED_HOSTS",
+                f"{len(unknown_hosts)} equipo(s) activos no registrados en el proyecto",
+                "Se encontraron equipos respondiendo que no figuran en Red / Dispositivos.",
+                "Revisa si corresponden a portátiles de servicio o equipos nuevos y añádelos con '+ Añadir' si deben monitorizarse.",
+                unknown_hosts[:12],
+            )
+        )
+
+    return _sort_diagnostics(diagnostics), missing_project_devices
 
 
 async def scan_ip_subnet(
@@ -354,19 +562,32 @@ async def scan_ip_subnet(
     timeout_ms: int = 800,
     simulate: bool = False,
     existing_ips: set[str] | None = None,
+    project_devices: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     existing = existing_ips or set()
     t0 = time.perf_counter()
 
     if simulate:
         hosts = _simulated_ip_scan(target, existing)
+        try:
+            sim_ip_set = set(parse_ip_range(target))
+        except ValueError:
+            sim_ip_set = set()
+        diagnostics, missing_devs = annotate_ip_scan_issues(
+            hosts,
+            scanned_ips=sim_ip_set,
+            project_devices=project_devices,
+        )
         return {
             "target": target,
             "simulated": True,
             "source_ip": source_ip or "",
-            "scanned_count": len(hosts) if "/" not in target else min(254, len(parse_ip_range(target))),
+            "scanned_count": len(hosts) if "/" not in target else min(254, len(sim_ip_set)),
             "alive_count": len(hosts),
+            "anomaly_count": sum(1 for h in hosts if h.get("anomalies")),
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+            "diagnostics": diagnostics,
+            "missing_project_devices": missing_devs,
             "hosts": hosts,
         }
 
@@ -419,11 +640,16 @@ async def scan_ip_subnet(
             "default_tcp_port": def_port,
             "in_project": ip in existing,
             "suggested_name": f"{vendor} ({ip})" if vendor else ip,
+            "anomalies": [],
         }
 
     hosts = list(await asyncio.gather(*(_probe_host(ip, ms) for ip, ms in alive_map.items())))
-    # Filter out ARP-only ghosts that have neither ping nor open TCP ports? Keep them if MAC exists
     hosts.sort(key=lambda h: ipaddress.IPv4Address(h["ip"]))
+    diagnostics, missing_devs = annotate_ip_scan_issues(
+        hosts,
+        scanned_ips=target_set,
+        project_devices=project_devices,
+    )
 
     return {
         "target": target,
@@ -431,7 +657,10 @@ async def scan_ip_subnet(
         "source_ip": source_ip or "",
         "scanned_count": len(ip_list),
         "alive_count": len(hosts),
+        "anomaly_count": sum(1 for h in hosts if h.get("anomalies")),
         "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+        "diagnostics": diagnostics,
+        "missing_project_devices": missing_devs,
         "hosts": hosts,
     }
 
@@ -553,46 +782,207 @@ def parse_dcp_identify_response(frame: bytes) -> dict[str, Any] | None:
     }
 
 
-def annotate_profinet_anomalies(devices: list[dict[str, Any]]) -> list[str]:
-    """Detect duplicate IP, duplicate NameOfStation, missing IP and missing name."""
+def is_valid_profinet_name(name: str) -> bool:
+    """Validate PROFINET NameOfStation according to IEC 61158 / RFC 1123."""
+    if not name or len(name) > 240:
+        return False
+    return bool(_PN_NAME_RE.match(name))
+
+
+def annotate_profinet_diagnostics(devices: list[dict[str, Any]]) -> tuple[list[str], list[dict[str, Any]]]:
+    """Detect duplicate IP/Name, missing IP/Name, invalid IEC 61158 name, subnet mismatch and controller anomalies."""
     ip_counts: dict[str, int] = {}
     name_counts: dict[str, int] = {}
+    subnet_counts: dict[tuple[str, str], int] = {}
+    controllers: list[dict[str, Any]] = []
+
     for d in devices:
         d["anomalies"] = []
         ip = (d.get("ip") or "").strip()
-        name = (d.get("name_of_station") or "").strip().lower()
+        mask = (d.get("netmask") or "").strip()
+        name = (d.get("name_of_station") or "").strip()
+        role = (d.get("role") or "").lower()
+        if "io-controller" in role:
+            controllers.append(d)
         if ip and ip != "0.0.0.0":
             ip_counts[ip] = ip_counts.get(ip, 0) + 1
+            if mask and mask != "0.0.0.0":
+                try:
+                    net = ipaddress.IPv4Network(f"{ip}/{mask}", strict=False)
+                    sk = (str(net.network_address), mask)
+                    subnet_counts[sk] = subnet_counts.get(sk, 0) + 1
+                except ValueError:
+                    pass
         if name:
-            name_counts[name] = name_counts.get(name, 0) + 1
+            key = name.lower()
+            name_counts[key] = name_counts.get(key, 0) + 1
+
+    # Reference subnet: IO-Controller's subnet if valid, else most frequent subnet
+    ref_subnet: tuple[str, str] | None = None
+    for ctrl in controllers:
+        cip = (ctrl.get("ip") or "").strip()
+        cmask = (ctrl.get("netmask") or "").strip()
+        if cip and cip != "0.0.0.0" and cmask and cmask != "0.0.0.0":
+            try:
+                cnet = ipaddress.IPv4Network(f"{cip}/{cmask}", strict=False)
+                ref_subnet = (str(cnet.network_address), cmask)
+                break
+            except ValueError:
+                pass
+    if ref_subnet is None and subnet_counts:
+        ref_subnet = max(subnet_counts.items(), key=lambda kv: kv[1])[0]
 
     global_issues: list[str] = []
+    diagnostics: list[dict[str, Any]] = []
+    invalid_names: list[str] = []
+    subnet_mismatches: list[str] = []
+
     for d in devices:
         ip = (d.get("ip") or "").strip()
+        mask = (d.get("netmask") or "").strip()
         name = (d.get("name_of_station") or "").strip()
+        mac = d.get("mac") or ""
+
         if not ip or ip == "0.0.0.0":
             d["anomalies"].append("SIN IP (0.0.0.0)")
         elif ip_counts.get(ip, 0) > 1:
             d["anomalies"].append(f"IP DUPLICADA ({ip})")
+
         if not name:
             d["anomalies"].append("SIN NameOfStation")
-        elif name_counts.get(name.lower(), 0) > 1:
-            d["anomalies"].append(f"NOMBRE DUPLICADO ({name})")
+        else:
+            if name_counts.get(name.lower(), 0) > 1:
+                d["anomalies"].append(f"NOMBRE DUPLICADO ({name})")
+            if not is_valid_profinet_name(name):
+                d["anomalies"].append("NOMBRE INVÁLIDO")
+                invalid_names.append(f"{name} ({mac})")
+
+        if ref_subnet and ip and ip != "0.0.0.0" and mask and mask != "0.0.0.0":
+            try:
+                dnet = ipaddress.IPv4Network(f"{ip}/{mask}", strict=False)
+                sk = (str(dnet.network_address), mask)
+                if sk != ref_subnet:
+                    d["anomalies"].append(f"SUBRED/MÁSCARA ({mask})")
+                    subnet_mismatches.append(f"{name or mac} ({ip} / {mask})")
+            except ValueError:
+                d["anomalies"].append("MÁSCARA INVÁLIDA")
+                subnet_mismatches.append(f"{name or mac} ({ip} / {mask})")
 
     for ip, cnt in sorted(ip_counts.items()):
         if cnt > 1:
+            affected = [f"{d.get('name_of_station') or d.get('mac')} ({d.get('mac')})" for d in devices if (d.get("ip") or "").strip() == ip]
             global_issues.append(f"IP duplicada detectada: {ip} ({cnt} equipos)")
+            diagnostics.append(
+                _issue(
+                    "CRITICAL",
+                    "PN_DUP_IP",
+                    f"IP duplicada en PROFINET: {ip} ({cnt} equipos)",
+                    f"Varios equipos comparten la dirección {ip}: {', '.join(affected)}.",
+                    "Reasigna una IP única en TIA Portal / PRONETA para evitar pérdidas cíclicas y fallos BF.",
+                    affected,
+                )
+            )
     for nm, cnt in sorted(name_counts.items()):
         if cnt > 1:
+            affected = [f"{d.get('mac')} ({d.get('ip')})" for d in devices if (d.get("name_of_station") or "").strip().lower() == nm]
             global_issues.append(f"NameOfStation duplicado: {nm} ({cnt} equipos)")
-    missing_ip = sum(1 for d in devices if not d.get("ip") or d.get("ip") == "0.0.0.0")
-    if missing_ip:
-        global_issues.append(f"{missing_ip} equipo(s) sin dirección IP asignada")
-    missing_name = sum(1 for d in devices if not (d.get("name_of_station") or "").strip())
-    if missing_name:
-        global_issues.append(f"{missing_name} equipo(s) sin NameOfStation")
+            diagnostics.append(
+                _issue(
+                    "CRITICAL",
+                    "PN_DUP_NAME",
+                    f"NameOfStation duplicado: '{nm}' ({cnt} equipos)",
+                    f"Dos o más dispositivos PROFINET usan el mismo nombre de estación: {', '.join(affected)}.",
+                    "Usa 'Parpadear LED' para identificar cada equipo físico y asigna un NameOfStation único.",
+                    affected,
+                )
+            )
 
-    return global_issues
+    missing_ip_list = [f"{d.get('name_of_station') or d.get('mac')} ({d.get('mac')})" for d in devices if not d.get("ip") or d.get("ip") == "0.0.0.0"]
+    if missing_ip_list:
+        global_issues.append(f"{len(missing_ip_list)} equipo(s) sin dirección IP asignada")
+        diagnostics.append(
+            _issue(
+                "WARNING",
+                "PN_NO_IP",
+                f"{len(missing_ip_list)} equipo(s) sin IP asignada (0.0.0.0)",
+                "Dispositivos detectados por Layer-2 todavía en estado de fábrica o sin parametrizar.",
+                "Comprueba que el IO-Controller les asigne IP por NameOfStation o configúralos en TIA Portal.",
+                missing_ip_list,
+            )
+        )
+
+    missing_name_list = [f"{d.get('device_type') or 'Equipo'} ({d.get('mac')})" for d in devices if not (d.get("name_of_station") or "").strip()]
+    if missing_name_list:
+        global_issues.append(f"{len(missing_name_list)} equipo(s) sin NameOfStation")
+        diagnostics.append(
+            _issue(
+                "CRITICAL",
+                "PN_NO_NAME",
+                f"{len(missing_name_list)} equipo(s) sin NameOfStation",
+                "Un equipo sin nombre PROFINET no puede ser direccionado ni puesto en intercambio cíclico por el PLC.",
+                "Pulsa 'Parpadear LED' para localizarlo físicamente y asígnale su NameOfStation desde TIA Portal / PRONETA.",
+                missing_name_list,
+            )
+        )
+
+    if invalid_names:
+        global_issues.append(f"{len(invalid_names)} NameOfStation inválido(s) según IEC 61158")
+        diagnostics.append(
+            _issue(
+                "WARNING",
+                "PN_INVALID_NAME",
+                f"{len(invalid_names)} NameOfStation inválido(s) (mayúsculas, '_' o caracteres no permitidos)",
+                f"Equipos con nombre no válido DNS/PROFINET: {', '.join(invalid_names)}.",
+                "Usa únicamente minúsculas (a-z), números (0-9), guiones (-) y puntos (.) sin guión al inicio o final.",
+                invalid_names,
+            )
+        )
+
+    if subnet_mismatches and ref_subnet:
+        global_issues.append(f"{len(subnet_mismatches)} equipo(s) con subred o máscara distinta a {ref_subnet[0]} / {ref_subnet[1]}")
+        diagnostics.append(
+            _issue(
+                "CRITICAL",
+                "PN_SUBNET_MISMATCH",
+                f"Subred o máscara incoherente ({len(subnet_mismatches)} equipo(s))",
+                f"No coinciden con la red de referencia ({ref_subnet[0]} / {ref_subnet[1]}): {', '.join(subnet_mismatches)}.",
+                "Unifica la máscara de subred (ej. 255.255.255.0) y la red IP con el IO-Controller.",
+                subnet_mismatches,
+            )
+        )
+
+    if len(devices) > 0 and len(controllers) == 0:
+        global_issues.append("No se detectó ningún IO-Controller (PLC) en la red PROFINET")
+        diagnostics.append(
+            _issue(
+                "WARNING",
+                "PN_NO_CONTROLLER",
+                "No se detectó ningún IO-Controller (PLC)",
+                "Hay dispositivos PROFINET visibles pero ningún PLC se identificó con rol IO-Controller.",
+                "Comprueba que el PLC esté encendido, conectado al mismo switch y con PROFINET habilitado.",
+            )
+        )
+    elif len(controllers) > 1:
+        cnames = [f"{c.get('name_of_station') or c.get('mac')} ({c.get('ip')})" for c in controllers]
+        global_issues.append(f"Múltiples IO-Controllers detectados ({len(controllers)})")
+        diagnostics.append(
+            _issue(
+                "WARNING",
+                "PN_MULTI_CONTROLLER",
+                f"Múltiples IO-Controllers detectados ({len(controllers)})",
+                f"Varias CPUs responden en la misma VLAN: {', '.join(cnames)}.",
+                "Asegúrate de que no haya conflictos de asignación de dispositivos o cruces de redes entre máquinas.",
+                cnames,
+            )
+        )
+
+    return global_issues, _sort_diagnostics(diagnostics)
+
+
+def annotate_profinet_anomalies(devices: list[dict[str, Any]]) -> list[str]:
+    """Backward-compatible wrapper returning flat Spanish issue strings."""
+    issues, _ = annotate_profinet_diagnostics(devices)
+    return issues
 
 
 def _simulated_profinet_devices() -> list[dict[str, Any]]:
@@ -667,7 +1057,7 @@ def _simulated_profinet_devices() -> list[dict[str, Any]]:
             "name_of_station": "vfd-401a1",
             "device_type": "Lenze i550 motec PN",
             "ip": "192.168.0.30",  # Intentional duplicate IP anomaly in simulation
-            "netmask": "255.255.255.0",
+            "netmask": "255.255.0.0",  # Intentional netmask mismatch in simulation
             "gateway": "0.0.0.0",
             "vendor_id": "0x007E",
             "device_id": "0x0212",
@@ -703,7 +1093,7 @@ async def scan_profinet_dcp(
 
     if simulate:
         devices = _simulated_profinet_devices()
-        issues = annotate_profinet_anomalies(devices)
+        issues, diagnostics = annotate_profinet_diagnostics(devices)
         for d in devices:
             d["in_project"] = bool(d.get("ip")) and d["ip"] in existing
         return {
@@ -713,6 +1103,7 @@ async def scan_profinet_dcp(
             "device_count": len(devices),
             "anomaly_count": sum(1 for d in devices if d["anomalies"]),
             "issues": issues,
+            "diagnostics": diagnostics,
             "devices": devices,
         }
 
@@ -736,7 +1127,7 @@ async def scan_profinet_dcp(
 
     devices = list(by_mac.values())
     devices.sort(key=lambda d: (d.get("ip") or "255.255.255.255", d.get("name_of_station") or "", d["mac"]))
-    issues = annotate_profinet_anomalies(devices)
+    issues, diagnostics = annotate_profinet_diagnostics(devices)
 
     return {
         "simulated": False,
@@ -745,6 +1136,7 @@ async def scan_profinet_dcp(
         "device_count": len(devices),
         "anomaly_count": sum(1 for d in devices if d["anomalies"]),
         "issues": issues,
+        "diagnostics": diagnostics,
         "devices": devices,
     }
 
@@ -1092,6 +1484,136 @@ def _scan_ethercat_sync(pcap_name: str, local_mac: str) -> list[dict[str, Any]]:
     return slaves
 
 
+def annotate_ethercat_issues(slaves: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Detect EtherCAT bus faults: non-OP slaves, AL error flags, RX/CRC errors, link loss and duplicate station addresses."""
+    diagnostics: list[dict[str, Any]] = []
+    if not slaves:
+        diagnostics.append(
+            _issue(
+                "WARNING",
+                "ECAT_NO_SLAVES",
+                "No se detectaron esclavos EtherCAT en el bus",
+                "La trama BRD (0x88A4) no recibió incremento de Working Counter (WKC=0).",
+                "Verifica que el cable esté conectado al puerto IN (P0) del primer esclavo, alimentación 24 VDC y que no haya un master bloqueando el bus.",
+            )
+        )
+        return diagnostics
+
+    addr_counts: dict[str, int] = {}
+    for s in slaves:
+        s["anomalies"] = []
+        st_addr = (s.get("station_addr") or "").upper()
+        if st_addr and st_addr != "0X0000":
+            addr_counts[st_addr] = addr_counts.get(st_addr, 0) + 1
+
+    # Duplicate station addresses
+    for addr, cnt in sorted(addr_counts.items()):
+        if cnt > 1:
+            affected = [f"#{s['position']} {s['name']}" for s in slaves if (s.get("station_addr") or "").upper() == addr]
+            diagnostics.append(
+                _issue(
+                    "CRITICAL",
+                    "ECAT_DUP_STATION_ADDR",
+                    f"Dirección de estación EtherCAT duplicada: {addr} ({cnt} esclavos)",
+                    f"Varios esclavos comparten la dirección configurada {addr}: {', '.join(affected)}.",
+                    "Reescanea y reasigna direcciones de estación desde Sysmac Studio / TwinCAT.",
+                    affected,
+                )
+            )
+            for s in slaves:
+                if (s.get("station_addr") or "").upper() == addr:
+                    s["anomalies"].append(f"DIR DUPLICADA ({addr})")
+
+    for s in slaves:
+        label = f"#{s['position']} {s['name']}"
+        st_addr = (s.get("station_addr") or "").upper()
+        if st_addr == "0X0000":
+            s["anomalies"].append("SIN DIR. ESTACIÓN (0x0000)")
+            diagnostics.append(
+                _issue(
+                    "WARNING",
+                    "ECAT_NO_STATION_ADDR",
+                    f"Esclavo sin dirección de estación configurada: {label}",
+                    "El registro 0x0010 está en 0x0000 (no inicializado por el maestro).",
+                    "Ejecuta el arranque del bus desde el maestro EtherCAT o revisa la configuración PDO/ESI.",
+                    [label],
+                )
+            )
+
+        al_state = s.get("al_state") or ""
+        al_code = s.get("al_status_code") or "0x0000"
+        al_text = s.get("al_status_text") or ""
+        if al_state != "OP" or s.get("al_error_flag"):
+            s["anomalies"].append(f"{al_state} ({al_code})" if al_code != "0x0000" else al_state)
+            rec = "Revisa la configuración ESI/PDO y los diagnósticos del maestro EtherCAT."
+            if al_code.upper() == "0X001B":
+                rec = "Watchdog de SyncManager expirado: revisa tiempo de ciclo, pérdida de tramas por cableado/EMC o carga del maestro."
+            elif al_code.upper() in ("0X0017", "0X001C", "0X001D", "0X001E"):
+                rec = "Configuración SyncManager inválida: verifica el mapeo PDO/revisión del archivo ESI en el maestro."
+            elif al_code.upper() in ("0X0027", "0X0029", "0X002A", "0X002B"):
+                rec = "Problema de reloj distribuido (DC): revisa jitter, tiempo de ciclo y conectividad sin pérdidas en el tramo previo."
+            diagnostics.append(
+                _issue(
+                    "CRITICAL",
+                    "ECAT_AL_FAULT",
+                    f"Esclavo {label} en estado {al_state}" + (" [ERROR AL]" if s.get("al_error_flag") else ""),
+                    f"Código AL {al_code}: {al_text}.",
+                    rec,
+                    [label],
+                )
+            )
+
+        rx_total = int(s.get("total_rx_errors") or 0)
+        if rx_total > 0:
+            bad_ports = [
+                f"P{e['port']} ({e['invalid_frames']} inv / {e['rx_errors']} crc)"
+                for e in (s.get("rx_errors") or [])
+                if e.get("invalid_frames", 0) > 0 or e.get("rx_errors", 0) > 0
+            ]
+            sev = "CRITICAL" if rx_total >= 10 else "WARNING"
+            s["anomalies"].append(f"{rx_total} ERR RX/CRC")
+            diagnostics.append(
+                _issue(
+                    sev,
+                    "ECAT_RX_CRC_ERRORS",
+                    f"Errores RX/CRC en {label}: {rx_total} acumulado(s)",
+                    f"Puertos afectados: {', '.join(bad_ports)}.",
+                    "Inspecciona el latiguillo Ethernet Cat5e/Cat6, apantallamiento EMC y conectores RJ45 en ese puerto (y en el esclavo adyacente).",
+                    bad_ports,
+                )
+            )
+
+        dl_ports = s.get("dl_ports") or []
+        p0 = next((p for p in dl_ports if p.get("port") == 0), None)
+        if p0 and not p0.get("link"):
+            s["anomalies"].append("P0 SIN LINK")
+            diagnostics.append(
+                _issue(
+                    "CRITICAL",
+                    "ECAT_LINK_DOWN",
+                    f"Enlace de entrada P0 caído en {label}",
+                    "El puerto IN (P0) no reporta enlace físico.",
+                    "Comprueba el cable conectado al puerto IN y el puerto OUT del esclavo anterior.",
+                    [label],
+                )
+            )
+        for p in dl_ports:
+            if p.get("link") and not p.get("comm"):
+                s["anomalies"].append(f"P{p['port']} LINK SIN COMM")
+                diagnostics.append(
+                    _issue(
+                        "CRITICAL",
+                        "ECAT_LINK_NO_COMM",
+                        f"Puerto P{p['port']} de {label} con enlace físico pero sin comunicación",
+                        "El PHY detecta portadora pero la trama EtherCAT no cierra por este puerto.",
+                        "Revisa el cableado, posible cruce o fallo en el puerto RJ45.",
+                        [label],
+                    )
+                )
+
+    return _sort_diagnostics(diagnostics)
+
+
 async def scan_ethercat_bus(
     *,
     source_ip: str | None = None,
@@ -1101,7 +1623,8 @@ async def scan_ethercat_bus(
 
     if simulate:
         slaves = _simulated_ethercat_slaves()
-        error_slaves = sum(1 for s in slaves if s["al_error_flag"] or s["al_state"] != "OP" or s["total_rx_errors"] > 0)
+        diagnostics = annotate_ethercat_issues(slaves)
+        error_slaves = sum(1 for s in slaves if s.get("anomalies"))
         return {
             "simulated": True,
             "interface": "Simulador interno (EtherCAT 0x88A4)",
@@ -1110,6 +1633,7 @@ async def scan_ethercat_bus(
             "op_count": sum(1 for s in slaves if s["al_state"] == "OP"),
             "error_count": error_slaves,
             "total_rx_errors": sum(s["total_rx_errors"] for s in slaves),
+            "diagnostics": diagnostics,
             "slaves": slaves,
         }
 
@@ -1122,7 +1646,8 @@ async def scan_ethercat_bus(
         raise RuntimeError("No se encontró ninguna interfaz de red válida para Npcap.")
 
     slaves = await asyncio.to_thread(_scan_ethercat_sync, pcap_name, local_mac)
-    error_slaves = sum(1 for s in slaves if s["al_error_flag"] or s["al_state"] != "OP" or s["total_rx_errors"] > 0)
+    diagnostics = annotate_ethercat_issues(slaves)
+    error_slaves = sum(1 for s in slaves if s.get("anomalies"))
     return {
         "simulated": False,
         "interface": pcap_name,
@@ -1131,5 +1656,6 @@ async def scan_ethercat_bus(
         "op_count": sum(1 for s in slaves if s["al_state"] == "OP"),
         "error_count": error_slaves,
         "total_rx_errors": sum(s["total_rx_errors"] for s in slaves),
+        "diagnostics": diagnostics,
         "slaves": slaves,
     }

@@ -752,6 +752,22 @@ export interface NetworkCapabilities {
   }>;
 }
 
+export interface NetworkDiagnosticIssue {
+  severity: 'CRITICAL' | 'WARNING' | 'INFO';
+  code: string;
+  title: string;
+  detail: string;
+  recommendation: string;
+  affected: string[];
+}
+
+export interface MissingProjectDevice {
+  ip: string;
+  tag: string;
+  name: string;
+  category: DeviceCategory;
+}
+
 export interface IpScanHost {
   ip: string;
   alive: boolean;
@@ -764,6 +780,7 @@ export interface IpScanHost {
   default_tcp_port: number | null;
   in_project: boolean;
   suggested_name: string;
+  anomalies?: string[];
 }
 
 export interface IpScanResponse {
@@ -772,7 +789,10 @@ export interface IpScanResponse {
   source_ip: string;
   scanned_count: number;
   alive_count: number;
+  anomaly_count?: number;
   elapsed_ms: number;
+  diagnostics?: NetworkDiagnosticIssue[];
+  missing_project_devices?: MissingProjectDevice[];
   hosts: IpScanHost[];
 }
 
@@ -798,6 +818,7 @@ export interface ProfinetScanResponse {
   device_count: number;
   anomaly_count: number;
   issues: string[];
+  diagnostics?: NetworkDiagnosticIssue[];
   devices: ProfinetDevice[];
 }
 
@@ -829,6 +850,7 @@ export interface EthercatSlave {
   dl_ports: EthercatPortLink[];
   rx_errors: EthercatPortError[];
   total_rx_errors: number;
+  anomalies?: string[];
 }
 
 export interface EthercatScanResponse {
@@ -839,5 +861,6 @@ export interface EthercatScanResponse {
   op_count: number;
   error_count: number;
   total_rx_errors: number;
+  diagnostics?: NetworkDiagnosticIssue[];
   slaves: EthercatSlave[];
 }
