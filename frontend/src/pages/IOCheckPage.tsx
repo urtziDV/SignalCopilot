@@ -15,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { ExpectedSignalPicker } from '../components/common/ExpectedSignalPicker';
 import { BusBadge, NormalStateBadge, StatusBadge } from '../components/common/StatusBadge';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
 import type { BusType, CheckStatus, Signal } from '../types';
@@ -286,18 +287,11 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
               <Cable className="h-4 w-4" />
               Señal esperada (detector cruces):
             </div>
-            <select
-              value={expectedDiId ?? ''}
-              onChange={(e) => setExpectedDiId(e.target.value ? Number(e.target.value) : null)}
-              className="flex-1 min-w-[220px] min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100"
-            >
-              <option value="">— Modo libre (mostrar cualquier señal que cambie) —</option>
-              {diSignals.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.tag} ({s.address}) · {s.cabinet || '-'}/{s.channel || '-'} [{s.check_status}]
-                </option>
-              ))}
-            </select>
+            <ExpectedSignalPicker
+              signals={diSignals}
+              value={expectedDiId}
+              onChange={setExpectedDiId}
+            />
             <button
               onClick={() => setMockDrawerOpen(true)}
               className="min-h-[42px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-bold hover:bg-amber-500/20"
