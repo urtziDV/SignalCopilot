@@ -187,6 +187,12 @@ export function TopologyPanel() {
     if (!activeProjectId) return;
     setResult(null);
     api
+      .getTopologyLatest(activeProjectId)
+      .then((res) => {
+        if (res.snapshot) setResult(res.snapshot);
+      })
+      .catch(() => undefined);
+    api
       .listNetworkDevices(activeProjectId)
       .then((res) => {
         const switches = res.devices

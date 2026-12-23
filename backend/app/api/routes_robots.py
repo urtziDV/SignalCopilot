@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
@@ -110,6 +111,39 @@ async def _get_robot(db: AsyncSession, robot_id: int) -> RobotAsset:
 @router.get("/robots/templates")
 async def robot_templates() -> dict[str, Any]:
     return {"templates": get_templates()}
+
+
+_SAMPLE_BACKUP_DIR = Path(__file__).resolve().parents[2] / "samples" / "robots"
+_SAMPLE_BACKUPS = [
+    ("abb", "abb", "ABB · EIO.cfg", "abb_eio_example.cfg"),
+    ("kuka", "kuka", "KUKA · config.dat", "kuka_config_example.dat"),
+    ("fanuc", "fanuc", "Fanuc · I/O .ls", "fanuc_io_example.ls"),
+    ("kawasaki", "kawasaki", "Kawasaki · varini .as", "kawasaki_varini_example.as"),
+]
+
+
+@router.get("/robots/sample-backups")
+async def robot_sample_backups() -> dict[str, Any]:
+    """Example backups bundled with the app, used by the demo/import preview buttons."""
+    samples: list[dict[str, Any]] = []
+    for sample_id, brand, label, filename in _SAMPLE_BACKUPS:
+        path = _SAMPLE_BACKUP_DIR / filename
+        if not path.is_file():
+            continue
+        try:
+            content = path.read_text(encoding="utf-8", errors="replace")
+        except Exception:
+            continue
+        samples.append(
+            {
+                "id": sample_id,
+                "brand": brand,
+                "label": label,
+                "filename": filename,
+                "content": content,
+            }
+        )
+    return {"samples": samples}
 
 
 @router.get("/projects/{project_id}/robots")

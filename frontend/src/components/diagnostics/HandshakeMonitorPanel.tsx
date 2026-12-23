@@ -56,7 +56,8 @@ function statusStyle(status: HandshakeStatus): string {
 
 export function HandshakeMonitorPanel() {
   const { t } = useI18n();
-  const { activeProjectId, signals } = useProjectStore();
+  const { activeProjectId, signals, projects } = useProjectStore();
+  const activeProject = projects.find((p) => p.id === activeProjectId);
   const { readings } = useLiveStore();
   const { showToast } = useUiStore();
   const [watchIds, setWatchIds] = useState<number[]>([]);
@@ -65,6 +66,7 @@ export function HandshakeMonitorPanel() {
   const [running, setRunning] = useState(false);
   const [events, setEvents] = useState<HandshakeEvent[]>([]);
   const [progress, setProgress] = useState({ expected: 0, lastStepAt: 0, startedAt: 0 });
+  const demoInitRef = useRef<number | null>(null);
   const monitorRef = useRef({
     prev: {} as Record<number, boolean | null | undefined>,
     expected: 0,
@@ -88,6 +90,19 @@ export function HandshakeMonitorPanel() {
       setPendingId(null);
     }
   }, [activeProjectId]);
+
+  useEffect(() => {
+    if (!activeProjectId || !activeProject) return;
+    if (demoInitRef.current === activeProjectId) return;
+    if (!activeProject.name.toLowerCase().includes('demo')) return;
+    const byTag = new Map(signals.map((s) => [s.tag, s.id]));
+    const tags = ['DO_Robot_Enable', 'DI_Robot_Ready', 'DO_Robot_Start', 'DI_Robot_CycleDone'];
+    const ids = tags.map((tag) => byTag.get(tag)).filter((id): id is number => typeof id === 'number');
+    if (ids.length === tags.length) {
+      setWatchIds((prev) => (prev.length > 0 ? prev : ids));
+      demoInitRef.current = activeProjectId;
+    }
+  }, [activeProjectId, activeProject, signals]);
 
   const addWatch = (id: number) => {
     if (!id) return;

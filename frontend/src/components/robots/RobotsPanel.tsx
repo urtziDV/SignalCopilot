@@ -21,6 +21,7 @@ import { useProjectStore, useUiStore } from '../../store/stores';
 import type {
   RobotAsset,
   RobotBackupPreview,
+  RobotBackupSample,
   RobotBrandTemplate,
   RobotLiveResponse,
   RobotVariable,
@@ -145,6 +146,7 @@ export function RobotsPanel() {
   const [newBrand, setNewBrand] = useState('abb');
   const [importing, setImporting] = useState(false);
   const [preview, setPreview] = useState<RobotBackupPreview | null>(null);
+  const [samples, setSamples] = useState<RobotBackupSample[]>([]);
 
   const selected = useMemo(() => robots.find((r) => r.id === selectedId) ?? null, [robots, selectedId]);
   const template = useMemo(
@@ -179,6 +181,10 @@ export function RobotsPanel() {
       .getRobotTemplates()
       .then((res) => setTemplates(res.templates))
       .catch(() => setTemplates([]));
+    api
+      .getRobotBackupSamples()
+      .then((res) => setSamples(res.samples))
+      .catch(() => setSamples([]));
   }, []);
 
   useEffect(() => {
@@ -335,16 +341,13 @@ export function RobotsPanel() {
     }
   };
 
-  const handleBackupFiles = async (fileList: FileList | null) => {
-    if (!activeProjectId || !fileList || fileList.length === 0) return;
+  const applyBackupFiles = async (files: File[], brandHint?: string) => {
+    if (!activeProjectId || files.length === 0) return;
     setImporting(true);
     setPreview(null);
     try {
-      const res = await api.importRobotBackupPreview(
-        activeProjectId,
-        Array.from(fileList),
-        form.brand === 'generic' ? '' : form.brand,
-      );
+      const hint = brandHint ?? (form.brand === 'generic' ? '' : form.brand);
+      const res = await api.importRobotBackupPreview(activeProjectId, files, hint);
       setPreview(res);
       showToast(
         `Backup ${res.brand_label}: ${res.summary.robot_signals} señales (${res.summary.matched} coinciden)`,
@@ -355,6 +358,16 @@ export function RobotsPanel() {
     } finally {
       setImporting(false);
     }
+  };
+
+  const handleBackupFiles = async (fileList: FileList | null) => {
+    if (!fileList) return;
+    await applyBackupFiles(Array.from(fileList));
+  };
+
+  const loadBackupSample = async (sample: RobotBackupSample) => {
+    const file = new File([sample.content], sample.filename, { type: 'text/plain' });
+    await applyBackupFiles([file], sample.brand);
   };
 
   const applyBackup = () => {
@@ -728,6 +741,25 @@ export function RobotsPanel() {
                   />
                 </label>
               </div>
+
+              {samples.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                    Ejemplos demo:
+                  </span>
+                  {samples.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      disabled={importing}
+                      onClick={() => void loadBackupSample(s)}
+                      className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-[10px] font-bold text-slate-300 hover:border-sky-500/50 hover:bg-sky-500/10 hover:text-sky-200 disabled:opacity-40"
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {preview && (
                 <div className="space-y-3">

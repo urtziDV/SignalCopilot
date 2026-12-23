@@ -1,11 +1,24 @@
+import copy
 import json
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Actuator, CheckEvent, DriveAsset, InterlockTree, NetworkDevice, PLCConnection, Project, Signal
+from app.db.models import (
+    Actuator,
+    CheckEvent,
+    DriveAsset,
+    InterlockTree,
+    NetworkDevice,
+    PLCConnection,
+    Project,
+    RobotAsset,
+    Signal,
+    TopologySnapshot,
+)
 from app.drivers.mock_driver import MockPLCDriver
 from app.drivers.registry import registry
+from app.services.network_topology import scan_network_topology
 
 
 DEMO_PROJECT_NAME = "Línea Empaquetado P01 (Demo)"
@@ -438,6 +451,91 @@ DEMO_SIGNALS: list[dict] = [
         "eng_max": 100.0,
         "eng_unit": "%",
     },
+    # --- Robot handshake (PLC <-> robot) ---
+    {
+        "tag": "DO_Robot_Enable",
+        "address": "%Q2.0",
+        "io_type": "DO",
+        "data_type": "BOOL",
+        "description": "Robot handshake: habilitación PLC -> robot",
+        "cabinet": "+A1",
+        "module": "DQ16x24VDC_02",
+        "channel": "CH0",
+        "wire_number": "251",
+        "normal_state": "NO",
+        "plc_vendor": "siemens",
+        "bus_type": "HARDWIRED",
+    },
+    {
+        "tag": "DI_Robot_Ready",
+        "address": "%I2.0",
+        "io_type": "DI",
+        "data_type": "BOOL",
+        "description": "Robot handshake: robot listo -> PLC",
+        "cabinet": "+A1",
+        "module": "DI16x24VDC_02",
+        "channel": "CH0",
+        "wire_number": "151",
+        "normal_state": "NO",
+        "plc_vendor": "siemens",
+        "bus_type": "HARDWIRED",
+    },
+    {
+        "tag": "DO_Robot_Start",
+        "address": "%Q2.1",
+        "io_type": "DO",
+        "data_type": "BOOL",
+        "description": "Robot handshake: marcha ciclo PLC -> robot",
+        "cabinet": "+A1",
+        "module": "DQ16x24VDC_02",
+        "channel": "CH1",
+        "wire_number": "252",
+        "normal_state": "NO",
+        "plc_vendor": "siemens",
+        "bus_type": "HARDWIRED",
+    },
+    {
+        "tag": "DI_Robot_CycleDone",
+        "address": "%I2.1",
+        "io_type": "DI",
+        "data_type": "BOOL",
+        "description": "Robot handshake: ciclo completado robot -> PLC",
+        "cabinet": "+A1",
+        "module": "DI16x24VDC_02",
+        "channel": "CH1",
+        "wire_number": "152",
+        "normal_state": "NO",
+        "plc_vendor": "siemens",
+        "bus_type": "HARDWIRED",
+    },
+    {
+        "tag": "DO_Robot_Reset",
+        "address": "%Q2.2",
+        "io_type": "DO",
+        "data_type": "BOOL",
+        "description": "Robot handshake: reset PLC -> robot",
+        "cabinet": "+A1",
+        "module": "DQ16x24VDC_02",
+        "channel": "CH2",
+        "wire_number": "253",
+        "normal_state": "NO",
+        "plc_vendor": "siemens",
+        "bus_type": "HARDWIRED",
+    },
+    {
+        "tag": "DI_Robot_Error",
+        "address": "%I2.2",
+        "io_type": "DI",
+        "data_type": "BOOL",
+        "description": "Robot handshake: error robot -> PLC",
+        "cabinet": "+A1",
+        "module": "DI16x24VDC_02",
+        "channel": "CH2",
+        "wire_number": "153",
+        "normal_state": "NO",
+        "plc_vendor": "siemens",
+        "bus_type": "HARDWIRED",
+    },
 ]
 
 
@@ -446,16 +544,19 @@ async def seed_demo_project(db: AsyncSession, force_new: bool = False) -> Projec
         existing_res = await db.execute(select(Project).where(Project.name == DEMO_PROJECT_NAME))
         existing = existing_res.scalars().first()
         if existing is not None:
-            rt = await registry.ensure_runtime(existing.id, db)
+            await _ensure_demo_signals(existing.id, db)
             await _ensure_demo_diagnostics(existing.id, db)
             await _ensure_demo_drives(existing.id, db)
             await _ensure_demo_network_devices(existing.id, db)
+            await _ensure_demo_robots(existing.id, db)
+            await _ensure_demo_topology(existing.id, db)
+            rt = await registry.ensure_runtime(existing.id, db)
             await _configure_demo_cylinder(existing.id, db, rt.driver)
             return existing
 
     project = Project(
         name=DEMO_PROJECT_NAME if not force_new else f"{DEMO_PROJECT_NAME} #{int(await _count_projects(db)) + 1}",
-        description="Proyecto demo con E/S cableadas, red AS-Interface (ASi), dispositivos IO-Link, cilindro acoplado y analógicas Siemens/Omron.",
+        description="Proyecto demo con E/S cableadas, red AS-Interface (ASi), IO-Link, cilindro, analógicas Siemens/Omron, robots, topología de red y handshake PLC-robot.",
         customer="Planta Demo Industrial",
         machine_code="EMB-P01",
     )
@@ -484,7 +585,7 @@ async def seed_demo_project(db: AsyncSession, force_new: bool = False) -> Projec
             project_id=project.id,
             signal_id=None,
             event_type="NOTE",
-            message="Proyecto Demo cargado con 24 señales (cableado, ASi y IO-Link), cilindro y árbol de enclavamientos.",
+            message="Proyecto Demo cargado con 30 señales (cableado, ASi, IO-Link y handshake robot), cilindro, árbol de enclavamientos, robots y topología de ejemplo.",
         )
     )
     await db.commit()
@@ -493,9 +594,24 @@ async def seed_demo_project(db: AsyncSession, force_new: bool = False) -> Projec
     await _ensure_demo_diagnostics(project.id, db)
     await _ensure_demo_drives(project.id, db)
     await _ensure_demo_network_devices(project.id, db)
+    await _ensure_demo_robots(project.id, db)
+    await _ensure_demo_topology(project.id, db)
     rt = await registry.ensure_runtime(project.id, db)
     await _configure_demo_cylinder(project.id, db, rt.driver)
     return project
+
+
+async def _ensure_demo_signals(project_id: int, db: AsyncSession) -> None:
+    """Backfill new demo signals when an older demo project is loaded again."""
+    res = await db.execute(select(Signal).where(Signal.project_id == project_id))
+    existing_tags = {s.tag for s in res.scalars().all()}
+    added = False
+    for sig_data in DEMO_SIGNALS:
+        if sig_data["tag"] not in existing_tags:
+            db.add(Signal(project_id=project_id, **sig_data))
+            added = True
+    if added:
+        await db.commit()
 
 
 async def _ensure_demo_diagnostics(project_id: int, db: AsyncSession) -> None:
@@ -766,6 +882,102 @@ async def _ensure_demo_network_devices(project_id: int, db: AsyncSession) -> Non
     ]
     for dev in demo_devices:
         db.add(dev)
+    await db.commit()
+
+
+async def _ensure_demo_robots(project_id: int, db: AsyncSession) -> None:
+    res = await db.execute(select(RobotAsset).where(RobotAsset.project_id == project_id))
+    if res.scalars().first() is not None:
+        return
+    abb_variables = [
+        {"name": "Estado", "role": "state", "io_direction": "", "address": "", "data_type": "STRING", "description": "Estado del robot (demo: AUTO)"},
+        {"name": "Programa", "role": "program", "io_direction": "", "address": "", "data_type": "STRING", "description": "Programa activo (demo: P100)"},
+        {"name": "Error", "role": "error", "io_direction": "", "address": "", "data_type": "BOOL", "description": "Robot en error"},
+        {"name": "Servo ON", "role": "servo_on", "io_direction": "", "address": "", "data_type": "BOOL", "description": "Servo habilitado"},
+        {"name": "Sincronismo", "role": "sync", "io_direction": "", "address": "", "data_type": "BOOL", "description": "Robot sincronizado con PLC"},
+        {"name": "Tiempo de ciclo", "role": "cycle_time", "io_direction": "", "address": "", "data_type": "REAL", "description": "Tiempo de ciclo en segundos"},
+        {"name": "DO_Robot_Enable", "role": "io", "io_direction": "DO", "address": "DO[1]", "data_type": "BOOL", "description": "Habilitación PLC -> robot"},
+        {"name": "DO_Robot_Start", "role": "io", "io_direction": "DO", "address": "DO[2]", "data_type": "BOOL", "description": "Marcha ciclo PLC -> robot"},
+        {"name": "DO_Robot_Reset", "role": "io", "io_direction": "DO", "address": "DO[3]", "data_type": "BOOL", "description": "Reset PLC -> robot"},
+        {"name": "DI_Robot_Ready", "role": "io", "io_direction": "DI", "address": "DI[4]", "data_type": "BOOL", "description": "Robot listo -> PLC"},
+        {"name": "DI_Robot_CycleDone", "role": "io", "io_direction": "DI", "address": "DI[5]", "data_type": "BOOL", "description": "Ciclo completado robot -> PLC"},
+        {"name": "DI_Robot_Error", "role": "io", "io_direction": "DI", "address": "DI[6]", "data_type": "BOOL", "description": "Error robot -> PLC"},
+    ]
+    kawasaki_variables = [
+        {"name": "i_robot_ready", "role": "io", "io_direction": "DI", "address": "$IN[4]", "data_type": "BOOL", "description": "Robot ready -> PLC"},
+        {"name": "i_robot_cycle_done", "role": "io", "io_direction": "DI", "address": "$IN[5]", "data_type": "BOOL", "description": "Cycle done robot -> PLC"},
+        {"name": "i_robot_error", "role": "error", "io_direction": "DI", "address": "$IN[6]", "data_type": "BOOL", "description": "Robot error -> PLC"},
+        {"name": "o_robot_enable", "role": "io", "io_direction": "DO", "address": "$OUT[1]", "data_type": "BOOL", "description": "Robot enable PLC -> robot"},
+        {"name": "o_robot_start", "role": "sync", "io_direction": "DO", "address": "$OUT[2]", "data_type": "BOOL", "description": "Cycle start PLC -> robot"},
+        {"name": "o_robot_reset", "role": "io", "io_direction": "DO", "address": "$OUT[3]", "data_type": "BOOL", "description": "Reset PLC -> robot"},
+    ]
+    db.add_all(
+        [
+            RobotAsset(
+                project_id=project_id,
+                tag="ROB-ABB-01",
+                name="Robot ABB demo (simulador)",
+                brand="abb",
+                model="IRB 2600-12/1.65",
+                controller="IRC5",
+                protocol="mock",
+                host="127.0.0.1",
+                port=4840,
+                plc_ref="PLC.IN[301..312]",
+                notes="Ejemplo demo con protocolo mock: muestra valores de estado, programa y E/S sin robot físico.",
+                variables_json=json.dumps(abb_variables, ensure_ascii=False),
+            ),
+            RobotAsset(
+                project_id=project_id,
+                tag="ROB-KAW-01",
+                name="Robot Kawasaki demo (EtherNet/IP)",
+                brand="kawasaki",
+                model="RS007N",
+                controller="F60",
+                protocol="ethernet_ip",
+                host="10.61.0.60",
+                port=44818,
+                plc_ref="PLC.IN[321..326]",
+                notes="Ejemplo de configuración Kawasaki por EtherNet/IP (CIP) con señales declaradas en .PROGRAM varini.",
+                variables_json=json.dumps(kawasaki_variables, ensure_ascii=False),
+            ),
+        ]
+    )
+    await db.commit()
+
+
+async def _ensure_demo_topology(project_id: int, db: AsyncSession) -> None:
+    res = await db.execute(select(TopologySnapshot).where(TopologySnapshot.project_id == project_id))
+    if res.scalars().first() is not None:
+        return
+    try:
+        latest = await scan_network_topology(db, project_id, simulate=True)
+    except Exception:
+        return
+
+    # Baseline deliberately omits one node so the demo shows topology change detection.
+    baseline = copy.deepcopy(latest)
+    removable = next((n for n in reversed(baseline.get("nodes") or []) if n.get("kind") != "local"), None)
+    if removable is not None:
+        removed_id = removable.get("id")
+        baseline["nodes"] = [n for n in (baseline.get("nodes") or []) if n.get("id") != removed_id]
+        baseline["links"] = [
+            l for l in (baseline.get("links") or [])
+            if l.get("local_node") != removed_id and l.get("remote_node") != removed_id
+        ]
+    baseline["changes"] = {
+        "baseline_available": False,
+        "baseline_at": None,
+        "added_nodes": [],
+        "removed_nodes": [],
+        "added_links": [],
+        "removed_links": [],
+    }
+    db.add(TopologySnapshot(project_id=project_id, is_baseline=True, data_json=json.dumps(baseline, ensure_ascii=False)))
+    await db.commit()
+
+    latest = await scan_network_topology(db, project_id, simulate=True)
+    db.add(TopologySnapshot(project_id=project_id, is_baseline=False, data_json=json.dumps(latest, ensure_ascii=False)))
     await db.commit()
 
 

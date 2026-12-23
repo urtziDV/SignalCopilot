@@ -39,6 +39,7 @@ import type {
   ResumenPreview,
   RobotAsset,
   RobotBackupPreview,
+  RobotBackupSample,
   RobotBrandTemplate,
   RobotLiveResponse,
   RobotVariable,
@@ -849,6 +850,8 @@ export const api = {
 
   // Robots
   getRobotTemplates: () => request<{ templates: RobotBrandTemplate[] }>('/api/robots/templates'),
+  getRobotBackupSamples: () =>
+    request<{ samples: RobotBackupSample[] }>('/api/robots/sample-backups'),
   listRobots: (projectId: number) => request<RobotAsset[]>(`/api/projects/${projectId}/robots`),
   createRobot: (
     projectId: number,
@@ -922,5 +925,9 @@ export const api = {
   getTopologyBaseline: (projectId: number) =>
     request<{ baseline: TopologyScanResponse | null; created_at?: string }>(
       `/api/projects/${projectId}/network/topology/baseline`,
+    ),
+  getTopologyLatest: (projectId: number) =>
+    request<{ snapshot: TopologyScanResponse | null; is_baseline?: boolean; created_at?: string | null }>(
+      `/api/projects/${projectId}/network/topology/latest`,
     ),
 };

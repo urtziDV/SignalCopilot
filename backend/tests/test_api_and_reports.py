@@ -7,6 +7,7 @@ from PIL import Image
 
 from app.config import settings
 from app.main import app
+from app.services.demo_seed import DEMO_SIGNALS
 
 
 def test_api_demo_check_photo_reports_and_ws():
@@ -20,13 +21,13 @@ def test_api_demo_check_photo_reports_and_ws():
         assert r_demo.status_code == 200
         proj = r_demo.json()
         pid = proj["id"]
-        assert proj["signal_count"] == 24
+        assert proj["signal_count"] == len(DEMO_SIGNALS)
 
         # List DI signals
         r_sigs = client.get(f"/api/projects/{pid}/signals", params={"io_type": "DI"})
         assert r_sigs.status_code == 200
         dis = r_sigs.json()
-        assert len(dis) == 10
+        assert len(dis) == sum(1 for s in DEMO_SIGNALS if s["io_type"] == "DI")
         sig_id = dis[0]["id"]
 
         # Mark one crossed & upload a test photo

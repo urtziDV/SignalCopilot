@@ -999,6 +999,14 @@ export interface RobotBrandTemplate {
   notes: string;
 }
 
+export interface RobotBackupSample {
+  id: string;
+  brand: string;
+  label: string;
+  filename: string;
+  content: string;
+}
+
 export interface RobotBackupSignal {
   name: string;
   io_type: string;

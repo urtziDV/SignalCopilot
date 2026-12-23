@@ -735,14 +735,17 @@ async def scan_network_topology(
 
     if simulate:
         switch_ip = next((item["ip"] for item in inventory if item["category"] == "switch"), "") or local_ip or "192.168.0.1"
+        sim_switch_match = _match_inventory({"ip": switch_ip, "name": "SW-SIM-01"}, inventory)
         sw_id = add_node(
             {
-                "id": "switch:sim",
+                "id": sim_switch_match["id"] if sim_switch_match else "switch:sim",
                 "name": "SW-SIM-01",
                 "ip": switch_ip,
                 "kind": "switch",
                 "source": "simulated",
-                "in_project": False,
+                "in_project": bool(sim_switch_match),
+                "matched_device_id": sim_switch_match["id"] if sim_switch_match else None,
+                "category": sim_switch_match.get("category") if sim_switch_match else "switch",
             }
         )
         peers = inventory[:8]

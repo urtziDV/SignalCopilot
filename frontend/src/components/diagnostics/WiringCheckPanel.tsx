@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Cable, CheckCircle2, Play, Plus, RefreshCw, Trash2, XCircle } from 'lucide-react';
 import { api } from '../../api/client';
 import { SearchableSelect } from '../common/SearchableSelect';
@@ -22,7 +22,8 @@ function core(text: string): string {
 
 export function WiringCheckPanel() {
   const { t } = useI18n();
-  const { activeProjectId, signals } = useProjectStore();
+  const { activeProjectId, signals, projects } = useProjectStore();
+  const activeProject = projects.find((p) => p.id === activeProjectId);
   const { readings } = useLiveStore();
   const { showToast } = useUiStore();
   const [pairs, setPairs] = useState<Pair[]>([]);
@@ -32,10 +33,32 @@ export function WiringCheckPanel() {
   const [stopOnFail, setStopOnFail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<WiringCheckResponse | null>(null);
+  const demoInitRef = useRef<number | null>(null);
 
   const doSignals = useMemo(() => signals.filter((s) => s.io_type === 'DO' && !s.is_safety), [signals]);
   const diSignals = useMemo(() => signals.filter((s) => s.io_type === 'DI'), [signals]);
   const signalById = useMemo(() => new Map(signals.map((s) => [s.id, s])), [signals]);
+
+  useEffect(() => {
+    if (!activeProjectId || !activeProject) return;
+    if (demoInitRef.current === activeProjectId) return;
+    if (!activeProject.name.toLowerCase().includes('demo')) return;
+    const byTag = new Map(signals.map((s) => [s.tag, s.id]));
+    const examples: Array<[string, string]> = [
+      ['DO_Cyl01_Extend', 'DI_Cyl01_Extended'],
+      ['DO_Robot_Start', 'DI_Robot_CycleDone'],
+    ];
+    const next: Pair[] = [];
+    for (const [doTag, diTag] of examples) {
+      const doId = byTag.get(doTag);
+      const diId = byTag.get(diTag);
+      if (doId && diId) next.push({ doId, diId });
+    }
+    if (next.length > 0) {
+      setPairs((prev) => (prev.length > 0 ? prev : next));
+      demoInitRef.current = activeProjectId;
+    }
+  }, [activeProjectId, activeProject, signals]);
 
   const addPair = () => {
     if (!doId || !diId) {

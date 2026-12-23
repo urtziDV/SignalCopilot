@@ -1,0 +1,9 @@
+DEFDAT $config
+; Ejemplo de configuración KUKA KRL para el proyecto demo
+SIGNAL robot_ready $IN[4]
+SIGNAL robot_cycle_done $IN[5]
+SIGNAL robot_error $IN[6]
+SIGNAL robot_enable $OUT[1]
+SIGNAL robot_start $OUT[2]
+SIGNAL robot_reset $OUT[3]
+ENDDAT

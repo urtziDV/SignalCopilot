@@ -275,9 +275,9 @@ def test_reports_robots_topology_and_backup_privacy():
             zf = zipfile.ZipFile(io.BytesIO(exp.content))
             manifest = json.loads(zf.read("manifest.json"))
             assert manifest.get("credentials_omitted") is True
-            assert manifest["robots"][0]["tag"] == "R1"
-            assert "username" not in manifest["robots"][0]
-            assert "password" not in manifest["robots"][0]
+            r1 = next(r for r in manifest["robots"] if r["tag"] == "R1")
+            assert "username" not in r1
+            assert "password" not in r1
             for conn in manifest.get("connections", []):
                 assert "username" not in conn
                 assert "password" not in conn
@@ -303,5 +303,48 @@ def test_wiring_check_endpoint_runs_with_mock_driver():
             assert len(body["results"]) == 1
             assert body["results"][0]["do_signal_id"] == do_sig["id"]
             assert body["results"][0]["status"] in ("OK", "NOK", "ALREADY_ON", "ERROR")
+    finally:
+        asyncio.run(registry.shutdown_all())
+
+
+def test_demo_includes_robots_topology_handshake_and_samples():
+    try:
+        with TestClient(app) as client:
+            demo = client.post("/api/projects/demo")
+            assert demo.status_code == 200
+            pid = demo.json()["id"]
+
+            robots = client.get(f"/api/projects/{pid}/robots").json()
+            by_tag = {r["tag"]: r for r in robots}
+            assert "ROB-ABB-01" in by_tag and "ROB-KAW-01" in by_tag
+            assert by_tag["ROB-ABB-01"]["protocol"] == "mock"
+            assert by_tag["ROB-KAW-01"]["protocol"] == "ethernet_ip"
+            assert any(v.get("role") == "state" for v in by_tag["ROB-ABB-01"]["variables"])
+
+            sigs = client.get(f"/api/projects/{pid}/signals").json()
+            tags = {s["tag"] for s in sigs}
+            assert {"DO_Robot_Enable", "DI_Robot_Ready", "DO_Robot_Start", "DI_Robot_CycleDone"} <= tags
+
+            latest = client.get(f"/api/projects/{pid}/network/topology/latest").json()
+            snap = latest["snapshot"]
+            assert snap is not None
+            assert snap["simulated"] is True
+            assert snap["nodes"] and snap["links"]
+            assert snap["changes"]["baseline_available"] is True
+            assert len(snap["changes"]["added_nodes"]) >= 1
+            baseline = client.get(f"/api/projects/{pid}/network/topology/baseline").json()["baseline"]
+            assert baseline is not None
+            assert len(baseline["nodes"]) < len(snap["nodes"])
+
+            samples = client.get("/api/robots/sample-backups").json()["samples"]
+            assert {s["brand"] for s in samples} == {"abb", "kuka", "fanuc", "kawasaki"}
+            assert all(s["content"].strip() for s in samples)
+
+            xlsx = client.get(f"/api/projects/{pid}/reports/excel")
+            assert xlsx.status_code == 200
+            wb = load_workbook(io.BytesIO(xlsx.content))
+            assert "Robots" in wb.sheetnames and "Topología" in wb.sheetnames
+            rows = list(wb["Robots"].iter_rows(values_only=True))
+            assert any(row and row[0] == "ROB-KAW-01" for row in rows)
     finally:
         asyncio.run(registry.shutdown_all())

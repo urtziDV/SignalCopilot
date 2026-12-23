@@ -522,3 +522,30 @@ async def get_topology_baseline(
         "baseline": data,
         "created_at": row.created_at.isoformat() if row.created_at else None,
     }
+
+
+@router.get("/topology/latest")
+async def get_topology_latest(
+    project_id: int,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Latest topology snapshot (scan or baseline), used to show demo/previous results on open."""
+    await _ensure_project(db, project_id)
+    res = await db.execute(
+        select(TopologySnapshot)
+        .where(TopologySnapshot.project_id == project_id)
+        .order_by(TopologySnapshot.created_at.desc(), TopologySnapshot.id.desc())
+        .limit(1)
+    )
+    row = res.scalars().first()
+    if row is None:
+        return {"snapshot": None, "is_baseline": False, "created_at": None}
+    try:
+        data = json.loads(row.data_json or "{}")
+    except Exception:
+        data = {}
+    return {
+        "snapshot": data,
+        "is_baseline": bool(row.is_baseline),
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    }
