@@ -31,7 +31,8 @@ import type {
 type DiagTab = 'nc' | 'fieldbus' | 'chatter' | 'actuators' | 'interlocks';
 
 export function DiagnosticsPage() {
-  const { activeProjectId, signals } = useProjectStore();
+  const { activeProjectId, signals, schematics } = useProjectStore();
+  const hasSchematics = schematics.length > 0;
   const { showToast, setMockDrawerOpen, openSchematicViewer } = useUiStore();
 
   const [tab, setTab] = useState<DiagTab>('fieldbus');
@@ -227,12 +228,14 @@ export function DiagnosticsPage() {
                       </div>
                       <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
                         <span className="truncate">{sl.master} · {sl.device_model || 'Módulo ASi'}</span>
-                        <button
-                          onClick={() => openSchematicViewer({ query: sl.master, busType: 'ASI', busNode: sl.node })}
-                          className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300 text-[10px] font-bold"
-                        >
-                          <FileText className="h-3 w-3" /> Esquema
-                        </button>
+                        {hasSchematics && (
+                          <button
+                            onClick={() => openSchematicViewer({ query: sl.master, busType: 'ASI', busNode: sl.node })}
+                            className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300 text-[10px] font-bold"
+                          >
+                            <FileText className="h-3 w-3" /> Esquema
+                          </button>
+                        )}
                       </div>
                       <div className="space-y-1 pt-1 border-t border-slate-800">
                         {sl.signals.map((s) => (
@@ -309,12 +312,14 @@ export function DiagnosticsPage() {
                       </div>
                       <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-200">
                         <span className="truncate">{p.device_model || 'Dispositivo IO-Link'}</span>
-                        <button
-                          onClick={() => openSchematicViewer({ query: p.master, busType: 'IOLINK', busNode: p.port })}
-                          className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300 text-[10px] font-bold"
-                        >
-                          <FileText className="h-3 w-3" /> Esquema
-                        </button>
+                        {hasSchematics && (
+                          <button
+                            onClick={() => openSchematicViewer({ query: p.master, busType: 'IOLINK', busNode: p.port })}
+                            className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300 text-[10px] font-bold"
+                          >
+                            <FileText className="h-3 w-3" /> Esquema
+                          </button>
+                        )}
                       </div>
                       {p.event_text && (
                         <div className="rounded-lg bg-black/30 px-2.5 py-1.5 text-[11px] font-mono-ind text-amber-200">

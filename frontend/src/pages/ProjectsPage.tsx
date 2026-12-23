@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Activity,
   Cpu,
@@ -20,27 +20,26 @@ import { useProjectStore, useUiStore } from '../store/stores';
 import type { ConnectionTestResult, DriverType, Project, SchematicDocument, VendorType } from '../types';
 
 export function ProjectsPage() {
-  const { projects, activeProjectId, setActiveProject, fetchProjects, loadDemo, loading } =
-    useProjectStore();
+  const {
+    projects,
+    activeProjectId,
+    schematics,
+    fetchSchematics,
+    setActiveProject,
+    fetchProjects,
+    loadDemo,
+    loading,
+  } = useProjectStore();
   const { setActiveTab, showToast, openSchematicViewer } = useUiStore();
 
-  const [schematics, setSchematics] = useState<SchematicDocument[]>([]);
   const [schBusy, setSchBusy] = useState(false);
-
-  useEffect(() => {
-    if (!activeProjectId) {
-      setSchematics([]);
-      return;
-    }
-    api.listSchematics(activeProjectId).then(setSchematics).catch(() => setSchematics([]));
-  }, [activeProjectId]);
 
   const handleUploadSchematic = async (file: File) => {
     if (!activeProjectId) return;
     setSchBusy(true);
     try {
       const doc = await api.uploadSchematic(activeProjectId, file);
-      setSchematics((prev) => [doc, ...prev]);
+      await fetchSchematics(activeProjectId);
       showToast(`Esquema indexado: ${doc.page_count} págs. · ${doc.bookmark_count} marcadores`, 'ok');
     } catch (e) {
       showToast(`Error indexando PDF: ${(e as Error).message}`, 'error');
@@ -50,9 +49,10 @@ export function ProjectsPage() {
   };
 
   const handleDeleteSchematic = async (doc: SchematicDocument) => {
+    if (!activeProjectId) return;
     try {
       await api.deleteSchematic(doc.id);
-      setSchematics((prev) => prev.filter((d) => d.id !== doc.id));
+      await fetchSchematics(activeProjectId);
       showToast(`Esquema eliminado: ${doc.filename}`, 'info');
     } catch (e) {
       showToast(`Error eliminando esquema: ${(e as Error).message}`, 'error');

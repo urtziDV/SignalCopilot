@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { api } from '../api/client';
-import type { DIEdgeEvent, LiveReading, Project, Signal, WatchdogLease } from '../types';
+import type { DIEdgeEvent, LiveReading, Project, SchematicDocument, Signal, WatchdogLease } from '../types';
 
 export type AppTab = 'projects' | 'import' | 'iocheck' | 'drives' | 'diagnostics' | 'audit' | 'reports';
 
@@ -8,11 +8,13 @@ interface ProjectState {
   projects: Project[];
   activeProjectId: number | null;
   signals: Signal[];
+  schematics: SchematicDocument[];
   loading: boolean;
   error: string | null;
   fetchProjects: () => Promise<void>;
   setActiveProject: (projectId: number | null) => Promise<void>;
   fetchSignals: (projectId: number) => Promise<void>;
+  fetchSchematics: (projectId: number) => Promise<void>;
   upsertLocalSignal: (sig: Signal) => void;
   loadDemo: () => Promise<Project>;
 }
@@ -21,6 +23,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   projects: [],
   activeProjectId: null,
   signals: [],
+  schematics: [],
   loading: false,
   error: null,
 
@@ -35,9 +38,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       }
       set({ projects, activeProjectId: nextId, loading: false });
       if (nextId) {
-        await get().fetchSignals(nextId);
+        await Promise.all([get().fetchSignals(nextId), get().fetchSchematics(nextId)]);
       } else {
-        set({ signals: [] });
+        set({ signals: [], schematics: [] });
       }
     } catch (e) {
       set({ loading: false, error: (e as Error).message });
@@ -47,9 +50,18 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   setActiveProject: async (projectId) => {
     set({ activeProjectId: projectId });
     if (projectId) {
-      await get().fetchSignals(projectId);
+      await Promise.all([get().fetchSignals(projectId), get().fetchSchematics(projectId)]);
     } else {
-      set({ signals: [] });
+      set({ signals: [], schematics: [] });
+    }
+  },
+
+  fetchSchematics: async (projectId) => {
+    try {
+      const schematics = await api.listSchematics(projectId);
+      set({ schematics });
+    } catch {
+      set({ schematics: [] });
     }
   },
 

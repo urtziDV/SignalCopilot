@@ -24,7 +24,8 @@ import { sound } from '../utils/sound';
 type SubTab = 'DI' | 'DO' | 'ANALOG';
 
 export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unknown>) => boolean }) {
-  const { activeProjectId, signals, upsertLocalSignal } = useProjectStore();
+  const { activeProjectId, signals, schematics, upsertLocalSignal } = useProjectStore();
+  const hasSchematics = schematics.length > 0;
   const { readings, lastEdge, analogHistory, leases, clientId } = useLiveStore();
   const { expectedDiId, setExpectedDiId, showToast, setMockDrawerOpen, openSchematicViewer } = useUiStore();
 
@@ -387,20 +388,22 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       <b className="text-slate-200">{huntedSig.channel || '-'}</b> · Hilo:{' '}
                       <b className="text-slate-200">{huntedSig.wire_number || '-'}</b>
                     </div>
-                    <button
-                      onClick={() =>
-                        openSchematicViewer({
-                          query: huntedSig.tag,
-                          wireNumber: huntedSig.wire_number,
-                          busType: huntedSig.bus_type,
-                          busNode: huntedSig.bus_node_address,
-                        })
-                      }
-                      className="mt-2 inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/30 text-amber-200 text-xs font-bold"
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                      Ver en esquema PDF
-                    </button>
+                    {hasSchematics && (
+                      <button
+                        onClick={() =>
+                          openSchematicViewer({
+                            query: huntedSig.tag,
+                            wireNumber: huntedSig.wire_number,
+                            busType: huntedSig.bus_type,
+                            busNode: huntedSig.bus_node_address,
+                          })
+                        }
+                        className="mt-2 inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/30 text-amber-200 text-xs font-bold"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        Ver en esquema PDF
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -499,20 +502,22 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       >
                         NOK
                       </button>
-                      <button
-                        onClick={() =>
-                          openSchematicViewer({
-                            query: sig.tag,
-                            wireNumber: sig.wire_number,
-                            busType: sig.bus_type,
-                            busNode: sig.bus_node_address,
-                          })
-                        }
-                        className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300"
-                        title="Ver en esquema PDF"
-                      >
-                        <FileText className="h-4 w-4" />
-                      </button>
+                      {hasSchematics && (
+                        <button
+                          onClick={() =>
+                            openSchematicViewer({
+                              query: sig.tag,
+                              wireNumber: sig.wire_number,
+                              busType: sig.bus_type,
+                              busNode: sig.bus_node_address,
+                            })
+                          }
+                          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300"
+                          title="Ver en esquema PDF"
+                        >
+                          <FileText className="h-4 w-4" />
+                        </button>
+                      )}
                       <label className="cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-300">
                         <Camera className="h-4 w-4" />
                         <input
@@ -621,20 +626,22 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       </div>
                     </div>
                       <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() =>
-                            openSchematicViewer({
-                              query: sig.tag,
-                              wireNumber: sig.wire_number,
-                              busType: sig.bus_type,
-                              busNode: sig.bus_node_address,
-                            })
-                          }
-                          className="min-h-[30px] px-2 flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300 text-[10px] font-bold"
-                          title="Ver en esquema PDF"
-                        >
-                          <FileText className="h-3 w-3" />
-                        </button>
+                        {hasSchematics && (
+                          <button
+                            onClick={() =>
+                              openSchematicViewer({
+                                query: sig.tag,
+                                wireNumber: sig.wire_number,
+                                busType: sig.bus_type,
+                                busNode: sig.bus_node_address,
+                              })
+                            }
+                            className="min-h-[30px] px-2 flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300 text-[10px] font-bold"
+                            title="Ver en esquema PDF"
+                          >
+                            <FileText className="h-3 w-3" />
+                          </button>
+                        )}
                         <StatusBadge status={sig.check_status} />
                       </div>
                   </div>
@@ -760,19 +767,21 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                         {selectedAnalog.io_type} · {selectedAnalog.plc_vendor.toUpperCase()}
                       </span>
                       <BusBadge busType={selectedAnalog.bus_type} node={selectedAnalog.bus_node_address} />
-                      <button
-                        onClick={() =>
-                          openSchematicViewer({
-                            query: selectedAnalog.tag,
-                            wireNumber: selectedAnalog.wire_number,
-                            busType: selectedAnalog.bus_type,
-                            busNode: selectedAnalog.bus_node_address,
-                          })
-                        }
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300 text-[11px] font-bold"
-                      >
-                        <FileText className="h-3 w-3" /> Esquema
-                      </button>
+                      {hasSchematics && (
+                        <button
+                          onClick={() =>
+                            openSchematicViewer({
+                              query: selectedAnalog.tag,
+                              wireNumber: selectedAnalog.wire_number,
+                              busType: selectedAnalog.bus_type,
+                              busNode: selectedAnalog.bus_node_address,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300 text-[11px] font-bold"
+                        >
+                          <FileText className="h-3 w-3" /> Esquema
+                        </button>
+                      )}
                     </div>
                     {selectedAnalog.device_model && (
                       <div className="text-[11px] font-mono-ind text-cyan-300/90 mt-0.5">
