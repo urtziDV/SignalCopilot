@@ -187,7 +187,7 @@ async def read_robot_live(robot: Any, variables: list[dict[str, Any]]) -> dict[s
         }
     if protocol == "opcua":
         res = await _read_opcua(robot, variables)
-    elif protocol in ("omron_cip", "rockwell_logix", "cip"):
+    elif protocol in ("omron_cip", "rockwell_logix", "cip", "ethernet_ip"):
         res = await _read_cip(robot, variables)
     else:
         res = {"connected": False, "error": f"Protocolo no soportado: {protocol}", "values": {}}

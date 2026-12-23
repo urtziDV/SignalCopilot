@@ -43,6 +43,7 @@ const DIRECTION_OPTIONS = ['', 'DI', 'DO', 'AI', 'AO', 'GI', 'GO', 'RI', 'RO', '
 
 const PROTOCOL_OPTIONS: Array<{ id: string; label: string }> = [
   { id: 'opcua', label: 'OPC UA' },
+  { id: 'ethernet_ip', label: 'EtherNet/IP (CIP)' },
   { id: 'omron_cip', label: 'Omron CIP (EtherNet/IP)' },
   { id: 'rockwell_logix', label: 'Rockwell Logix CIP' },
   { id: 'mock', label: 'Simulación (demo)' },
@@ -151,6 +152,12 @@ export function RobotsPanel() {
     [templates, form.brand],
   );
   const signalCount = signals.length;
+
+  const protocolForBrand = (brand: string): string => {
+    const tpl = templates.find((t) => t.id === brand);
+    return tpl?.default_protocol || 'opcua';
+  };
+  const portForProtocol = (protocol: string): number => (protocol === 'opcua' ? 4840 : 44818);
 
   const loadRobots = async (projectId: number, select?: number) => {
     setLoading(true);
@@ -280,12 +287,13 @@ export function RobotsPanel() {
       return;
     }
     try {
+      const brandProtocol = protocolForBrand(newBrand);
       const created = await api.createRobot(activeProjectId, {
         tag: newTag.trim(),
         name: newTag.trim(),
         brand: newBrand,
-        protocol: 'opcua',
-        port: 4840,
+        protocol: brandProtocol,
+        port: portForProtocol(brandProtocol),
       });
       setNewTag('');
       setShowAdd(false);
@@ -529,7 +537,10 @@ export function RobotsPanel() {
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Marca</label>
                   <SearchableSelect
                     value={form.brand}
-                    onChange={(v) => updateForm({ brand: v })}
+                    onChange={(v) => {
+                      const proto = protocolForBrand(v);
+                      updateForm({ brand: v, protocol: proto, port: portForProtocol(proto) });
+                    }}
                     options={templates.map((t) => ({ value: t.id, label: t.label }))}
                     buttonClassName="min-h-[38px] text-xs"
                     ariaLabel="Marca"
@@ -556,7 +567,7 @@ export function RobotsPanel() {
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Protocolo</label>
                   <SearchableSelect
                     value={form.protocol}
-                    onChange={(v) => updateForm({ protocol: v, port: v === 'opcua' ? 4840 : 44818 })}
+                    onChange={(v) => updateForm({ protocol: v, port: portForProtocol(v) })}
                     options={PROTOCOL_OPTIONS.map((p) => ({ value: p.id, label: p.label }))}
                     buttonClassName="min-h-[38px] text-xs"
                     ariaLabel="Protocolo"
@@ -672,6 +683,11 @@ export function RobotsPanel() {
                     Añadir variables de estado de la plantilla
                   </button>
                 </div>
+                {template.connection_note && (
+                  <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-[11px] text-sky-200">
+                    {template.connection_note}
+                  </div>
+                )}
                 <div>{template.notes}</div>
                 <div className="flex flex-wrap gap-1.5">
                   {Object.entries(template.role_hints || {}).map(([role, hint]) => (
@@ -734,6 +750,13 @@ export function RobotsPanel() {
                       </span>
                     )}
                   </div>
+                  {preview.programs && preview.programs.length > 0 && (
+                    <div className="rounded-lg border border-slate-700 bg-slate-950/60 px-3 py-2 text-[11px] text-slate-300">
+                      <b className="text-slate-200">Programas detectados ({preview.programs.length}):</b>{' '}
+                      {preview.programs.slice(0, 12).join(', ')}
+                      {preview.programs.length > 12 ? ` … +${preview.programs.length - 12}` : ''}
+                    </div>
+                  )}
                   {preview.warnings.length > 0 && (
                     <div className="rounded-lg border border-amber-500/30 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-200">
                       {preview.warnings.map((w, i) => (
@@ -757,7 +780,10 @@ export function RobotsPanel() {
                         <tbody className="divide-y divide-slate-800">
                           {preview.signals.map((s, i) => (
                             <tr key={`${s.name}-${i}`} className="hover:bg-slate-800/30">
-                              <td className="px-2.5 py-1.5 font-bold text-slate-100">{s.name}</td>
+                              <td className="px-2.5 py-1.5 font-bold text-slate-100" title={s.description || s.name}>
+                                {s.name}
+                                {s.description ? <div className="text-[10px] font-normal text-slate-500 truncate max-w-[220px]">{s.description}</div> : null}
+                              </td>
                               <td className="px-2.5 py-1.5 font-mono-ind text-slate-300">{s.io_type}</td>
                               <td className="px-2.5 py-1.5 font-mono-ind text-sky-300">{s.address}</td>
                               <td className="px-2.5 py-1.5 text-slate-300">{ROLE_LABEL[s.inferred_role] || s.inferred_role}</td>

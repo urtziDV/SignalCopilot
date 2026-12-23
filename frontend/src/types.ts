@@ -990,6 +990,8 @@ export interface RobotAsset {
 export interface RobotBrandTemplate {
   id: string;
   label: string;
+  default_protocol?: string;
+  connection_note?: string;
   backup_extensions: string[];
   io_prefixes: Record<string, string>;
   role_hints: Record<string, string>;
@@ -1003,6 +1005,7 @@ export interface RobotBackupSignal {
   address: string;
   index: number | null;
   source_file: string;
+  description?: string;
   inferred_role: string;
   match_score: number;
   match_status: 'MATCHED' | 'PARTIAL' | 'UNMATCHED';
@@ -1017,6 +1020,7 @@ export interface RobotBackupPreview {
   brand_label: string;
   files: string[];
   file_count: number;
+  programs?: string[];
   signals: RobotBackupSignal[];
   summary: {
     robot_signals: number;

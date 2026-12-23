@@ -36,13 +36,30 @@ _FANUC_REF_RE = re.compile(
     r"\b(DI|DO|RI|RO|UI|UO|GI|GO|AI|AO)\s*\[\s*(\d+)\s*\]", re.IGNORECASE
 )
 _KAWASAKI_SIGNAL_RE = re.compile(r"\bSIGNAL\s+([A-Za-z_]\w*)\s*(?:,\s*(\d+))?", re.IGNORECASE)
+_KAWASAKI_PROGRAM_RE = re.compile(r"^\s*[.\-]\s*PROGRAM\s+([A-Za-z_][\w.]*)", re.IGNORECASE)
+_KAWASAKI_ASSIGN_RE = re.compile(r"^\s*([A-Za-z_]\w*(?:\[[^\]]*\])?)\s*=\s*(-?\d+)\s*(?:;(.*))?$")
+_KAWASAKI_SIGNAL_NUM_RE = re.compile(r"\bSIGNAL\s+(-?\d+)\b", re.IGNORECASE)
+_KAWASAKI_SIG_READ_RE = re.compile(r"\bSIG\s*\(\s*(\d+)\s*\)", re.IGNORECASE)
+_KAWASAKI_SIG_NAME_RE = re.compile(r"\b(?:SIG|SIGNAL)\s*\(\s*([A-Za-z_]\w*)\s*\)", re.IGNORECASE)
 _ABB_TYPE_RE = re.compile(r"-\s*(?:Type|SignalType)\s+\"([A-Za-z]+)\"", re.IGNORECASE)
 _ABB_NAME_RE = re.compile(r"-\s*Name\s+\"([^\"]+)\"", re.IGNORECASE)
 _ABB_SIGNAL_RE = re.compile(r"\bSIGNAL\s+([A-Za-z_]\w*)", re.IGNORECASE)
 
 
 def _decode(raw: bytes) -> str:
-    for enc in ("utf-8-sig", "utf-8", "utf-16", "latin-1"):
+    # Never try UTF-16 blindly: a single non-UTF-8 byte in a mostly ASCII backup
+    # would otherwise decode the whole file as UTF-16 gibberish.
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        try:
+            return raw.decode("utf-16")
+        except Exception:
+            pass
+    if raw.startswith(b"\xef\xbb\xbf"):
+        try:
+            return raw.decode("utf-8-sig")
+        except Exception:
+            pass
+    for enc in ("utf-8", "cp1252", "latin-1"):
         try:
             return raw.decode(enc)
         except Exception:
@@ -121,6 +138,7 @@ def _add_signal(
     index: int | None,
     source: str,
     brand: str,
+    description: str = "",
 ) -> None:
     clean_name = (name or "").strip()
     clean_io = (io_type or "").strip().upper()
@@ -138,6 +156,7 @@ def _add_signal(
         "address": clean_addr,
         "index": index,
         "source_file": source,
+        "description": (description or "").strip()[:300],
         "inferred_role": suggest_role(clean_name, clean_io, brand),
     }
 
@@ -196,7 +215,53 @@ def _parse_fanuc(
 def _parse_kawasaki(
     entries: list[tuple[str, str]], store: dict[tuple[str, str, str], dict[str, Any]], brand: str
 ) -> None:
+    """Kawasaki AS backup.
+
+    The usual house style declares every I/O alias inside ``.PROGRAM varini``:
+        i_motor_on = 1065    ; Dedicadas. MOTOR ON   (input to robot)
+        o_motor_on = 65      ; DEDICADAS. ESTADO MOTOR (output from robot)
+    Other backups use ``SIGNAL name,index`` or raw references; those are kept as fallback.
+    """
     for filename, text in entries:
+        lines = text.splitlines()
+        in_varini = False
+        varini_found = False
+        added_from_varini = False
+        for line in lines:
+            program_match = _KAWASAKI_PROGRAM_RE.match(line)
+            if program_match:
+                in_varini = program_match.group(1).strip().lower() == "varini"
+                varini_found = varini_found or in_varini
+                continue
+            if not in_varini:
+                continue
+            assign = _KAWASAKI_ASSIGN_RE.match(line)
+            if not assign:
+                continue
+            name = assign.group(1).strip()
+            try:
+                number = int(assign.group(2))
+            except ValueError:
+                continue
+            comment = (assign.group(3) or "").strip()
+            low = name.lower()
+            if low.startswith("i_"):
+                io = "DI"
+                address = f"$IN[{number}]"
+            elif low.startswith("o_"):
+                io = "DO"
+                address = f"$OUT[{number}]"
+            else:
+                # Other variables (recipe limits, always_0/1, etc.) are not E/S.
+                continue
+            _add_signal(store, name, io, address, number, filename, brand, description=comment)
+            added_from_varini = True
+
+        if added_from_varini:
+            continue
+
+        # Fallback for other Kawasaki backup styles.
+        before = len(store)
         for m in _KAWASAKI_SIGNAL_RE.finditer(text):
             name = m.group(1)
             idx = int(m.group(2)) if m.group(2) else None
@@ -208,6 +273,29 @@ def _parse_kawasaki(
             else:
                 io = "IO"
             _add_signal(store, name, io, name, idx, filename, brand)
+        for m in _KAWASAKI_SIG_NAME_RE.finditer(text):
+            _add_signal(store, m.group(1), "DI", m.group(1), None, filename, brand)
+        for m in _KAWASAKI_SIG_READ_RE.finditer(text):
+            idx = int(m.group(1))
+            _add_signal(store, f"IN[{idx}]", "DI", f"$IN[{idx}]", idx, filename, brand)
+        for m in _KAWASAKI_SIGNAL_NUM_RE.finditer(text):
+            idx = int(m.group(1))
+            _add_signal(store, f"OUT[{abs(idx)}]", "DO", f"$OUT[{abs(idx)}]", abs(idx), filename, brand)
+        if len(store) == before and varini_found:
+            continue
+
+
+def _extract_kawasaki_programs(entries: list[tuple[str, str]]) -> list[str]:
+    programs: list[str] = []
+    for _filename, text in entries:
+        for line in text.splitlines():
+            m = _KAWASAKI_PROGRAM_RE.match(line)
+            if not m:
+                continue
+            name = m.group(1).strip()
+            if name and name not in programs:
+                programs.append(name)
+    return programs
 
 
 def _parse_generic(
@@ -224,7 +312,10 @@ def _norm(text: str) -> str:
 
 
 def _core(text: str) -> str:
-    n = _norm(text)
+    # Kawasaki varini aliases use i_ / o_ prefixes (i_motor_on, o_error); drop them
+    # before comparing with PLC tags/descriptions.
+    raw = re.sub(r"^[io]_", "", (text or "").strip(), flags=re.IGNORECASE)
+    n = _norm(raw)
     n = re.sub(r"^(di|do|ai|ao|gi|go|ri|ro|ui|uo|in|out)\d*", "", n)
     return n
 
@@ -241,13 +332,18 @@ def _match_signal(
         n_tag = _norm(sig.tag)
         n_ref = _norm(sig.plc_ref)
         c_tag = _core(sig.tag)
+        n_desc = _norm(getattr(sig, "description", "") or "")
         score = 0
         if n_name and (n_name == n_tag or n_name == n_ref):
             score = 100
         elif c_name and c_tag and c_name == c_tag:
             score = 88
-        elif c_name and c_tag and len(c_name) >= 4 and (c_name in c_tag or c_tag in c_name):
+        elif c_name and c_tag and len(c_name) >= 4 and len(c_tag) >= 4 and (c_name in c_tag or c_tag in c_name):
             score = 72
+        elif c_name and len(c_name) >= 4 and n_desc and c_name in n_desc:
+            score = 68
+        elif n_name and len(n_name) >= 4 and n_desc and n_name in n_desc:
+            score = 66
         # Numeric I/O references (DO[2], $IN[4], ...) can be paired by index/type.
         if score == 0 and signal.get("index") is not None:
             sig_io = (getattr(sig, "io_type", "") or "").upper()
@@ -291,6 +387,7 @@ def parse_robot_backup(
         _parse_kawasaki(entries, store, brand)
     else:
         _parse_generic(entries, store, brand)
+    programs = _extract_kawasaki_programs(entries) if brand == "kawasaki" else []
     if not store:
         # Fall back to all patterns: backups often mix vendor formats.
         _parse_generic(entries, store, brand)
@@ -322,6 +419,7 @@ def parse_robot_backup(
         "brand_label": BRAND_TEMPLATES.get(brand, BRAND_TEMPLATES["generic"])["label"],
         "files": [name for name, _ in entries],
         "file_count": len(entries),
+        "programs": programs,
         "signals": signals,
         "summary": {
             "robot_signals": len(signals),

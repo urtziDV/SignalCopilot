@@ -30,7 +30,7 @@ class RobotCreate(BaseModel):
     brand: str = Field(default="generic", max_length=32)
     model: str = Field(default="", max_length=120)
     controller: str = Field(default="", max_length=120)
-    protocol: str = Field(default="opcua", max_length=32)
+    protocol: str = Field(default="", max_length=32)
     host: str = Field(default="", max_length=255)
     port: int = Field(default=4840, ge=1, le=65535)
     endpoint_url: str = Field(default="", max_length=500)
@@ -124,16 +124,23 @@ async def create_robot(
     project_id: int, payload: RobotCreate, db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
     await _get_project(db, project_id)
+    brand = (payload.brand or "generic").strip().lower()
+    protocol = (payload.protocol or "").strip().lower() or (
+        "ethernet_ip" if brand == "kawasaki" else "opcua"
+    )
+    port = payload.port
+    if protocol != "opcua" and port == 4840:
+        port = 44818
     robot = RobotAsset(
         project_id=project_id,
         tag=payload.tag.strip(),
         name=payload.name,
-        brand=payload.brand or "generic",
+        brand=brand,
         model=payload.model,
         controller=payload.controller,
-        protocol=payload.protocol or "opcua",
+        protocol=protocol,
         host=payload.host,
-        port=payload.port,
+        port=port,
         endpoint_url=payload.endpoint_url,
         username=payload.username,
         password=payload.password,

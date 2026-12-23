@@ -82,6 +82,39 @@ def test_robot_backup_importer_fanuc_and_kawasaki():
     assert any(s["match_status"] == "MATCHED" for s in kawa["signals"])
 
 
+def test_robot_backup_importer_kawasaki_varini_single_as():
+    as_text = (
+        b".PROGRAM varini() #3; #2; #0; #8; #6; #0\r\n"
+        b"; Declaracion de variables y de E/S\r\n"
+        b"; ETHERNET/IP\r\n"
+        b"  i_motor_on = 1065    ; Dedicadas. MOTOR ON\r\n"
+        b"  i_cycle_start = 1067 ; Dedicadas. CYCLE START\r\n"
+        b"  i_gar_in[0] = 1035   ; Garra. Entradas. Bit 0\r\n"
+        b"  o_motor_on = 65      ; ESTADO MOTOR\r\n"
+        b"  o_error = 66         ; ESTADO ERROR\r\n"
+        b"  carton_base_nec[1] = 2211\r\n"
+        b".END\r\n"
+        b".PROGRAM varini_sim() #2; #2; #0; #8; #6; #0\r\n"
+        b"  i_simulada = 9999\r\n"
+        b".END\r\n"
+    )
+    res = parse_robot_backup([("RPAL_2218.as", as_text)], _plc_signals())
+    assert res["brand"] == "kawasaki"
+    assert res["programs"] == ["varini", "varini_sim"]
+    by_name = {s["name"]: s for s in res["signals"]}
+    assert by_name["i_motor_on"]["io_type"] == "DI"
+    assert by_name["i_motor_on"]["address"] == "$IN[1065]"
+    assert "MOTOR ON" in by_name["i_motor_on"]["description"]
+    assert by_name["i_motor_on"]["inferred_role"] == "servo_on"
+    assert by_name["o_error"]["io_type"] == "DO"
+    assert by_name["o_error"]["address"] == "$OUT[66]"
+    assert by_name["o_error"]["inferred_role"] == "error"
+    assert "i_gar_in[0]" in by_name
+    # Only E/S aliases from .PROGRAM varini are imported; other programs/variables are ignored.
+    assert "carton_base_nec[1]" not in by_name
+    assert "i_simulada" not in by_name
+
+
 def test_robot_templates_role_detection():
     assert suggest_role("MotorOn", "", "abb") == "servo_on"
     assert suggest_role("ProgramName", "", "abb") == "program"
