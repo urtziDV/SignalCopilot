@@ -9,6 +9,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
@@ -633,7 +634,7 @@ namespace SignalCopilotSetup
                 g.DrawLine(pen, Brand.S(48, s), Brand.S(506, s), Width - Brand.S(48, s), Brand.S(506, s));
             }
 
-            string version = "v0.2.1";
+            string version = "v" + AppVersion.Value;
             using (Font f = new Font("Segoe UI", 8.5f, FontStyle.Bold))
             {
                 SizeF size = g.MeasureString(version, f);
@@ -808,6 +809,176 @@ namespace SignalCopilotSetup
 
         private const string Repo = "urtziDV/SignalCopilot";
         private const string AssetName = "SignalCopilot-win64.zip";
+        private static readonly string InstallLogPath = Path.Combine(Path.GetTempPath(), "SignalCopilot-install.log");
+
+        private static void Log(string message)
+        {
+            try
+            {
+                File.AppendAllText(
+                    InstallLogPath,
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + message + Environment.NewLine);
+            }
+            catch { }
+        }
+
+        private static int RunProcess(string exe, string args, string workDir, string label, out string output, int timeoutMs)
+        {
+            StringBuilder sb = new StringBuilder();
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo(exe, args);
+                psi.WorkingDirectory = string.IsNullOrEmpty(workDir) ? Environment.CurrentDirectory : workDir;
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                psi.RedirectStandardOutput = true;
+                psi.RedirectStandardError = true;
+                using (Process process = new Process())
+                {
+                    process.StartInfo = psi;
+                    process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e)
+                    {
+                        if (e.Data != null) sb.AppendLine(e.Data);
+                    };
+                    process.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e)
+                    {
+                        if (e.Data != null) sb.AppendLine(e.Data);
+                    };
+                    process.Start();
+                    process.BeginOutputReadLine();
+                    process.BeginErrorReadLine();
+                    if (timeoutMs > 0)
+                    {
+                        if (!process.WaitForExit(timeoutMs))
+                        {
+                            try { process.Kill(); } catch { }
+                            output = sb.ToString();
+                            Log(label + " -> TIMEOUT");
+                            return -1;
+                        }
+                    }
+                    else
+                    {
+                        process.WaitForExit();
+                    }
+                    process.WaitForExit();
+                    output = sb.ToString();
+                    Log(label + " -> exit " + process.ExitCode);
+                    if (output.Length > 0) Log(output.Trim());
+                    return process.ExitCode;
+                }
+            }
+            catch (Exception ex)
+            {
+                output = ex.Message;
+                Log(label + " -> EXCEPTION " + ex.Message);
+                return -2;
+            }
+        }
+
+        private static string LastLine(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            string[] lines = text.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            if (lines.Length == 0) return "";
+            string last = lines[lines.Length - 1].Trim();
+            if (last.Length > 300) last = last.Substring(last.Length - 300);
+            return last;
+        }
+
+        private static bool IsUsablePython(string exe, out string version)
+        {
+            version = "";
+            string output;
+            int code = RunProcess(
+                exe,
+                "-c \"import sys;print(sys.version.split()[0]);sys.exit(0 if sys.version_info>=(3,11) else 3)\"",
+                "",
+                "Python " + exe,
+                out output,
+                15000);
+            if (code == 0)
+            {
+                version = (output ?? "").Trim();
+                return true;
+            }
+            return false;
+        }
+
+        private static void AddPythonCandidate(List<string> candidates, HashSet<string> seen, string path)
+        {
+            if (string.IsNullOrEmpty(path)) return;
+            string full;
+            try { full = Path.GetFullPath(path); } catch { return; }
+            if (seen.Contains(full)) return;
+            if (File.Exists(full))
+            {
+                seen.Add(full);
+                candidates.Add(full);
+            }
+        }
+
+        private static string FindPython(out string version)
+        {
+            List<string> candidates = new List<string>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+            // Current user Store alias first (avoids broken PATH entries from other profiles).
+            AddPythonCandidate(candidates, seen, Path.Combine(local, @"Microsoft\WindowsApps\python.exe"));
+
+            string localPrograms = Path.Combine(local, @"Programs\Python");
+            if (Directory.Exists(localPrograms))
+            {
+                try
+                {
+                    string[] dirs = Directory.GetDirectories(localPrograms);
+                    Array.Sort(dirs, StringComparer.OrdinalIgnoreCase);
+                    Array.Reverse(dirs);
+                    foreach (string d in dirs) AddPythonCandidate(candidates, seen, Path.Combine(d, "python.exe"));
+                }
+                catch { }
+            }
+
+            string[] roots = new string[]
+            {
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                "C:\\"
+            };
+            foreach (string root in roots)
+            {
+                if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
+                try
+                {
+                    foreach (string d in Directory.GetDirectories(root, "Python3*"))
+                        AddPythonCandidate(candidates, seen, Path.Combine(d, "python.exe"));
+                }
+                catch { }
+            }
+
+            string pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
+            foreach (string part in pathEnv.Split(';'))
+            {
+                string dir = (part ?? "").Trim().Trim('"');
+                if (dir.Length == 0) continue;
+                AddPythonCandidate(candidates, seen, Path.Combine(dir, "python.exe"));
+            }
+
+            foreach (string candidate in candidates)
+            {
+                string foundVersion;
+                if (IsUsablePython(candidate, out foundVersion))
+                {
+                    version = foundVersion;
+                    Log("Python válido: " + candidate + " (" + foundVersion + ")");
+                    return candidate;
+                }
+                Log("Python descartado: " + candidate);
+            }
+            version = "";
+            return null;
+        }
 
         [DllImport("user32.dll")]
         private static extern bool ReleaseCapture();
@@ -1148,6 +1319,8 @@ namespace SignalCopilotSetup
             }
             _pathBox.Text = targetDir;
 
+            try { File.WriteAllText(InstallLogPath, ""); } catch { }
+            Log("Instalación iniciada en: " + targetDir);
             _installing = true;
             _errorLabel.Text = "";
             _statusLabel.ForeColor = Color.FromArgb(51, 65, 85);
@@ -1204,6 +1377,15 @@ namespace SignalCopilotSetup
             _chkLaunch.Enabled = true;
             _cancelBtn.Enabled = true;
             _closeBtn.Enabled = true;
+
+            string detail = message ?? "";
+            if (detail.Length > 800) detail = detail.Substring(0, 800) + "…";
+            MessageBox.Show(
+                this,
+                detail + "\n\nSe ha guardado el detalle completo en:\n" + InstallLogPath,
+                "SignalCopilot — Error de instalación",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
         }
 
         private void ShowSuccess(string targetDir, string exePath, bool launched)
@@ -1333,7 +1515,7 @@ namespace SignalCopilotSetup
                 key.SetValue("Publisher", "urtziDV");
                 key.SetValue("InstallLocation", targetDir);
                 key.SetValue("DisplayIcon", Path.Combine(targetDir, "SignalCopilot.exe") + ",0");
-                key.SetValue("DisplayVersion", "0.2.1");
+                key.SetValue("DisplayVersion", AppVersion.Value);
                 key.SetValue("NoModify", 1);
                 key.SetValue("NoRepair", 1);
                 key.SetValue("UninstallString", "cmd.exe /c rmdir /s /q \"" + targetDir + "\"");
@@ -1381,32 +1563,69 @@ namespace SignalCopilotSetup
                     }
                 }
 
-                string venvPython = Path.Combine(targetDir, "backend", ".venv", "Scripts", "python.exe");
-                if (!File.Exists(venvPython))
-                {
-                    SetProgress("Creando entorno Python (puede tardar 1-2 min)...", 70);
-                    ProcessStartInfo venvInfo = new ProcessStartInfo("python", "-m venv backend\\.venv")
-                    {
-                        WorkingDirectory = targetDir,
-                        UseShellExecute = false,
-                        CreateNoWindow = true
-                    };
-                    Process pVenv = Process.Start(venvInfo);
-                    if (pVenv != null) pVenv.WaitForExit();
-                }
-
+                string venvDir = Path.Combine(targetDir, "backend", ".venv");
+                string venvPython = Path.Combine(venvDir, "Scripts", "python.exe");
+                bool venvReady = false;
                 if (File.Exists(venvPython))
                 {
-                    SetProgress("Instalando dependencias Python y drivers PLC...", 84);
-                    ProcessStartInfo pipInfo = new ProcessStartInfo(
-                        venvPython, "-m pip install --quiet -r backend\\requirements.txt asyncua python-snap7 pycomm3")
+                    string existingOut;
+                    if (RunProcess(venvPython, "--version", targetDir, "Comprobar entorno Python", out existingOut, 15000) == 0)
+                        venvReady = true;
+                }
+                if (!venvReady)
+                {
+                    SetProgress("Localizando Python 3.11+...", 63);
+                    string pythonVersion;
+                    string pythonExe = FindPython(out pythonVersion);
+                    if (string.IsNullOrEmpty(pythonExe))
                     {
-                        WorkingDirectory = targetDir,
-                        UseShellExecute = false,
-                        CreateNoWindow = true
-                    };
-                    Process pPip = Process.Start(pipInfo);
-                    if (pPip != null) pPip.WaitForExit();
+                        throw new Exception(
+                            "No se encontró Python 3.11 o superior en este equipo. " +
+                            "Instálalo desde https://www.python.org/downloads/ (marca 'Add python.exe to PATH') " +
+                            "y vuelve a ejecutar el instalador.");
+                    }
+                    if (Directory.Exists(venvDir))
+                    {
+                        try
+                        {
+                            Directory.Delete(venvDir, true);
+                            Log("Entorno Python anterior eliminado");
+                        }
+                        catch (Exception ex)
+                        {
+                            Log("No se pudo eliminar el entorno anterior: " + ex.Message);
+                        }
+                    }
+                    SetProgress("Creando entorno Python (puede tardar 1-2 min)...", 70);
+                    string venvOut;
+                    int venvCode = RunProcess(
+                        pythonExe, "-m venv backend\\.venv", targetDir, "Crear entorno Python", out venvOut, 0);
+                    if (venvCode != 0 || !File.Exists(venvPython))
+                    {
+                        throw new Exception(
+                            "No se pudo crear el entorno Python con " + pythonExe +
+                            " (código " + venvCode + "). " + LastLine(venvOut));
+                    }
+                    venvReady = true;
+                }
+
+                if (venvReady)
+                {
+                    SetProgress("Instalando dependencias Python y drivers PLC...", 84);
+                    string pipOut;
+                    int pipCode = RunProcess(
+                        venvPython,
+                        "-m pip install --quiet -r backend\\requirements.txt asyncua python-snap7 pycomm3",
+                        targetDir,
+                        "Instalar dependencias Python",
+                        out pipOut,
+                        0);
+                    if (pipCode != 0)
+                    {
+                        throw new Exception(
+                            "No se pudieron instalar las dependencias Python (código " + pipCode + "). " +
+                            LastLine(pipOut));
+                    }
                 }
 
                 SetProgress("Creando accesos directos...", 94);
@@ -1437,6 +1656,7 @@ namespace SignalCopilotSetup
             }
             catch (Exception ex)
             {
+                Log("ERROR: " + ex);
                 SetProgress("Error: " + ex.Message, 0);
                 BeginInvoke(new Action(delegate { ShowInlineError(ex.Message); }));
             }

@@ -1,11 +1,15 @@
-# Builds SignalCopilot.exe, release\SignalCopilot-win64.zip, and release\SignalCopilot-Setup.exe
+# Builds SignalCopilot.exe, release\SignalCopilot-win64.zip, and release\SignalCopilot-Setup-<version>.exe
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $PSScriptRoot
 $ReleaseDir = Join-Path $Root "release"
 $StageDir = Join-Path $ReleaseDir "stage"
 $ZipPath = Join-Path $ReleaseDir "SignalCopilot-win64.zip"
-$SetupExe = Join-Path $ReleaseDir "SignalCopilot-Setup.exe"
+$Version = (Get-Content (Join-Path $Root "frontend\package.json") -Raw | ConvertFrom-Json).version
+if (-not $Version) {
+    Write-Error "No se pudo leer la versión de frontend\package.json"
+}
+$SetupExe = Join-Path $ReleaseDir "SignalCopilot-Setup-$Version.exe"
 $SetupCs = Join-Path $PSScriptRoot "installer\SignalCopilotSetup.cs"
 $IconPath = Join-Path $Root "assets\signalcopilot.ico"
 $CscExe = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
@@ -66,7 +70,19 @@ if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
 )
 Remove-Item -Recurse -Force $StageDir
 
-Write-Host "4/4 Compilando instalador GUI SignalCopilot-Setup.exe..." -ForegroundColor Cyan
+Write-Host "4/4 Compilando instalador GUI SignalCopilot-Setup-$Version.exe..." -ForegroundColor Cyan
+# Keep the installer UI's displayed version in sync with frontend\package.json
+$VersionCs = Join-Path $env:TEMP ("SignalCopilotSetupVersion-" + [guid]::NewGuid().ToString("N") + ".cs")
+$EscapedVersion = $Version.Replace("\", "\\").Replace('"', '\"')
+Set-Content -Path $VersionCs -Encoding UTF8 -Value @"
+namespace SignalCopilotSetup
+{
+    internal static class AppVersion
+    {
+        public const string Value = "$EscapedVersion";
+    }
+}
+"@
 $SetupArgs = @(
     "/nologo",
     "/optimize+",
@@ -86,15 +102,20 @@ $LogoPath = Join-Path $Root "assets\signalcopilot-256.png"
 if (Test-Path $LogoPath) {
     $SetupArgs += "/resource:$LogoPath,SignalCopilot.logo.png"
 }
-# Embed the full package so SignalCopilot-Setup.exe is a single offline installer
+# Embed the full package so SignalCopilot-Setup-<version>.exe is a single offline installer
 if (Test-Path $ZipPath) {
     $SetupArgs += "/resource:$ZipPath,SignalCopilot.package.zip"
 }
 $SetupArgs += "/codepage:65001"
+$SetupArgs += $VersionCs
 $SetupArgs += $SetupCs
-& $CscExe @SetupArgs
-if ($LASTEXITCODE -ne 0) {
-    Write-Error "Falló la compilación de SignalCopilot-Setup.exe (código $LASTEXITCODE)"
+try {
+    & $CscExe @SetupArgs
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "Falló la compilación de SignalCopilot-Setup-$Version.exe (código $LASTEXITCODE)"
+    }
+} finally {
+    Remove-Item -Force $VersionCs -ErrorAction SilentlyContinue
 }
 
 Write-Host ""

@@ -50,7 +50,7 @@ Pensada para el día a día real en planta y FAT/SAT:
 - **Estado de conexión honesto en 1 clic:** la cabecera muestra si estás en **`PLC Online`**, **`Simulador`**, **`Sin PLC`** (con error exacto) o **`Desconectado`**, permitiendo alternar sin perder tu IP ni credenciales OPC UA.
 - **Sin buscar en 15 pestañas de Excel ni 500 páginas de PDF:** importador nativo multi-hoja `PSXXXX_RESUMEN.xlsm` (`PS1`/`PS2`/`PS3`, `IP PROFINET`, `Red Campo*`, `IO INTRA`, `DETECTORES`, `MOTORES` y **extracción de variadores/servos desde `Red Ethernet` + `MOT`**) e **indexador/visor de esquemas eléctricos PDF** para saltar a la página del tag, servo o nodo ASi.
 - **Sin peleas con servos y variadores:** calculadora de relación de inercias y par, aviso de obtención de datos desde la **chapa de características del motor**, checklists de cableado, guías de autotune y base de fallos buscable.
-- **Sin actas hechas a mano e instalador listo:** exportación instantánea de **informe FAT/SAT** en **PDF** (con fotos) y **Excel**, **instalador GUI `SignalCopilot-Setup.exe`**, icono propio y **auto-actualización en segundo plano** desde GitHub Releases.
+- **Sin actas hechas a mano e instalador listo:** exportación instantánea de **informe FAT/SAT** en **PDF** (con fotos) y **Excel**, **instalador GUI `SignalCopilot-Setup-<versión>.exe`**, icono propio y **auto-actualización en segundo plano** desde GitHub Releases.
 
 ---
 
@@ -65,7 +65,7 @@ Pensada para el día a día real en planta y FAT/SAT:
 | **5. Servos y Variadores** | Activos del proyecto, calculadora de **inercia y par** con relación de reductora recomendada y aviso de freno/regenerativa en ejes verticales, recordatorio de lectura desde **chapa de características del motor**, guías de cableado/autotune y diagnóstico de fallos (**Siemens S200/S210/S120/V90/G120C**, **Omron 1S/G5/MX2**, **Lenze i550/Motec**). |
 | **6. Auditoría Estática Offline** | Analizador de **TIA Portal Openness XML**, **PLCopen XML (Sysmac)** y **Studio 5000 `.L5X`** para detectar `DOUBLE_COIL`, `UNUSED_IO`, `UNDECLARED_TAG` y `MISSING_METADATA`, además de cruce contra **EPLAN** y **SEE Electrical**. |
 | **7. Informes FAT / SAT** | Exportación directa a **PDF** (`reportlab` con miniaturas de fotos adjuntas) y **Excel** (`.xlsx` multi-pestaña: Resumen FAT, Listado IO, Analógicas y *Punch List* de incidencias). |
-| **8. Experiencia, Instalador & Updates** | **Modo oscuro / claro** de alto contraste con botón Sol/Luna persistido, **icono propio** en EXEs/accesos directos/favicon, **instalador GUI `SignalCopilot-Setup.exe`**, lanzador **`SignalCopilot.exe`** con apertura automática del navegador, CI de **GitHub Releases** y **auto-actualizador en segundo plano**. |
+| **8. Experiencia, Instalador & Updates** | **Modo oscuro / claro** de alto contraste con botón Sol/Luna persistido, **icono propio** en EXEs/accesos directos/favicon, **instalador GUI `SignalCopilot-Setup-<versión>.exe`**, lanzador **`SignalCopilot.exe`** con apertura automática del navegador, CI de **GitHub Releases** y **auto-actualizador en segundo plano**. |
 
 ---
 
@@ -197,9 +197,9 @@ SignalCopilot/
 │       └── utils/          # Web Audio API (tonos de flanco, cruce y OK)
 ├── scripts/
 │   ├── launcher/           # Código fuente C# del lanzador nativo SignalCopilot.exe
-│   ├── installer/          # Código fuente C# WinForms del instalador SignalCopilot-Setup.exe
+│   ├── installer/          # Código fuente C# WinForms del instalador SignalCopilot-Setup-<versión>.exe
 │   ├── build-launcher.ps1  # Compila SignalCopilot.exe con icono incrustado
-│   ├── build-installer.ps1 # Empaqueta release/SignalCopilot-win64.zip y SignalCopilot-Setup.exe
+│   ├── build-installer.ps1 # Empaqueta release/SignalCopilot-win64.zip y SignalCopilot-Setup-<versión>.exe
 │   └── start-signalcopilot.ps1
 ├── docs/
 │   ├── MANUAL_USUARIO.md   # Manual completo en español
@@ -228,15 +228,15 @@ cd ..
 
 ### 2. Iniciar la aplicación
 
-**Opción A — Instalador gráfico de Windows `SignalCopilot-Setup.exe` (recomendado):**
+**Opción A — Instalador gráfico de Windows `SignalCopilot-Setup-<versión>.exe` (recomendado):**
 
-Descarga `SignalCopilot-Setup.exe` desde [GitHub Releases](https://github.com/urtziDV/SignalCopilot/releases) o compílalo localmente con:
+Descarga `SignalCopilot-Setup-<versión>.exe` desde [GitHub Releases](https://github.com/urtziDV/SignalCopilot/releases) o compílalo localmente con:
 
 ```powershell
 .\scripts\build-installer.ps1
 ```
 
-Genera `release\SignalCopilot-Setup.exe` y `release\SignalCopilot-win64.zip`. Al instalarlo:
+Genera `release\SignalCopilot-Setup-<versión>.exe` y `release\SignalCopilot-win64.zip`. Al instalarlo:
 - Instala en `%LocalAppData%\SignalCopilot` (sin necesitar permisos de administrador).
 - Crea el entorno Python, instala dependencias + drivers PLC y añade accesos directos en Escritorio y Menú Inicio.
 - Conserva intacta la carpeta `backend\data\` en actualizaciones.
