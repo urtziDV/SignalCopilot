@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
   Cable,
   Camera,
   Check,
@@ -23,6 +25,72 @@ import type { BusType, CheckStatus, Signal } from '../types';
 import { sound } from '../utils/sound';
 
 type SubTab = 'DI' | 'DO' | 'ANALOG';
+type SortField = 'plc_ref' | 'address' | 'tag' | 'status';
+type SortDir = 'asc' | 'desc';
+
+const STATUS_RANK: Record<CheckStatus, number> = {
+  PENDING: 0,
+  NOK: 1,
+  CROSSED: 2,
+  OK: 3,
+};
+
+function extractPlcRefIndex(plcRef?: string): number | null {
+  if (!plcRef) return null;
+  const m = plcRef.match(/\[(\d+)\]/);
+  return m ? Number(m[1]) : null;
+}
+
+function parseAddressKey(addr: string): [string, number, number, string] {
+  const clean = (addr || '').trim().toUpperCase();
+  const m = clean.match(/^%?([A-Z]+)(\d+)(?:\.(\d+))?/);
+  if (!m) return ['ZZZ', Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, clean];
+  return [m[1], Number(m[2]), m[3] !== undefined ? Number(m[3]) : -1, clean];
+}
+
+function compareByAddress(a: Signal, b: Signal): number {
+  const [areaA, byteA, bitA, rawA] = parseAddressKey(a.address);
+  const [areaB, byteB, bitB, rawB] = parseAddressKey(b.address);
+  if (areaA !== areaB) return areaA.localeCompare(areaB);
+  if (byteA !== byteB) return byteA - byteB;
+  if (bitA !== bitB) return bitA - bitB;
+  return rawA.localeCompare(rawB, undefined, { numeric: true, sensitivity: 'base' });
+}
+
+function compareByPlcRef(a: Signal, b: Signal): number {
+  const idxA = extractPlcRefIndex(a.plc_ref);
+  const idxB = extractPlcRefIndex(b.plc_ref);
+  if (idxA !== null && idxB !== null) {
+    if (idxA !== idxB) return idxA - idxB;
+    return compareByAddress(a, b);
+  }
+  if (idxA !== null) return -1;
+  if (idxB !== null) return 1;
+  return compareByAddress(a, b);
+}
+
+function sortSignals(list: Signal[], sortBy: SortField, sortDir: SortDir): Signal[] {
+  const factor = sortDir === 'asc' ? 1 : -1;
+  return [...list].sort((a, b) => {
+    let cmp = 0;
+    if (sortBy === 'plc_ref') {
+      const idxA = extractPlcRefIndex(a.plc_ref);
+      const idxB = extractPlcRefIndex(b.plc_ref);
+      // Always keep entries without a PLC.IN/OUT[X] reference after numbered ones
+      if (idxA === null && idxB !== null) return 1;
+      if (idxA !== null && idxB === null) return -1;
+      cmp = compareByPlcRef(a, b);
+    } else if (sortBy === 'address') {
+      cmp = compareByAddress(a, b);
+    } else if (sortBy === 'tag') {
+      cmp = a.tag.localeCompare(b.tag, undefined, { numeric: true, sensitivity: 'base' });
+    } else if (sortBy === 'status') {
+      cmp = (STATUS_RANK[a.check_status] ?? 9) - (STATUS_RANK[b.check_status] ?? 9);
+      if (cmp === 0) cmp = compareByPlcRef(a, b);
+    }
+    return cmp * factor;
+  });
+}
 
 export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unknown>) => boolean }) {
   const { activeProjectId, signals, schematics, upsertLocalSignal } = useProjectStore();
@@ -39,6 +107,8 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
   const [subTab, setSubTab] = useState<SubTab>('DI');
   const [busFilter, setBusFilter] = useState<'ALL' | BusType>('ALL');
   const [safetyFilter, setSafetyFilter] = useState<'ALL' | 'STANDARD' | 'SAFETY'>('ALL');
+  const [sortBy, setSortBy] = useState<SortField>('plc_ref');
+  const [sortDir, setSortDir] = useState<SortDir>('asc');
   const [search, setSearch] = useState('');
   const [noteDraft, setNoteDraft] = useState('');
   const [doMode, setDoMode] = useState<'pulse' | 'hold'>('pulse');
@@ -54,6 +124,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
     () => signals.filter((s) => s.io_type === 'AI' || s.io_type === 'AO'),
     [signals],
   );
+  const sortedDiForPicker = useMemo(() => sortSignals(diSignals, sortBy, sortDir), [diSignals, sortBy, sortDir]);
 
   useEffect(() => {
     if (!selectedAnalogId && analogSignals.length > 0) {
@@ -79,7 +150,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
 
   const filterList = (list: Signal[]) => {
     const q = search.trim().toLowerCase();
-    return list.filter((s) => {
+    const filtered = list.filter((s) => {
       if (busFilter !== 'ALL' && s.bus_type !== busFilter) return false;
       if (safetyFilter === 'SAFETY' && !s.is_safety) return false;
       if (safetyFilter === 'STANDARD' && s.is_safety) return false;
@@ -95,6 +166,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
         s.device_model.toLowerCase().includes(q)
       );
     });
+    return sortSignals(filtered, sortBy, sortDir);
   };
 
   const handleCheck = async (
@@ -313,6 +385,42 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
               </button>
             ))}
           </div>
+
+          <div className="flex items-center gap-1.5 ml-auto">
+            <SearchableSelect
+              value={sortBy}
+              onChange={(val) => setSortBy(val as SortField)}
+              options={[
+                { value: 'plc_ref', label: 'Orden: Ref. PLC (IN/OUT[X])' },
+                { value: 'address', label: 'Orden: Dirección (%I / %Q)' },
+                { value: 'tag', label: 'Orden: Tag (A–Z)' },
+                { value: 'status', label: 'Orden: Estado (Pendientes)' },
+              ]}
+              searchPlaceholder="Ordenar por..."
+              className="w-[225px]"
+              buttonClassName="min-h-[38px] px-3 text-xs font-bold"
+              menuWidthClass="min-w-[235px]"
+              ariaLabel="Ordenar señales por"
+            />
+            <button
+              type="button"
+              onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+              title={sortDir === 'asc' ? 'Orden ascendente — clic para descendente' : 'Orden descendente — clic para ascendente'}
+              className="min-h-[38px] px-3 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-bold text-slate-100 flex items-center gap-1.5 transition"
+            >
+              {sortDir === 'asc' ? (
+                <>
+                  <ArrowUpNarrowWide className="h-4 w-4 text-sky-400" />
+                  <span>Asc</span>
+                </>
+              ) : (
+                <>
+                  <ArrowDownWideNarrow className="h-4 w-4 text-amber-400" />
+                  <span>Desc</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -326,7 +434,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
               Señal esperada (detector cruces):
             </div>
             <ExpectedSignalPicker
-              signals={diSignals}
+              signals={sortedDiForPicker}
               value={expectedDiId}
               onChange={selectExpectedDi}
             />
