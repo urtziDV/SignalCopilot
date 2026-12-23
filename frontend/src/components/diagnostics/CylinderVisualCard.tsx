@@ -124,6 +124,11 @@ export function CylinderVisualCard({
             </h3>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
+            {act.plc_ref && (
+              <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 font-mono-ind text-[10px] font-extrabold text-violet-300">
+                {act.plc_ref}
+              </span>
+            )}
             <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-300">
               {isDouble ? 'EV 5/2 Biestable' : 'EV 5/2 Monoestable'}
             </span>
@@ -183,10 +188,17 @@ export function CylinderVisualCard({
               Recogido (-)
             </div>
             {hasRet ? (
-              <div className="font-mono-ind text-[11px] font-bold text-white truncate" title={`${act.di_retracted_tag} (${act.di_retracted_address || ''}) ${act.di_retracted_desc || ''}`}>
-                {act.di_retracted_tag}
-                {act.di_retracted_address && (
-                  <span className="text-sky-300 font-normal ml-1">{act.di_retracted_address}</span>
+              <div className="space-y-0.5 min-w-0">
+                <div className="font-mono-ind text-[11px] font-bold text-white truncate" title={`${act.di_retracted_tag} (${act.di_retracted_address || ''}) ${act.di_retracted_desc || ''}`}>
+                  {act.di_retracted_tag}
+                  {act.di_retracted_address && (
+                    <span className="text-sky-300 font-normal ml-1">{act.di_retracted_address}</span>
+                  )}
+                </div>
+                {act.di_retracted_plc_ref && (
+                  <span className="inline-block rounded border border-violet-500/40 bg-violet-500/15 px-1 py-0 font-mono-ind text-[9px] font-extrabold text-violet-300">
+                    {act.di_retracted_plc_ref}
+                  </span>
                 )}
               </div>
             ) : (
@@ -222,10 +234,17 @@ export function CylinderVisualCard({
               Extendido (+)
             </div>
             {hasExt ? (
-              <div className="font-mono-ind text-[11px] font-bold text-white truncate" title={`${act.di_extended_tag} (${act.di_extended_address || ''}) ${act.di_extended_desc || ''}`}>
-                {act.di_extended_tag}
-                {act.di_extended_address && (
-                  <span className="text-emerald-300 font-normal ml-1">{act.di_extended_address}</span>
+              <div className="space-y-0.5 min-w-0">
+                <div className="font-mono-ind text-[11px] font-bold text-white truncate" title={`${act.di_extended_tag} (${act.di_extended_address || ''}) ${act.di_extended_desc || ''}`}>
+                  {act.di_extended_tag}
+                  {act.di_extended_address && (
+                    <span className="text-emerald-300 font-normal ml-1">{act.di_extended_address}</span>
+                  )}
+                </div>
+                {act.di_extended_plc_ref && (
+                  <span className="inline-block rounded border border-violet-500/40 bg-violet-500/15 px-1 py-0 font-mono-ind text-[9px] font-extrabold text-violet-300">
+                    {act.di_extended_plc_ref}
+                  </span>
                 )}
               </div>
             ) : (
@@ -390,6 +409,11 @@ export function CylinderVisualCard({
                   <span className="text-sky-300 font-normal ml-1">{act.do_extend_address}</span>
                 )}
               </div>
+              {act.do_extend_plc_ref && (
+                <span className="inline-block rounded border border-violet-500/40 bg-violet-500/15 px-1 py-0 font-mono-ind text-[9px] font-extrabold text-violet-300">
+                  {act.do_extend_plc_ref}
+                </span>
+              )}
             </div>
           </div>
           <button
@@ -432,6 +456,11 @@ export function CylinderVisualCard({
                     <span className="text-sky-300 font-normal ml-1">{act.do_retract_address}</span>
                   )}
                 </div>
+                {act.do_retract_plc_ref && (
+                  <span className="inline-block rounded border border-violet-500/40 bg-violet-500/15 px-1 py-0 font-mono-ind text-[9px] font-extrabold text-violet-300">
+                    {act.do_retract_plc_ref}
+                  </span>
+                )}
               </div>
             </div>
             <button

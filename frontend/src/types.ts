@@ -49,6 +49,7 @@ export interface Signal {
   module: string;
   channel: string;
   wire_number: string;
+  plc_ref?: string;
   normal_state: 'NO' | 'NC';
   is_safety?: boolean;
   plc_vendor: VendorType;
@@ -249,24 +250,29 @@ export interface ActuatorItem {
   id: number;
   project_id: number;
   name: string;
+  plc_ref?: string;
   actuator_type: 'cylinder_single' | 'cylinder_double';
   do_extend_id: number;
   do_extend_tag: string | null;
   do_extend_address?: string | null;
   do_extend_desc?: string | null;
+  do_extend_plc_ref?: string;
   do_extend_wire?: string;
   do_retract_id: number | null;
   do_retract_tag: string | null;
   do_retract_address?: string | null;
   do_retract_desc?: string | null;
+  do_retract_plc_ref?: string;
   di_retracted_id: number | null;
   di_retracted_tag: string | null;
   di_retracted_address?: string | null;
   di_retracted_desc?: string | null;
+  di_retracted_plc_ref?: string;
   di_extended_id: number | null;
   di_extended_tag: string | null;
   di_extended_address?: string | null;
   di_extended_desc?: string | null;
+  di_extended_plc_ref?: string;
   timeout_sec: number;
   last_extend_ms: number | null;
   last_retract_ms: number | null;
@@ -356,6 +362,7 @@ export interface DriveAsset {
   id: number;
   project_id: number;
   tag: string;
+  plc_ref?: string;
   name: string;
   drive_category: DriveCategory;
   vendor: DriveVendor;
@@ -607,6 +614,7 @@ export interface NetworkDevice {
   id: number;
   project_id: number;
   tag: string;
+  plc_ref?: string;
   name: string;
   category: DeviceCategory;
   vendor: string;
@@ -648,6 +656,7 @@ export interface HardwareChannel {
   is_safety: boolean;
   description: string;
   wire_number: string;
+  plc_ref?: string;
   bool_value: boolean | null;
   ma_value: number | null;
   eng_value: number | null;
@@ -764,6 +773,7 @@ export interface NetworkDiagnosticIssue {
 export interface MissingProjectDevice {
   ip: string;
   tag: string;
+  plc_ref?: string;
   name: string;
   category: DeviceCategory;
 }

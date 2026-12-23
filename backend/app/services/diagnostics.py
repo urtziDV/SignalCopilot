@@ -11,6 +11,7 @@ from app.db.models import Actuator, CheckEvent, DriveAsset, NetworkDevice, PLCCo
 from app.drivers.base import PLCDriver, SignalReading
 from app.drivers.mock_driver import MockPLCDriver
 from app.services.polling_engine import PollingEngine
+from app.services.plc_refs import infer_signal_plc_ref
 from app.services.safety_watchdog import SafetyWatchdog
 
 
@@ -471,6 +472,7 @@ def _build_channel_list(signals: list[Signal], readings: dict[int, SignalReading
                 "is_safety": bool(s.is_safety),
                 "description": s.description,
                 "wire_number": s.wire_number,
+                "plc_ref": infer_signal_plc_ref(s.tag, s.plc_ref),
                 "bool_value": bool_val,
                 "ma_value": ma_val,
                 "eng_value": eng_val,

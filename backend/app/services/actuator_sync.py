@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Actuator, Signal
+from app.services.plc_refs import format_element_plc_ref
 
 VALVE_CODE_RE = re.compile(r"(?<![A-Z0-9])(\d+)(QC|QB|QM|YV|EV)(\d+)(?![A-Z0-9])", re.IGNORECASE)
 LEADING_NUM_RE = re.compile(r"(?:^(?:OUT|IN)\d+[_-])?(\d{2,4})[A-Z]", re.IGNORECASE)
@@ -266,18 +267,28 @@ def _token_overlap_score(do_tokens: set[str], di_tokens: set[str]) -> int:
     return score
 
 
-def _build_ev_hint_map(ev_hints: list[dict[str, str]] | None) -> tuple[set[str], dict[str, str]]:
+def _build_ev_hint_map(
+    ev_hints: list[dict[str, str]] | None,
+) -> tuple[set[str], dict[str, str], dict[str, str], dict[str, str]]:
     keys: set[str] = set()
     desc_map: dict[str, str] = {}
+    ref_map: dict[str, str] = {}
+    prefix_ref_map: dict[str, str] = {}
     for item in ev_hints or []:
         name = (item.get("name") or item.get("tag") or "").strip().upper()
         desc = (item.get("description") or "").strip()
+        plc_ref = (item.get("plc_ref") or "").strip() or format_element_plc_ref("EV", item.get("num"), item.get("tag") or "")
         if not name:
             continue
         keys.add(name)
         if desc:
             desc_map[name] = desc
-    return keys, desc_map
+        if plc_ref:
+            ref_map[name] = plc_ref
+            m = re.match(r"^(\d+)", name)
+            if m and m.group(1) not in prefix_ref_map:
+                prefix_ref_map[m.group(1)] = plc_ref
+    return keys, desc_map, ref_map, prefix_ref_map
 
 
 def detect_actuators_from_signals(
@@ -285,7 +296,7 @@ def detect_actuators_from_signals(
     ev_hints: list[dict[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
     """Detect single- and double-acting actuators/EVs and pair their DI detectors."""
-    hint_keys, hint_descs = _build_ev_hint_map(ev_hints)
+    hint_keys, hint_descs, hint_refs, prefix_refs = _build_ev_hint_map(ev_hints)
 
     # 1. Group candidate DOs
     groups: dict[str, list[tuple[Signal, str]]] = {}
@@ -337,6 +348,11 @@ def detect_actuators_from_signals(
         raw_desc = " ".join(filter(None, [do_ext.description, do_ret.description if do_ret else ""]))
         clean_desc = _clean_description(do_ext.description or (do_ret.description if do_ret else ""))
         hint_desc = hint_descs.get(valve_code.upper(), "") if valve_code else ""
+        plc_ref = hint_refs.get(valve_code.upper(), "") if valve_code else ""
+        if not plc_ref and label_code:
+            m_pref = re.match(r"^(\d+)", label_code.upper())
+            if m_pref:
+                plc_ref = prefix_refs.get(m_pref.group(1), "")
         display_desc = clean_desc or hint_desc
         if display_desc and label_code and label_code.upper() not in display_desc.upper():
             name = f"{label_code} — {display_desc}"[:200]
@@ -352,6 +368,7 @@ def detect_actuators_from_signals(
         actuators.append(
             {
                 "name": name,
+                "plc_ref": plc_ref,
                 "actuator_type": act_type,
                 "do_extend_id": do_ext.id,
                 "do_retract_id": do_ret.id if do_ret is not None else None,
@@ -437,6 +454,7 @@ def detect_actuators_from_signals(
         cleaned.append(
             {
                 "name": act["name"],
+                "plc_ref": act["plc_ref"],
                 "actuator_type": act["actuator_type"],
                 "do_extend_id": act["do_extend_id"],
                 "do_retract_id": act["do_retract_id"],
@@ -464,6 +482,7 @@ async def sync_actuators_from_project(
         select(Actuator).where(Actuator.project_id == project_id).order_by(Actuator.id)
     )
     existing = list(act_res.scalars().all())
+    by_do_ext = {a.do_extend_id: a for a in existing}
     used_do_ids: set[int] = set()
     for a in existing:
         used_do_ids.add(a.do_extend_id)
@@ -472,8 +491,13 @@ async def sync_actuators_from_project(
 
     detected = detect_actuators_from_signals(signals, ev_hints=ev_hints)
     added = 0
+    updated_refs = 0
     for item in detected:
         if item["do_extend_id"] in used_do_ids:
+            ex = by_do_ext.get(item["do_extend_id"])
+            if ex is not None and not ex.plc_ref and item.get("plc_ref"):
+                ex.plc_ref = item["plc_ref"]
+                updated_refs += 1
             continue
         if item["do_retract_id"] is not None and item["do_retract_id"] in used_do_ids:
             continue
@@ -484,7 +508,7 @@ async def sync_actuators_from_project(
             used_do_ids.add(item["do_retract_id"])
         added += 1
 
-    if added > 0:
+    if added > 0 or updated_refs > 0:
         await db.commit()
     refreshed = await db.execute(
         select(Actuator).where(Actuator.project_id == project_id).order_by(Actuator.id)

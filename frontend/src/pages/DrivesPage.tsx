@@ -319,6 +319,11 @@ export function DrivesPage() {
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono-ind text-base font-black text-white">{d.tag}</span>
+                          {d.plc_ref && (
+                            <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 font-mono-ind text-[10px] font-extrabold text-violet-300">
+                              {d.plc_ref}
+                            </span>
+                          )}
                           <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase text-sky-300">
                             {d.drive_category === 'servo' ? 'SERVO' : 'VFD'} · {d.vendor} {d.model}
                           </span>

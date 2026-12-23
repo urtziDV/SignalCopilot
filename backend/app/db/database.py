@@ -46,6 +46,7 @@ _SIGNAL_EXTRA_COLUMNS = [
     ("bus_port_bit", "VARCHAR(64) NOT NULL DEFAULT ''"),
     ("device_model", "VARCHAR(160) NOT NULL DEFAULT ''"),
     ("is_safety", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("plc_ref", "VARCHAR(80) NOT NULL DEFAULT ''"),
 ]
 
 
@@ -72,6 +73,11 @@ async def init_db(target_engine: AsyncEngine | None = None) -> None:
         for col_name, col_def in _PLC_CONN_EXTRA_COLUMNS:
             if col_name not in existing_conn_cols:
                 await conn.execute(text(f"ALTER TABLE plc_connections ADD COLUMN {col_name} {col_def}"))
+        for tbl in ("actuators", "drive_assets"):
+            res_tbl = await conn.execute(text(f"PRAGMA table_info({tbl})"))
+            tbl_cols = {row[1] for row in res_tbl.fetchall()}
+            if "plc_ref" not in tbl_cols:
+                await conn.execute(text(f"ALTER TABLE {tbl} ADD COLUMN plc_ref VARCHAR(80) NOT NULL DEFAULT ''"))
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:

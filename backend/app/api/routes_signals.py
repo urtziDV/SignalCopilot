@@ -21,9 +21,16 @@ from app.schemas.signal import (
     SignalUpdate,
 )
 from app.services.importer import commit_import, preview_import
+from app.services.plc_refs import infer_signal_plc_ref
 from app.services.resumen_importer import commit_resumen_import, parse_resumen_workbook
 
 router = APIRouter(prefix="/api", tags=["signals"])
+
+
+def _to_signal_read(s: Signal) -> SignalRead:
+    out = SignalRead.model_validate(s)
+    out.plc_ref = infer_signal_plc_ref(s.tag, s.plc_ref)
+    return out
 
 
 @router.get("/projects/{project_id}/signals", response_model=list[SignalRead])
@@ -52,8 +59,9 @@ async def list_signals(
             or q in s.description.lower()
             or q in s.cabinet.lower()
             or q in s.wire_number.lower()
+            or q in infer_signal_plc_ref(s.tag, s.plc_ref).lower()
         ]
-    return [SignalRead.model_validate(s) for s in signals]
+    return [_to_signal_read(s) for s in signals]
 
 
 @router.post("/projects/{project_id}/signals", response_model=SignalRead, status_code=status.HTTP_201_CREATED)
@@ -71,7 +79,7 @@ async def create_signal(
     await db.refresh(sig)
     await registry.sync_project_signals(project_id, db)
     await registry.broadcast_signals_changed(project_id)
-    return SignalRead.model_validate(sig)
+    return _to_signal_read(sig)
 
 
 @router.patch("/signals/{signal_id}", response_model=SignalRead)

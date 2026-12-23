@@ -15,6 +15,7 @@ router = APIRouter(prefix="/api", tags=["drives"])
 
 class DriveCreate(BaseModel):
     tag: str = Field(..., min_length=1, max_length=120)
+    plc_ref: str = Field(default="", max_length=80)
     name: str = ""
     drive_category: Literal["servo", "vfd"] = "vfd"
     vendor: Literal["siemens", "omron", "lenze"] = "siemens"
@@ -36,6 +37,7 @@ class DriveCreate(BaseModel):
 
 class DriveUpdate(BaseModel):
     name: str | None = None
+    plc_ref: str | None = None
     model: str | None = None
     reference: str | None = None
     ip_address: str | None = None
@@ -88,6 +90,7 @@ def _drive_to_dict(d: DriveAsset) -> dict:
         "id": d.id,
         "project_id": d.project_id,
         "tag": d.tag,
+        "plc_ref": d.plc_ref or "",
         "name": d.name,
         "drive_category": d.drive_category,
         "vendor": d.vendor,

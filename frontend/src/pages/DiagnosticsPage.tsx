@@ -868,6 +868,7 @@ export function DiagnosticsPage() {
                             <tr>
                               <th className="px-3 py-2">Canal</th>
                               <th className="px-3 py-2">Tag</th>
+                              <th className="px-3 py-2">Ref. PLC</th>
                               <th className="px-3 py-2">Dirección</th>
                               <th className="px-3 py-2">Tipo</th>
                               <th className="px-3 py-2">NO/NC</th>
@@ -888,6 +889,15 @@ export function DiagnosticsPage() {
                                 >
                                   <td className="px-3 py-2 font-mono-ind text-slate-400">{ch.channel}</td>
                                   <td className="px-3 py-2 font-mono-ind font-bold text-white">{ch.tag}</td>
+                                  <td className="px-3 py-2 font-mono-ind whitespace-nowrap">
+                                    {ch.plc_ref ? (
+                                      <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-violet-300">
+                                        {ch.plc_ref}
+                                      </span>
+                                    ) : (
+                                      <span className="text-slate-500">-</span>
+                                    )}
+                                  </td>
                                   <td className="px-3 py-2 font-mono-ind text-sky-300">{ch.address || '-'}</td>
                                   <td className="px-3 py-2">
                                     <span className="font-bold text-slate-200">{ch.io_type}</span>
@@ -1685,7 +1695,7 @@ export function DiagnosticsPage() {
               <input
                 value={actSearch}
                 onChange={(e) => setActSearch(e.target.value)}
-                placeholder="Buscar EV, cilindro, tag, %Q..."
+                placeholder="Buscar EV, PLC.EV[X], PLC.OUT[X], %Q..."
                 className="w-full min-h-[42px] rounded-xl border border-slate-700 bg-slate-950 pl-9 pr-3 text-xs text-white focus:border-amber-500 focus:outline-none"
               />
             </div>
@@ -1794,12 +1804,17 @@ export function DiagnosticsPage() {
               if (!q) return true;
               return [
                 a.name,
+                a.plc_ref,
                 a.do_extend_tag,
+                a.do_extend_plc_ref,
                 a.do_extend_address,
                 a.do_retract_tag,
+                a.do_retract_plc_ref,
                 a.do_retract_address,
                 a.di_retracted_tag,
+                a.di_retracted_plc_ref,
                 a.di_extended_tag,
+                a.di_extended_plc_ref,
               ]
                 .filter(Boolean)
                 .some((v) => String(v).toLowerCase().includes(q));

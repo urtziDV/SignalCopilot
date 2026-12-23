@@ -21,6 +21,7 @@ class SignalCreate(BaseModel):
     module: str = ""
     channel: str = ""
     wire_number: str = ""
+    plc_ref: str = ""
     normal_state: NormalState = "NO"
     is_safety: bool = False
     plc_vendor: VendorType = "siemens"
@@ -46,6 +47,7 @@ class SignalUpdate(BaseModel):
     module: str | None = None
     channel: str | None = None
     wire_number: str | None = None
+    plc_ref: str | None = None
     normal_state: NormalState | None = None
     is_safety: bool | None = None
     plc_vendor: VendorType | None = None
@@ -75,6 +77,7 @@ class SignalRead(BaseModel):
     module: str
     channel: str
     wire_number: str
+    plc_ref: str = ""
     normal_state: str
     is_safety: bool = False
     plc_vendor: str

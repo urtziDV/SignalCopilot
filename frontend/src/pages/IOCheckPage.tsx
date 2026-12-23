@@ -86,6 +86,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
       if (!q) return true;
       return (
         s.tag.toLowerCase().includes(q) ||
+        (s.plc_ref || '').toLowerCase().includes(q) ||
         s.address.toLowerCase().includes(q) ||
         s.description.toLowerCase().includes(q) ||
         s.cabinet.toLowerCase().includes(q) ||
@@ -253,7 +254,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar tag, %I, ASi, IO-Link, ConveyLinx..."
+              placeholder="Buscar tag, PLC.IN[X], %I, ASi, IO-Link..."
               className="w-full h-[54px] rounded-xl border border-slate-800 bg-slate-900 pl-9 pr-3 text-sm text-slate-100 focus:border-amber-500 focus:outline-none"
             />
           </div>
@@ -414,8 +415,13 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       <BusBadge busType={expectedSig.bus_type} node={expectedSig.bus_node_address} />
                       <StatusBadge status={expectedSig.check_status} />
                     </div>
-                    <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-                      {expectedSig.tag}{' '}
+                    <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex flex-wrap items-center gap-2">
+                      <span>{expectedSig.tag}</span>
+                      {expectedSig.plc_ref && (
+                        <span className="rounded-lg border border-violet-500/40 bg-violet-500/15 px-2.5 py-0.5 font-mono-ind text-base font-extrabold text-violet-300">
+                          {expectedSig.plc_ref}
+                        </span>
+                      )}
                       <span className="font-mono-ind text-xl sm:text-2xl font-black text-amber-300">
                         {expectedSig.address || '-'}
                       </span>
@@ -488,8 +494,13 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                         </span>
                       )}
                     </div>
-                    <div className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
-                      {huntedSig.tag}
+                    <div className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white flex flex-wrap items-center gap-2.5">
+                      <span>{huntedSig.tag}</span>
+                      {huntedSig.plc_ref && (
+                        <span className="rounded-lg border border-violet-500/40 bg-violet-500/15 px-2.5 py-0.5 font-mono-ind text-lg font-extrabold text-violet-300">
+                          {huntedSig.plc_ref}
+                        </span>
+                      )}
                     </div>
                     <div className="text-sm text-slate-300">{huntedSig.description || 'Sin descripción'}</div>
                   </div>
@@ -616,6 +627,11 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-bold text-slate-100 text-sm">{sig.tag}</span>
+                          {sig.plc_ref && (
+                            <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 font-mono-ind text-[10px] font-extrabold text-violet-300">
+                              {sig.plc_ref}
+                            </span>
+                          )}
                           <span className="font-mono-ind text-xs text-sky-300">{sig.address}</span>
                           <NormalStateBadge state={sig.normal_state} />
                           {sig.is_safety && <SafetyBadge ioType={sig.io_type} />}
@@ -781,6 +797,11 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-base font-extrabold text-white">{sig.tag}</span>
+                        {sig.plc_ref && (
+                          <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 font-mono-ind text-[10px] font-extrabold text-violet-300">
+                            {sig.plc_ref}
+                          </span>
+                        )}
                         <span className="font-mono-ind text-xs text-orange-300">{sig.address}</span>
                         {sig.is_safety && <SafetyBadge ioType={sig.io_type} />}
                         <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
@@ -933,6 +954,11 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-xl font-extrabold text-white">{selectedAnalog.tag}</h2>
+                      {selectedAnalog.plc_ref && (
+                        <span className="rounded border border-violet-500/40 bg-violet-500/15 px-2 py-0.5 font-mono-ind text-xs font-extrabold text-violet-300">
+                          {selectedAnalog.plc_ref}
+                        </span>
+                      )}
                       <span className="rounded bg-slate-800 px-2 py-0.5 text-xs font-mono-ind text-violet-300">
                         {selectedAnalog.io_type} · {selectedAnalog.plc_vendor.toUpperCase()}
                       </span>

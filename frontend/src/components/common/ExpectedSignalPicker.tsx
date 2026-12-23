@@ -28,6 +28,7 @@ export function ExpectedSignalPicker({
     return signals.filter((s) => {
       const hay = [
         s.tag,
+        s.plc_ref,
         s.description,
         s.address,
         s.wire_number,
@@ -81,6 +82,11 @@ export function ExpectedSignalPicker({
           {selected ? (
             <div className="flex flex-wrap items-center gap-2 truncate">
               <span className="font-bold text-white">{selected.tag}</span>
+              {selected.plc_ref && (
+                <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 font-mono-ind text-[10px] font-extrabold text-violet-300">
+                  {selected.plc_ref}
+                </span>
+              )}
               <span className="font-mono-ind text-xs text-sky-300">{selected.address || '-'}</span>
               <NormalStateBadge state={selected.normal_state} />
               <span className="text-xs text-slate-300 truncate">
@@ -125,7 +131,7 @@ export function ExpectedSignalPicker({
                 ref={inputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar por comentario, tag, %I, hilo, ASi..."
+                placeholder="Buscar por PLC.IN[X], comentario, tag, %I, hilo, ASi..."
                 className="w-full min-h-[38px] rounded-lg border border-slate-700 bg-slate-900 pl-8 pr-8 text-xs text-white focus:border-amber-500 focus:outline-none"
               />
               {query && (
@@ -179,6 +185,11 @@ export function ExpectedSignalPicker({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-xs font-extrabold text-white">{s.tag}</span>
+                        {s.plc_ref && (
+                          <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 font-mono-ind text-[10px] font-extrabold text-violet-300">
+                            {s.plc_ref}
+                          </span>
+                        )}
                         <span className="font-mono-ind text-[11px] text-sky-300">{s.address || '-'}</span>
                         <NormalStateBadge state={s.normal_state} />
                         <BusBadge busType={s.bus_type} node={s.bus_node_address} />

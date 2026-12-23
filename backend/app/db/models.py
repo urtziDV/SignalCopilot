@@ -76,6 +76,7 @@ class Signal(Base):
     module: Mapped[str] = mapped_column(String(100), default="", nullable=False)
     channel: Mapped[str] = mapped_column(String(64), default="", nullable=False)
     wire_number: Mapped[str] = mapped_column(String(100), default="", nullable=False)
+    plc_ref: Mapped[str] = mapped_column(String(80), default="", nullable=False)
     normal_state: Mapped[str] = mapped_column(String(8), default="NO", nullable=False)  # NO|NC
     is_safety: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)  # F-DI / F-DO Safety
     plc_vendor: Mapped[str] = mapped_column(String(32), default="siemens", nullable=False)  # siemens|omron
@@ -134,6 +135,7 @@ class Actuator(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
+    plc_ref: Mapped[str] = mapped_column(String(80), default="", nullable=False)
     actuator_type: Mapped[str] = mapped_column(String(32), default="cylinder_single", nullable=False)
     # cylinder_single | cylinder_double
     do_extend_id: Mapped[int] = mapped_column(ForeignKey("signals.id", ondelete="CASCADE"), nullable=False)
@@ -176,6 +178,7 @@ class DriveAsset(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
     tag: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    plc_ref: Mapped[str] = mapped_column(String(80), default="", nullable=False)
     name: Mapped[str] = mapped_column(String(200), default="", nullable=False)
     drive_category: Mapped[str] = mapped_column(String(16), default="vfd", nullable=False)  # servo | vfd
     vendor: Mapped[str] = mapped_column(String(32), default="siemens", nullable=False)  # siemens | omron | lenze

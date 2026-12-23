@@ -10,6 +10,7 @@ from app.db.database import get_db
 from app.db.models import Actuator, DriveAsset, InterlockTree, NetworkDevice, PLCConnection, Project, Signal
 from app.drivers.registry import registry
 from app.services.actuator_sync import sync_actuators_from_project
+from app.services.plc_refs import infer_signal_plc_ref
 from app.services.diagnostics import (
     evaluate_interlock_tree,
     get_chattering_diagnostics,
@@ -24,6 +25,7 @@ router = APIRouter(prefix="/api/projects/{project_id}/diagnostics", tags=["diagn
 
 class ActuatorCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
+    plc_ref: str = Field(default="", max_length=80)
     actuator_type: Literal["cylinder_single", "cylinder_double"] = "cylinder_single"
     do_extend_id: int
     do_retract_id: int | None = None
@@ -57,29 +59,40 @@ def _actuator_to_dict(a: Actuator, signals_by_id: dict[int, Signal]) -> dict:
         s = signals_by_id.get(sid)
         return s.description if s else None
 
+    def _plc_ref(sid: int | None) -> str:
+        if sid is None:
+            return ""
+        s = signals_by_id.get(sid)
+        return infer_signal_plc_ref(s.tag, s.plc_ref) if s else ""
+
     do_ext_sig = signals_by_id.get(a.do_extend_id)
     return {
         "id": a.id,
         "project_id": a.project_id,
         "name": a.name,
+        "plc_ref": a.plc_ref or "",
         "actuator_type": a.actuator_type,
         "do_extend_id": a.do_extend_id,
         "do_extend_tag": _tag(a.do_extend_id),
         "do_extend_address": _addr(a.do_extend_id),
         "do_extend_desc": _desc(a.do_extend_id),
+        "do_extend_plc_ref": _plc_ref(a.do_extend_id),
         "do_extend_wire": do_ext_sig.wire_number if do_ext_sig else "",
         "do_retract_id": a.do_retract_id,
         "do_retract_tag": _tag(a.do_retract_id),
         "do_retract_address": _addr(a.do_retract_id),
         "do_retract_desc": _desc(a.do_retract_id),
+        "do_retract_plc_ref": _plc_ref(a.do_retract_id),
         "di_retracted_id": a.di_retracted_id,
         "di_retracted_tag": _tag(a.di_retracted_id),
         "di_retracted_address": _addr(a.di_retracted_id),
         "di_retracted_desc": _desc(a.di_retracted_id),
+        "di_retracted_plc_ref": _plc_ref(a.di_retracted_id),
         "di_extended_id": a.di_extended_id,
         "di_extended_tag": _tag(a.di_extended_id),
         "di_extended_address": _addr(a.di_extended_id),
         "di_extended_desc": _desc(a.di_extended_id),
+        "di_extended_plc_ref": _plc_ref(a.di_extended_id),
         "timeout_sec": a.timeout_sec,
         "last_extend_ms": a.last_extend_ms,
         "last_retract_ms": a.last_retract_ms,

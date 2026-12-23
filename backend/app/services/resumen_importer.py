@@ -11,6 +11,7 @@ from app.db.models import CheckEvent, DriveAsset, NetworkDevice, PLCConnection, 
 from app.services.actuator_sync import sync_actuators_from_project
 from app.services.analog_scaling import default_raw_max
 from app.services.importer import infer_is_safety
+from app.services.plc_refs import extract_io_plc_ref, format_element_plc_ref
 
 
 IPV4_RE = re.compile(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b")
@@ -401,6 +402,7 @@ def _count_elements(wb, sheet_name: str, max_sample: int = 12) -> tuple[int, lis
     ws = wb[sheet_name]
     count = 0
     items: list[dict[str, str]] = []
+    kind = sheet_name.strip().upper()
     for row in ws.iter_rows(min_row=3, max_row=400, max_col=6, values_only=True):
         vals = [_norm_cell(c) for c in row]
         num = vals[0]
@@ -411,7 +413,8 @@ def _count_elements(wb, sheet_name: str, max_sample: int = 12) -> tuple[int, lis
             continue
         count += 1
         if len(items) < max_sample:
-            items.append({"num": num, "name": nombre, "description": desc, "tag": tag})
+            plc_ref = format_element_plc_ref(kind, num, tag) if kind in ("EV", "MOT") else ""
+            items.append({"num": num, "name": nombre, "description": desc, "tag": tag, "plc_ref": plc_ref})
     return count, items
 
 
@@ -437,6 +440,7 @@ def _parse_io_sheet(
         "prog": 4,
         "test_io": 5,
         "omron_map": None,
+        "siemens_map": None,
     }
 
     rows = list(ws.iter_rows(max_col=14, values_only=True))
@@ -459,6 +463,8 @@ def _parse_io_sheet(
                     col_map["test_io"] = ci
                 elif "MAPEO" in h and "OMRON" in h:
                     col_map["omron_map"] = ci
+                elif "MAPEO" in h and "SIEMENS" in h:
+                    col_map["siemens_map"] = ci
             break
 
     if header_row_idx is None:
@@ -487,6 +493,7 @@ def _parse_io_sheet(
         prog = get_col("prog")
         test_io = get_col("test_io")
         omron_map = get_col("omron_map")
+        siemens_map = get_col("siemens_map")
 
         if not raw_addr:
             continue
@@ -565,6 +572,7 @@ def _parse_io_sheet(
                 "module": module,
                 "channel": bus_bit,
                 "wire_number": nombre,
+                "plc_ref": extract_io_plc_ref(sheet_name, raw_num, siemens_map or omron_map),
                 "normal_state": normal_state,
                 "is_safety": infer_is_safety(tag, desc or nombre, module, device_model, bus_master),
                 "plc_vendor": vendor,
@@ -612,10 +620,14 @@ def _parse_mot_drive_descriptions(wb) -> dict[str, dict[str, str]]:
         if "NOMBRE" in vals and any("DESCRIP" in h for h in vals):
             header_idx = i
             for ci, h in enumerate(vals):
-                if h == "NOMBRE":
+                if h in ("NÚMERO", "NUMERO"):
+                    cols["num"] = ci
+                elif h == "NOMBRE":
                     cols["nombre"] = ci
                 elif "DESCRIP" in h:
                     cols["desc"] = ci
+                elif h == "TAG":
+                    cols["tag"] = ci
                 elif "PD/VAR" in h or h == "TIPO":
                     cols["kind"] = ci
             break
@@ -624,12 +636,15 @@ def _parse_mot_drive_descriptions(wb) -> dict[str, dict[str, str]]:
     for r in rows[header_idx + 1 :]:
         if not r:
             continue
+        num = _norm_cell(r[cols["num"]]) if "num" in cols and cols["num"] < len(r) else ""
         nombre = _norm_cell(r[cols["nombre"]]) if cols["nombre"] < len(r) else ""
         desc = _norm_cell(r[cols["desc"]]) if cols["desc"] < len(r) else ""
+        raw_tag = _norm_cell(r[cols["tag"]]) if "tag" in cols and cols["tag"] < len(r) else ""
         kind = _norm_cell(r[cols["kind"]]).upper() if "kind" in cols and cols["kind"] < len(r) else ""
         if not nombre or not desc:
             continue
-        entry = {"tag": nombre, "description": desc, "kind": kind}
+        plc_ref = format_element_plc_ref("MOT", num, raw_tag)
+        entry = {"tag": nombre, "description": desc, "kind": kind, "plc_ref": plc_ref}
         out[nombre.upper()] = entry
         pref = _leading_num_prefix(nombre)
         if pref and (pref not in out or kind in ("VAR", "SERVO")):
@@ -751,6 +766,7 @@ def _parse_network_drives(wb, mot_map: dict[str, dict[str, str]]) -> list[dict[s
         found.append(
             {
                 "tag": tag,
+                "plc_ref": (mot_info or {}).get("plc_ref", ""),
                 "name": name[:200],
                 "drive_category": cat,
                 "vendor": vendor,
@@ -783,6 +799,8 @@ def _merge_drives(
         if existing is not None:
             if not existing.get("ip_address") and nd.get("ip_address"):
                 existing["ip_address"] = nd["ip_address"]
+            if not existing.get("plc_ref") and nd.get("plc_ref"):
+                existing["plc_ref"] = nd["plc_ref"]
             if not existing.get("reference") and nd.get("reference"):
                 existing["reference"] = nd["reference"]
             if not existing.get("model") and nd.get("model"):
@@ -1335,7 +1353,8 @@ def parse_resumen_workbook(
             include_intralogistics=include_intralogistics,
         )
 
-        ev_count, ev_items = _count_elements(wb, "EV")
+        ev_count, ev_all_items = _count_elements(wb, "EV", max_sample=400)
+        ev_items = ev_all_items[:12]
         mot_count, mot_items = _count_elements(wb, "MOT")
         puerta_count, _puerta_items = _count_elements(wb, "PUERTA")
         sheet_drives = _parse_drives_sheets(wb)
@@ -1374,6 +1393,7 @@ def parse_resumen_workbook(
         "drives_detected": drives_detected,
         "network_devices_detected": net.get("network_devices", []),
         "ev_sample": ev_items,
+        "ev_all": ev_all_items,
         "mot_sample": mot_items,
         "preview_signals": all_signals[:30],
         "signals": all_signals,
@@ -1468,6 +1488,8 @@ async def commit_resumen_import(
         if existing is not None:
             if not existing.ip_address and drv.get("ip_address"):
                 existing.ip_address = drv["ip_address"]
+            if not existing.plc_ref and drv.get("plc_ref"):
+                existing.plc_ref = drv["plc_ref"]
             continue
         db.add(DriveAsset(project_id=project_id, **drv))
         existing_drv_by_tag[drv["tag"]] = None  # type: ignore[assignment]
@@ -1506,7 +1528,7 @@ async def commit_resumen_import(
     actuators_added, _ = await sync_actuators_from_project(
         db,
         project_id,
-        ev_hints=parsed.get("ev_sample", []),
+        ev_hints=parsed.get("ev_all") or parsed.get("ev_sample", []),
     )
 
     total_res = await db.execute(select(Signal).where(Signal.project_id == project_id))
