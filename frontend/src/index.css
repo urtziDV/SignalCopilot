@@ -30,3 +30,296 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #475569;
 }
+
+/* ==========================================================================
+   High-contrast industrial LIGHT theme (html.light)
+   Unlayered overrides cleanly win over Tailwind v4 @layer utilities.
+   ========================================================================== */
+html.light,
+html.light body {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+html.light ::-webkit-scrollbar-track {
+  background: #e2e8f0;
+}
+html.light ::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+}
+html.light ::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+/* Surfaces */
+html.light .bg-slate-950,
+html.light .bg-slate-950\/95,
+html.light .bg-slate-950\/70,
+html.light .bg-slate-950\/60,
+html.light .bg-slate-950\/50 {
+  background-color: #f1f5f9;
+}
+html.light .bg-slate-900,
+html.light .bg-slate-900\/95,
+html.light .bg-slate-900\/90,
+html.light .bg-slate-900\/80,
+html.light .bg-slate-900\/70,
+html.light .bg-slate-900\/60,
+html.light .bg-slate-900\/50 {
+  background-color: #ffffff;
+}
+html.light header.bg-slate-950\/95 {
+  background-color: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+html.light nav.bg-slate-900\/60 {
+  background-color: #f8fafc;
+}
+html.light .bg-slate-800,
+html.light .bg-slate-800\/80,
+html.light .bg-slate-800\/60,
+html.light .bg-slate-800\/50,
+html.light .bg-slate-800\/40 {
+  background-color: #e2e8f0;
+}
+html.light .bg-slate-700 {
+  background-color: #334155;
+}
+html.light .hover\:bg-slate-900:hover,
+html.light .hover\:bg-slate-800:hover,
+html.light .hover\:bg-slate-800\/50:hover,
+html.light .hover\:bg-slate-800\/40:hover {
+  background-color: #e2e8f0;
+}
+
+/* Borders & Dividers */
+html.light .border-slate-800,
+html.light .border-slate-800\/80,
+html.light .border-slate-700,
+html.light .border-slate-600 {
+  border-color: #cbd5e1;
+}
+html.light .divide-slate-800 > :not(:first-child),
+html.light .divide-slate-800\/70 > :not(:first-child) {
+  border-color: #cbd5e1;
+}
+
+/* Form controls */
+html.light input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html.light select,
+html.light textarea {
+  background-color: #ffffff;
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+html.light input::placeholder,
+html.light textarea::placeholder {
+  color: #64748b;
+}
+
+/* Neutral text hierarchy */
+html.light .text-white {
+  color: #0f172a;
+}
+html.light .text-slate-100,
+html.light .text-slate-200 {
+  color: #1e293b;
+}
+html.light .text-slate-300 {
+  color: #334155;
+}
+html.light .text-slate-400 {
+  color: #475569;
+}
+html.light .text-slate-500 {
+  color: #64748b;
+}
+html.light .hover\:text-white:hover,
+html.light .hover\:text-slate-100:hover {
+  color: #0f172a;
+}
+
+/* Keep crisp white text on solid saturated buttons & badges */
+html.light .bg-sky-600,
+html.light .bg-sky-600 .text-white,
+html.light .bg-emerald-600,
+html.light .bg-emerald-600 .text-white,
+html.light .bg-rose-600,
+html.light .bg-rose-600 .text-white,
+html.light .bg-rose-700,
+html.light .bg-rose-700\/90,
+html.light .bg-rose-700\/90 .text-white,
+html.light .bg-orange-600,
+html.light .bg-violet-600,
+html.light .bg-slate-700,
+html.light .bg-slate-700 .text-white,
+html.light .hover\:bg-emerald-600:hover,
+html.light .hover\:bg-rose-600:hover,
+html.light .hover\:bg-sky-500:hover {
+  color: #ffffff;
+}
+html.light .bg-rose-700\/90 {
+  background-color: #be123c;
+}
+html.light .bg-rose-600 {
+  background-color: #e11d48;
+}
+html.light .bg-sky-600 {
+  background-color: #0284c7;
+}
+html.light .bg-emerald-600 {
+  background-color: #059669;
+}
+
+/* Tinted semantic panels -> crisp light pastels */
+html.light .bg-amber-950\/50,
+html.light .bg-amber-950\/30,
+html.light .bg-amber-950\/20,
+html.light .bg-amber-500\/10,
+html.light .bg-amber-500\/15,
+html.light .bg-amber-500\/20 {
+  background-color: #fef3c7;
+}
+html.light .bg-sky-950\/30,
+html.light .bg-sky-950\/20,
+html.light .bg-sky-500\/15,
+html.light .bg-sky-500\/20 {
+  background-color: #e0f2fe;
+}
+html.light .bg-emerald-950,
+html.light .bg-emerald-950\/30,
+html.light .bg-emerald-950\/25,
+html.light .bg-emerald-500\/15,
+html.light .bg-emerald-500\/20 {
+  background-color: #d1fae5;
+}
+html.light .bg-rose-950,
+html.light .bg-rose-950\/40,
+html.light .bg-rose-950\/30,
+html.light .bg-rose-950\/25,
+html.light .bg-rose-500\/15,
+html.light .bg-rose-500\/20,
+html.light .bg-rose-600\/20 {
+  background-color: #ffe4e6;
+}
+html.light .bg-orange-950\/20,
+html.light .bg-orange-600\/25,
+html.light .bg-orange-500\/20 {
+  background-color: #ffedd5;
+}
+html.light .bg-cyan-950\/20,
+html.light .bg-cyan-400\/15 {
+  background-color: #cffafe;
+}
+html.light .bg-yellow-950\/20,
+html.light .bg-yellow-400\/15 {
+  background-color: #fef9c3;
+}
+html.light .bg-violet-950\/25,
+html.light .bg-violet-500\/20 {
+  background-color: #ede9fe;
+}
+html.light .bg-fuchsia-400\/15,
+html.light .bg-fuchsia-500\/20 {
+  background-color: #fae8ff;
+}
+html.light .bg-black\/30 {
+  background-color: rgba(15, 23, 42, 0.14);
+}
+html.light .bg-black\/75,
+html.light .bg-black\/80 {
+  background-color: rgba(15, 23, 42, 0.45);
+}
+
+/* Deepened semantic foreground text for high contrast on light backgrounds */
+html.light .text-amber-200,
+html.light .text-amber-300,
+html.light .text-amber-400 {
+  color: #b45309;
+}
+html.light .text-yellow-200,
+html.light .text-yellow-300 {
+  color: #854d0e;
+}
+html.light .text-sky-200,
+html.light .text-sky-300,
+html.light .text-sky-400 {
+  color: #0369a1;
+}
+html.light .text-emerald-200,
+html.light .text-emerald-300,
+html.light .text-emerald-400 {
+  color: #047857;
+}
+html.light .text-rose-200,
+html.light .text-rose-300,
+html.light .text-rose-400 {
+  color: #be123c;
+}
+html.light .text-orange-200,
+html.light .text-orange-300 {
+  color: #c2410c;
+}
+html.light .text-cyan-200,
+html.light .text-cyan-300,
+html.light .text-cyan-300\/90,
+html.light .text-cyan-400 {
+  color: #0e7490;
+}
+html.light .text-violet-200,
+html.light .text-violet-300 {
+  color: #6d28d9;
+}
+html.light .text-fuchsia-200,
+html.light .text-fuchsia-300 {
+  color: #a21caf;
+}
+
+/* Active tab accent in light mode */
+html.light nav button.border-amber-400 {
+  background-color: #fffbeb;
+  border-bottom-color: #d97706;
+  color: #92400e;
+}
+
+/* Keep crisp dark text on bright amber/emerald/sky/yellow/cyan/fuchsia CTA buttons */
+html.light .bg-amber-500,
+html.light .bg-emerald-500,
+html.light .bg-sky-500,
+html.light .bg-yellow-400,
+html.light .bg-cyan-400,
+html.light .bg-fuchsia-400 {
+  color: #0f172a;
+}
+html.light .border-amber-500\/30,
+html.light .border-amber-500\/35,
+html.light .border-amber-500\/40,
+html.light .border-amber-500\/60 {
+  border-color: #f59e0b;
+}
+html.light .border-sky-500\/30,
+html.light .border-sky-500\/40 {
+  border-color: #38bdf8;
+}
+html.light .border-emerald-500\/40,
+html.light .border-emerald-500\/50 {
+  border-color: #34d399;
+}
+html.light .border-rose-500\/35,
+html.light .border-rose-500\/40,
+html.light .border-rose-500\/50 {
+  border-color: #fb7185;
+}
+html.light .border-cyan-500\/30,
+html.light .border-cyan-400\/50 {
+  border-color: #22d3ee;
+}
+html.light .border-yellow-500\/30,
+html.light .border-yellow-500\/40,
+html.light .border-yellow-400\/50 {
+  border-color: #eab308;
+}
+html.light .border-fuchsia-500\/40,
+html.light .border-fuchsia-400\/50 {
+  border-color: #e879f9;
+}

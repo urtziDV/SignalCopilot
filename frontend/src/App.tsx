@@ -11,12 +11,16 @@ import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { DrivesPage } from './pages/DrivesPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { ReportsPage } from './pages/ReportsPage';
-import { useProjectStore, useUiStore } from './store/stores';
+import { applyThemeToDocument, useProjectStore, useUiStore } from './store/stores';
 
 export function App() {
   const { activeProjectId, fetchProjects } = useProjectStore();
-  const { activeTab, qrModalOpen, setQrModalOpen, toast, clearToast } = useUiStore();
+  const { activeTab, theme, qrModalOpen, setQrModalOpen, toast, clearToast } = useUiStore();
   const { sendMessage } = useLiveSocket(activeProjectId);
+
+  useEffect(() => {
+    applyThemeToDocument(theme);
+  }, [theme]);
 
   useEffect(() => {
     fetchProjects();

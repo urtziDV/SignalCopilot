@@ -213,8 +213,29 @@ interface SchematicViewerState {
   page?: number;
 }
 
+export type AppTheme = 'dark' | 'light';
+
+function loadInitialTheme(): AppTheme {
+  try {
+    return window.localStorage.getItem('signalcopilot_theme') === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+export function applyThemeToDocument(theme: AppTheme): void {
+  const root = document.documentElement;
+  root.classList.toggle('light', theme === 'light');
+  root.classList.toggle('dark', theme === 'dark');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute('content', theme === 'light' ? '#f8fafc' : '#0f172a');
+  }
+}
+
 interface UiState {
   activeTab: AppTab;
+  theme: AppTheme;
   soundEnabled: boolean;
   mockDrawerOpen: boolean;
   qrModalOpen: boolean;
@@ -222,6 +243,8 @@ interface UiState {
   schematicViewer: SchematicViewerState;
   toast: { message: string; kind: 'info' | 'ok' | 'warn' | 'error' } | null;
   setActiveTab: (tab: AppTab) => void;
+  setTheme: (theme: AppTheme) => void;
+  toggleTheme: () => void;
   setSoundEnabled: (val: boolean) => void;
   setMockDrawerOpen: (val: boolean) => void;
   setQrModalOpen: (val: boolean) => void;
@@ -234,6 +257,7 @@ interface UiState {
 
 export const useUiStore = create<UiState>((set) => ({
   activeTab: 'projects',
+  theme: loadInitialTheme(),
   soundEnabled: true,
   mockDrawerOpen: false,
   qrModalOpen: false,
@@ -241,6 +265,26 @@ export const useUiStore = create<UiState>((set) => ({
   schematicViewer: { open: false, query: '', wireNumber: '', busType: '', busNode: '' },
   toast: null,
   setActiveTab: (activeTab) => set({ activeTab }),
+  setTheme: (theme) => {
+    try {
+      window.localStorage.setItem('signalcopilot_theme', theme);
+    } catch {
+      // Ignore storage errors
+    }
+    applyThemeToDocument(theme);
+    set({ theme });
+  },
+  toggleTheme: () =>
+    set((s) => {
+      const next: AppTheme = s.theme === 'dark' ? 'light' : 'dark';
+      try {
+        window.localStorage.setItem('signalcopilot_theme', next);
+      } catch {
+        // Ignore storage errors
+      }
+      applyThemeToDocument(next);
+      return { theme: next };
+    }),
   setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
   setMockDrawerOpen: (mockDrawerOpen) => set({ mockDrawerOpen }),
   setQrModalOpen: (qrModalOpen) => set({ qrModalOpen }),

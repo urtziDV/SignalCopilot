@@ -6,9 +6,11 @@ import {
   FileSpreadsheet,
   FileText,
   FolderKanban,
+  Moon,
   OctagonX,
   QrCode,
   Sliders,
+  Sun,
   Volume2,
   VolumeX,
   Wrench,
@@ -36,6 +38,8 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
   const {
     activeTab,
     setActiveTab,
+    theme,
+    toggleTheme,
     soundEnabled,
     setSoundEnabled,
     mockDrawerOpen,
@@ -171,6 +175,15 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
         )}
 
         {/* Utility actions */}
+        <button
+          onClick={toggleTheme}
+          title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+          aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-amber-300 hover:bg-slate-800 transition"
+        >
+          {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5 text-slate-700" />}
+        </button>
+
         <button
           onClick={toggleSound}
           title={soundEnabled ? 'Silenciar avisos' : 'Activar avisos sonoros'}
