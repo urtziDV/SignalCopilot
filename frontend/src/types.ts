@@ -1032,6 +1032,7 @@ export interface RobotBrandTemplate {
   id: string;
   label: string;
   default_protocol?: string;
+  default_port?: number;
   connection_note?: string;
   backup_extensions: string[];
   io_prefixes: Record<string, string>;

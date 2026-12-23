@@ -25,6 +25,7 @@ BRAND_TEMPLATES: dict[str, dict[str, Any]] = {
     "abb": {
         "label": "ABB (RAPID)",
         "default_protocol": "opcua",
+        "default_port": 4840,
         "connection_note": "Conexión por OPC UA (o EtherNet/IP según opción del controlador).",
         "backup_extensions": [".cfg", ".mod", ".sys", ".txt", ".zip"],
         "io_prefixes": {"DI": "di_", "DO": "do_", "AI": "ai_", "AO": "ao_", "GI": "gi_", "GO": "go_"},
@@ -49,6 +50,7 @@ BRAND_TEMPLATES: dict[str, dict[str, Any]] = {
     "kuka": {
         "label": "KUKA (KRL)",
         "default_protocol": "opcua",
+        "default_port": 4840,
         "connection_note": "Conexión por OPC UA (o EtherNet/IP PROFINET según opción del controlador).",
         "backup_extensions": [".src", ".dat", ".zip", ".txt"],
         "io_prefixes": {"DI": "$IN", "DO": "$OUT", "AI": "$ANIN", "AO": "$ANOUT"},
@@ -73,6 +75,7 @@ BRAND_TEMPLATES: dict[str, dict[str, Any]] = {
     "fanuc": {
         "label": "Fanuc",
         "default_protocol": "opcua",
+        "default_port": 4840,
         "connection_note": "Conexión por OPC UA o EtherNet/IP según opción del controlador.",
         "backup_extensions": [".ls", ".kl", ".vr", ".zip", ".txt"],
         "io_prefixes": {
@@ -106,7 +109,8 @@ BRAND_TEMPLATES: dict[str, dict[str, Any]] = {
     "kawasaki": {
         "label": "Kawasaki (AS)",
         "default_protocol": "ethernet_ip",
-        "connection_note": "Kawasaki se conecta por EtherNet/IP (CIP), no por OPC UA.",
+        "default_port": 23,
+        "connection_note": "Kawasaki se conecta por EtherNet/IP (CIP); puerto por defecto 23, no OPC UA.",
         "backup_extensions": [".as", ".pg", ".zip", ".txt"],
         "io_prefixes": {"DI": "IN", "DO": "OUT"},
         "role_patterns": {
@@ -130,6 +134,7 @@ BRAND_TEMPLATES: dict[str, dict[str, Any]] = {
     "generic": {
         "label": "Genérico",
         "default_protocol": "opcua",
+        "default_port": 4840,
         "connection_note": "Selecciona el protocolo que expone el controlador (OPC UA o EtherNet/IP).",
         "backup_extensions": [".txt", ".cfg", ".csv", ".zip"],
         "io_prefixes": {"DI": "DI_", "DO": "DO_", "AI": "AI_", "AO": "AO_"},
@@ -166,6 +171,7 @@ def get_templates() -> list[dict[str, Any]]:
                 "id": key,
                 "label": tpl["label"],
                 "default_protocol": tpl.get("default_protocol", "opcua"),
+                "default_port": tpl.get("default_port", 4840),
                 "connection_note": tpl.get("connection_note", ""),
                 "backup_extensions": tpl["backup_extensions"],
                 "io_prefixes": tpl["io_prefixes"],

@@ -159,12 +159,14 @@ async def create_robot(
 ) -> dict[str, Any]:
     await _get_project(db, project_id)
     brand = (payload.brand or "generic").strip().lower()
-    protocol = (payload.protocol or "").strip().lower() or (
+    template = next((tpl for tpl in get_templates() if tpl.get("id") == brand), None)
+    default_protocol = (template or {}).get("default_protocol") or (
         "ethernet_ip" if brand == "kawasaki" else "opcua"
     )
+    protocol = (payload.protocol or "").strip().lower() or default_protocol
     port = payload.port
-    if protocol != "opcua" and port == 4840:
-        port = 44818
+    if port == 4840 and protocol != "opcua":
+        port = int((template or {}).get("default_port") or (23 if brand == "kawasaki" else 44818))
     robot = RobotAsset(
         project_id=project_id,
         tag=payload.tag.strip(),

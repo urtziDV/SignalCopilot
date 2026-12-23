@@ -319,6 +319,7 @@ def test_demo_includes_robots_topology_handshake_and_samples():
             assert "ROB-ABB-01" in by_tag and "ROB-KAW-01" in by_tag
             assert by_tag["ROB-ABB-01"]["protocol"] == "mock"
             assert by_tag["ROB-KAW-01"]["protocol"] == "ethernet_ip"
+            assert by_tag["ROB-KAW-01"]["port"] == 23
             assert any(v.get("role") == "state" for v in by_tag["ROB-ABB-01"]["variables"])
 
             sigs = client.get(f"/api/projects/{pid}/signals").json()
@@ -421,5 +422,29 @@ def test_drive_detection_endpoint_and_clear_brake_flag():
             cleared = client.patch(f"/api/drives/{drive['id']}", json={"brake_ok": None})
             assert cleared.status_code == 200
             assert cleared.json()["brake_ok"] is None
+    finally:
+        asyncio.run(registry.shutdown_all())
+
+
+def test_kawasaki_template_defaults_to_port_23():
+    from app.services.robot_templates import get_templates
+
+    tpl = next(t for t in get_templates() if t["id"] == "kawasaki")
+    assert tpl["default_protocol"] == "ethernet_ip"
+    assert tpl["default_port"] == 23
+
+    try:
+        with TestClient(app) as client:
+            demo = client.post("/api/projects/demo")
+            assert demo.status_code == 200
+            pid = demo.json()["id"]
+            created = client.post(
+                f"/api/projects/{pid}/robots",
+                json={"tag": "KAW-TEST", "brand": "kawasaki", "host": "10.0.0.9"},
+            )
+            assert created.status_code == 201, created.text
+            body = created.json()
+            assert body["protocol"] == "ethernet_ip"
+            assert body["port"] == 23
     finally:
         asyncio.run(registry.shutdown_all())

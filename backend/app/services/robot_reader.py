@@ -187,7 +187,7 @@ def _cip_read_sync(robot: Any, tags: list[str]) -> tuple[dict[int, Any], str | N
                 entry["client"].close()
             except Exception:
                 pass
-        client = LogixDriver(robot.host)
+        client = LogixDriver(f"{robot.host}:{int(robot.port or 44818)}")
         client.open()
         if not tags:
             _SESSIONS[robot.id] = {"kind": "cip", "key": key, "client": client}

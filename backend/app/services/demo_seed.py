@@ -887,7 +887,13 @@ async def _ensure_demo_network_devices(project_id: int, db: AsyncSession) -> Non
 
 async def _ensure_demo_robots(project_id: int, db: AsyncSession) -> None:
     res = await db.execute(select(RobotAsset).where(RobotAsset.project_id == project_id))
-    if res.scalars().first() is not None:
+    existing_robots = list(res.scalars().all())
+    if existing_robots:
+        # Backfill the Kawasaki default port for demos created before the port-23 default.
+        kawasaki = next((r for r in existing_robots if r.tag == "ROB-KAW-01"), None)
+        if kawasaki is not None and kawasaki.protocol == "ethernet_ip" and kawasaki.port == 44818:
+            kawasaki.port = 23
+            await db.commit()
         return
     abb_variables = [
         {"name": "Estado", "role": "state", "io_direction": "", "address": "", "data_type": "STRING", "description": "Estado del robot (demo: AUTO)"},
@@ -936,7 +942,7 @@ async def _ensure_demo_robots(project_id: int, db: AsyncSession) -> None:
                 controller="F60",
                 protocol="ethernet_ip",
                 host="10.61.0.60",
-                port=44818,
+                port=23,
                 plc_ref="PLC.IN[321..326]",
                 notes="Ejemplo de configuración Kawasaki por EtherNet/IP (CIP) con señales declaradas en .PROGRAM varini.",
                 variables_json=json.dumps(kawasaki_variables, ensure_ascii=False),

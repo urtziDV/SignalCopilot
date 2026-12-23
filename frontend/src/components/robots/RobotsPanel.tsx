@@ -159,7 +159,13 @@ export function RobotsPanel() {
     const tpl = templates.find((t) => t.id === brand);
     return tpl?.default_protocol || 'opcua';
   };
-  const portForProtocol = (protocol: string): number => (protocol === 'opcua' ? 4840 : 44818);
+  const portForBrandProtocol = (brand: string, protocol: string): number => {
+    const tpl = templates.find((t) => t.id === brand);
+    if (tpl?.default_port && (!tpl.default_protocol || tpl.default_protocol === protocol)) {
+      return tpl.default_port;
+    }
+    return protocol === 'opcua' ? 4840 : 44818;
+  };
 
   const loadRobots = async (projectId: number, select?: number) => {
     setLoading(true);
@@ -299,7 +305,7 @@ export function RobotsPanel() {
         name: newTag.trim(),
         brand: newBrand,
         protocol: brandProtocol,
-        port: portForProtocol(brandProtocol),
+        port: portForBrandProtocol(newBrand, brandProtocol),
       });
       setNewTag('');
       setShowAdd(false);
@@ -552,7 +558,7 @@ export function RobotsPanel() {
                     value={form.brand}
                     onChange={(v) => {
                       const proto = protocolForBrand(v);
-                      updateForm({ brand: v, protocol: proto, port: portForProtocol(proto) });
+                      updateForm({ brand: v, protocol: proto, port: portForBrandProtocol(v, proto) });
                     }}
                     options={templates.map((t) => ({ value: t.id, label: t.label }))}
                     buttonClassName="min-h-[38px] text-xs"
@@ -580,7 +586,7 @@ export function RobotsPanel() {
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Protocolo</label>
                   <SearchableSelect
                     value={form.protocol}
-                    onChange={(v) => updateForm({ protocol: v, port: portForProtocol(v) })}
+                    onChange={(v) => updateForm({ protocol: v, port: portForBrandProtocol(form.brand, v) })}
                     options={PROTOCOL_OPTIONS.map((p) => ({ value: p.id, label: p.label }))}
                     buttonClassName="min-h-[38px] text-xs"
                     ariaLabel="Protocolo"
