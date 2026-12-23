@@ -289,6 +289,7 @@ export interface InterlockEvalNode {
   children?: InterlockEvalNode[];
   signal_id?: number;
   tag?: string;
+  plc_ref?: string;
   address?: string;
   bus_type?: BusType;
   bus_node_address?: string;

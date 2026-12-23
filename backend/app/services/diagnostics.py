@@ -339,6 +339,7 @@ def evaluate_interlock_tree(
                 "label": node.get("label") or (sig.description if sig else f"Señal {sid}"),
                 "signal_id": sid,
                 "tag": sig.tag if sig else str(sid),
+                "plc_ref": infer_signal_plc_ref(sig.tag, sig.plc_ref) if sig else "",
                 "address": sig.address if sig else "",
                 "bus_type": sig.bus_type if sig else "HARDWIRED",
                 "bus_node_address": sig.bus_node_address if sig else "",
@@ -375,6 +376,104 @@ def evaluate_interlock_tree(
         "blocking_signals": blocking,
         "evaluated_at": datetime.now(timezone.utc).isoformat(),
     }
+
+
+_ILK_SAFETY_RE = re.compile(
+    r"SETA|EMERG|E-?STOP|PARO.*EMERG|\bEDM\b|RELE.*SEGUR|F-?DI",
+    re.IGNORECASE,
+)
+_ILK_DOORS_RE = re.compile(
+    r"PUERTA|\bPTA\b|ACCESO|VALLA|BARRERA|CORTINA|DOOR|GUARD|LIGHT.?CURTAIN",
+    re.IGNORECASE,
+)
+_ILK_PNEU_ELEC_RE = re.compile(
+    r"AIRE|PRESOSTAT|PRESION|NEUM|PNEU|VACIO|TERMIC|DISYUNT|MAGNETO|GUARDAMOT|FUSIB|TENSION|OVERLOAD|BREAKER|\bAIR\b|PRESSURE",
+    re.IGNORECASE,
+)
+_ILK_READY_RE = re.compile(
+    r"READY|LISTO|\bOK\b|SANO|MARCHA|FALLO|FAULT|ALARM|AVERIA",
+    re.IGNORECASE,
+)
+_ILK_FAULT_NEG_RE = re.compile(r"FALLO|FAULT|ALARM|AVERIA", re.IGNORECASE)
+
+
+def build_auto_interlock_tree(signals: list[Signal], max_per_group: int = 25) -> tuple[dict[str, Any], int]:
+    """Infer a practical 'Permisivos de arranque' interlock tree from project DI signals."""
+    di_signals = [s for s in signals if s.io_type == "DI"]
+
+    def _sort_key(s: Signal) -> tuple:
+        ref = infer_signal_plc_ref(s.tag, s.plc_ref)
+        m = re.search(r"\[(\d+)\]", ref or "")
+        return (0, int(m.group(1)), _natural_key(s.address)) if m else (1, 0, _natural_key(s.address or s.tag))
+
+    di_signals.sort(key=_sort_key)
+
+    used_ids: set[int] = set()
+    groups: list[tuple[str, str, list[dict[str, Any]]]] = [
+        ("grp-safety", "Setas de Emergencia & EDM", []),
+        ("grp-doors", "Puertas, Accesos & Barreras", []),
+        ("grp-pneu-elec", "Neumática & Protecciones Eléctricas", []),
+        ("grp-ready", "Permisivos & Estados OK", []),
+    ]
+
+    def _make_leaf(s: Signal, expected_val: bool) -> dict[str, Any]:
+        return {
+            "id": f"sig-{s.id}",
+            "label": (s.description or s.tag).strip(),
+            "signal_id": s.id,
+            "expected_value": expected_val,
+        }
+
+    for s in di_signals:
+        if s.id in used_ids:
+            continue
+        hay = f"{s.tag} {s.description} {s.module} {s.wire_number}"
+        is_nc = (s.normal_state or "").upper() == "NC"
+
+        if (_ILK_SAFETY_RE.search(hay) or (s.is_safety and is_nc)) and not _ILK_DOORS_RE.search(hay):
+            if len(groups[0][2]) < max_per_group:
+                groups[0][2].append(_make_leaf(s, True))
+                used_ids.add(s.id)
+        elif _ILK_DOORS_RE.search(hay):
+            if len(groups[1][2]) < max_per_group:
+                groups[1][2].append(_make_leaf(s, True))
+                used_ids.add(s.id)
+        elif _ILK_PNEU_ELEC_RE.search(hay):
+            if len(groups[2][2]) < max_per_group:
+                groups[2][2].append(_make_leaf(s, True))
+                used_ids.add(s.id)
+        elif _ILK_READY_RE.search(hay):
+            if len(groups[3][2]) < max_per_group:
+                exp = False if (_ILK_FAULT_NEG_RE.search(hay) and not is_nc) else True
+                groups[3][2].append(_make_leaf(s, exp))
+                used_ids.add(s.id)
+
+    children = [
+        {"id": gid, "label": label, "op": "AND", "children": items}
+        for gid, label, items in groups
+        if items
+    ]
+
+    # Fallback: include all NC digital inputs if no keyword matched
+    if not children:
+        nc_items = [
+            _make_leaf(s, True)
+            for s in di_signals
+            if (s.normal_state or "").upper() == "NC"
+        ][:max_per_group]
+        if nc_items:
+            children.append(
+                {"id": "grp-nc", "label": "Entradas NC en reposo", "op": "AND", "children": nc_items}
+            )
+
+    total = sum(len(c["children"]) for c in children)
+    root = {
+        "id": "root-auto",
+        "label": "Permisivos generales de arranque",
+        "op": "AND",
+        "children": children,
+    }
+    return root, total
 
 
 _NATURAL_NUM_RE = re.compile(r"(\d+)")

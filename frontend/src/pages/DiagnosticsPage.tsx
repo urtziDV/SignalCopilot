@@ -189,6 +189,30 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
   const [interlocks, setInterlocks] = useState<InterlockTreeItem[]>([]);
   const [activeEval, setActiveEval] = useState<InterlockEvalResult | null>(null);
   const [selectedTreeId, setSelectedTreeId] = useState<number | null>(null);
+  const [ilkAutoBusy, setIlkAutoBusy] = useState(false);
+  const [showIlkForm, setShowIlkForm] = useState(false);
+  const [ilkName, setIlkName] = useState('');
+  const [ilkDesc, setIlkDesc] = useState('');
+  const [ilkRootOp, setIlkRootOp] = useState<'AND' | 'OR'>('AND');
+  const [ilkGroups, setIlkGroups] = useState<
+    Array<{
+      id: string;
+      label: string;
+      op: 'AND' | 'OR';
+      items: Array<{ id: string; signal_id: number; expected_value: boolean; label: string }>;
+      pickSignalId: string;
+      pickExpected: boolean;
+    }>
+  >([
+    {
+      id: 'g-1',
+      label: 'Seguridad / Permisivos',
+      op: 'AND',
+      items: [],
+      pickSignalId: '',
+      pickExpected: true,
+    },
+  ]);
   const [testingActId, setTestingActId] = useState<number | null>(null);
 
   // Network devices checker state
@@ -507,6 +531,93 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
       showToast(`Timeout de ${act.name}: ${updated.timeout_sec} s`, 'ok');
     } catch (e) {
       showToast(`Error guardando timeout: ${(e as Error).message}`, 'error');
+    }
+  };
+
+  const handleAutoGenerateInterlock = async () => {
+    if (!activeProjectId || ilkAutoBusy) return;
+    setIlkAutoBusy(true);
+    try {
+      const created = await api.autoGenerateInterlock(activeProjectId);
+      const trees = await api.listInterlocks(activeProjectId);
+      setInterlocks(trees);
+      setSelectedTreeId(created.id);
+      setActiveEval(await api.evaluateInterlock(activeProjectId, created.id));
+      showToast(`Árbol generado con ${created.condition_count} condiciones`, 'ok');
+    } catch (e) {
+      showToast(`Error autogenerando: ${(e as Error).message}`, 'error');
+    } finally {
+      setIlkAutoBusy(false);
+    }
+  };
+
+  const handleDeleteInterlock = async (t: InterlockTreeItem) => {
+    if (!activeProjectId) return;
+    if (!window.confirm(`¿Eliminar el árbol "${t.name}"?`)) return;
+    try {
+      await api.deleteInterlock(activeProjectId, t.id);
+      const trees = await api.listInterlocks(activeProjectId);
+      setInterlocks(trees);
+      const nextId = trees[0]?.id ?? null;
+      setSelectedTreeId(nextId);
+      setActiveEval(nextId ? await api.evaluateInterlock(activeProjectId, nextId) : null);
+      showToast('Árbol de enclavamientos eliminado', 'info');
+    } catch (e) {
+      showToast(`Error eliminando: ${(e as Error).message}`, 'error');
+    }
+  };
+
+  const handleSaveNewInterlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeProjectId || !ilkName.trim()) return;
+    const validGroups = ilkGroups.filter((g) => g.items.length > 0);
+    if (validGroups.length === 0) {
+      showToast('Añade al menos una señal a algún grupo antes de guardar', 'warn');
+      return;
+    }
+    const treePayload = {
+      id: 'root-custom',
+      label: ilkName.trim(),
+      op: ilkRootOp,
+      children: validGroups.map((g) => ({
+        id: g.id,
+        label: g.label.trim() || 'Grupo',
+        op: g.op,
+        children: g.items.map((it) => ({
+          id: it.id,
+          label: it.label,
+          signal_id: it.signal_id,
+          expected_value: it.expected_value,
+        })),
+      })),
+    };
+    try {
+      const created = await api.createInterlock(activeProjectId, {
+        name: ilkName.trim(),
+        description: ilkDesc.trim(),
+        tree: treePayload,
+      });
+      const trees = await api.listInterlocks(activeProjectId);
+      setInterlocks(trees);
+      setSelectedTreeId(created.id);
+      setActiveEval(await api.evaluateInterlock(activeProjectId, created.id));
+      setIlkName('');
+      setIlkDesc('');
+      setIlkRootOp('AND');
+      setIlkGroups([
+        {
+          id: `g-${Date.now()}`,
+          label: 'Seguridad / Permisivos',
+          op: 'AND',
+          items: [],
+          pickSignalId: '',
+          pickExpected: true,
+        },
+      ]);
+      setShowIlkForm(false);
+      showToast(`Árbol "${created.name}" creado`, 'ok');
+    } catch (err) {
+      showToast(`Error guardando árbol: ${(err as Error).message}`, 'error');
     }
   };
 
@@ -2010,27 +2121,322 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
       {/* ================== INTERLOCKS: WHY WON'T IT START? ================== */}
       {tab === 'interlocks' && (
         <div className="space-y-4">
-          {interlocks.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {interlocks.map((t) => (
-                <button
-                  key={t.id}
-                  onClick={() => setSelectedTreeId(t.id)}
-                  className={`min-h-[40px] px-3 rounded-lg border text-xs font-bold ${
-                    selectedTreeId === t.id
-                      ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-                      : 'border-slate-700 bg-slate-900 text-slate-300'
-                  }`}
-                >
-                  {t.name}
-                </button>
-              ))}
+          {/* Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={ilkAutoBusy}
+                onClick={handleAutoGenerateInterlock}
+                className="min-h-[42px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-extrabold text-xs uppercase tracking-wide flex items-center gap-1.5"
+              >
+                <RefreshCw className={`h-4 w-4 ${ilkAutoBusy ? 'animate-spin' : ''}`} />
+                {ilkAutoBusy ? 'Analizando señales...' : 'Autogenerar permisivos del proyecto'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowIlkForm((v) => !v)}
+                className="min-h-[42px] px-3.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100 font-bold text-xs flex items-center gap-1.5"
+              >
+                <Plus className="h-4 w-4 text-sky-400" />
+                {showIlkForm ? 'Cerrar editor' : 'Nuevo árbol'}
+              </button>
             </div>
+            {interlocks.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {interlocks.map((t) => (
+                  <div
+                    key={t.id}
+                    className={`inline-flex items-center rounded-lg border overflow-hidden ${
+                      selectedTreeId === t.id
+                        ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                        : 'border-slate-700 bg-slate-900 text-slate-300'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setSelectedTreeId(t.id);
+                        setActiveEval(await api.evaluateInterlock(activeProjectId, t.id));
+                      }}
+                      className="min-h-[38px] px-3 text-xs font-bold"
+                    >
+                      {t.name}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteInterlock(t)}
+                      title={`Eliminar ${t.name}`}
+                      className="min-h-[38px] px-2 border-l border-slate-700/60 text-slate-400 hover:text-rose-400 hover:bg-rose-500/15"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Visual Tree Builder */}
+          {showIlkForm && (
+            <form
+              onSubmit={handleSaveNewInterlock}
+              className="rounded-2xl border border-slate-700 bg-slate-900 p-4 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm font-extrabold text-white flex items-center gap-2">
+                  <GitBranch className="h-4 w-4 text-sky-400" />
+                  Nuevo árbol de enclavamientos
+                </div>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-slate-400 font-semibold">Operador raíz:</span>
+                  {(['AND', 'OR'] as const).map((op) => (
+                    <button
+                      key={op}
+                      type="button"
+                      onClick={() => setIlkRootOp(op)}
+                      className={`min-h-[30px] px-2.5 rounded-lg border font-mono-ind font-extrabold ${
+                        ilkRootOp === op
+                          ? 'border-sky-400 bg-sky-500 text-slate-950'
+                          : 'border-slate-700 bg-slate-950 text-slate-300'
+                      }`}
+                    >
+                      {op}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input
+                  required
+                  value={ilkName}
+                  onChange={(e) => setIlkName(e.target.value)}
+                  placeholder="Nombre del árbol (ej. Arranque Paletizador)"
+                  className="min-h-[40px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white"
+                />
+                <input
+                  value={ilkDesc}
+                  onChange={(e) => setIlkDesc(e.target.value)}
+                  placeholder="Descripción opcional"
+                  className="min-h-[40px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white"
+                />
+              </div>
+
+              <div className="space-y-3">
+                {ilkGroups.map((g, gIdx) => (
+                  <div key={g.id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        value={g.label}
+                        onChange={(e) =>
+                          setIlkGroups((prev) =>
+                            prev.map((x) => (x.id === g.id ? { ...x, label: e.target.value } : x)),
+                          )
+                        }
+                        placeholder="Nombre del grupo"
+                        className="flex-1 min-w-[180px] min-h-[36px] rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs font-bold text-white"
+                      />
+                      <div className="flex items-center gap-1">
+                        {(['AND', 'OR'] as const).map((op) => (
+                          <button
+                            key={op}
+                            type="button"
+                            onClick={() =>
+                              setIlkGroups((prev) =>
+                                prev.map((x) => (x.id === g.id ? { ...x, op } : x)),
+                              )
+                            }
+                            className={`min-h-[32px] px-2 rounded border text-[11px] font-mono-ind font-extrabold ${
+                              g.op === op
+                                ? 'border-amber-400 bg-amber-500 text-slate-950'
+                                : 'border-slate-700 bg-slate-900 text-slate-400'
+                            }`}
+                          >
+                            {op}
+                          </button>
+                        ))}
+                      </div>
+                      {ilkGroups.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setIlkGroups((prev) => prev.filter((_, idx) => idx !== gIdx))}
+                          className="p-1.5 text-slate-400 hover:text-rose-400"
+                          title="Eliminar grupo"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Add condition row */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SearchableSelect
+                        value={g.pickSignalId}
+                        onChange={(val) =>
+                          setIlkGroups((prev) =>
+                            prev.map((x) => (x.id === g.id ? { ...x, pickSignalId: val } : x)),
+                          )
+                        }
+                        options={[
+                          { value: '', label: 'Seleccionar entrada / señal...' },
+                          ...diSignals.map((s) => ({
+                            value: String(s.id),
+                            label: `${s.tag} ${s.plc_ref ? `[${s.plc_ref}]` : ''} (${s.address})`,
+                            sublabel: s.description || undefined,
+                            keywords: [s.tag, s.plc_ref, s.address, s.description].filter(Boolean).join(' '),
+                          })),
+                        ]}
+                        searchPlaceholder="Buscar PLC.IN[X], tag, comentario..."
+                        className="flex-1 min-w-[240px]"
+                        buttonClassName="min-h-[36px] px-3 text-xs"
+                        ariaLabel="Seleccionar señal para enclavamiento"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setIlkGroups((prev) =>
+                            prev.map((x) => (x.id === g.id ? { ...x, pickExpected: !x.pickExpected } : x)),
+                          )
+                        }
+                        className={`min-h-[36px] px-3 rounded-lg border text-xs font-mono-ind font-bold ${
+                          g.pickExpected
+                            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                            : 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+                        }`}
+                      >
+                        Esp: {g.pickExpected ? '1 (ON)' : '0 (OFF)'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!g.pickSignalId}
+                        onClick={() => {
+                          const sig = diSignals.find((s) => String(s.id) === g.pickSignalId);
+                          if (!sig) return;
+                          setIlkGroups((prev) =>
+                            prev.map((x) =>
+                              x.id === g.id
+                                ? {
+                                    ...x,
+                                    pickSignalId: '',
+                                    items: [
+                                      ...x.items,
+                                      {
+                                        id: `cond-${Date.now()}-${sig.id}`,
+                                        signal_id: sig.id,
+                                        expected_value: x.pickExpected,
+                                        label: (sig.description || sig.tag).trim(),
+                                      },
+                                    ],
+                                  }
+                                : x,
+                            ),
+                          );
+                        }}
+                        className="min-h-[36px] px-3 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 text-xs font-extrabold flex items-center gap-1"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Añadir
+                      </button>
+                    </div>
+
+                    {g.items.length > 0 && (
+                      <div className="divide-y divide-slate-800 rounded-lg border border-slate-800 bg-slate-900/60 overflow-hidden">
+                        {g.items.map((it) => {
+                          const sig = diSignals.find((s) => s.id === it.signal_id);
+                          return (
+                            <div
+                              key={it.id}
+                              className="px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                            >
+                              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                <span className="font-bold text-white">{sig?.tag || it.signal_id}</span>
+                                {sig?.plc_ref && (
+                                  <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 font-mono-ind text-[10px] font-extrabold text-violet-300">
+                                    {sig.plc_ref}
+                                  </span>
+                                )}
+                                <span className="text-slate-400 truncate">{it.label}</span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span
+                                  className={`rounded px-1.5 py-0.5 font-mono-ind text-[10px] font-bold ${
+                                    it.expected_value
+                                      ? 'bg-emerald-500/20 text-emerald-300'
+                                      : 'bg-rose-500/20 text-rose-300'
+                                  }`}
+                                >
+                                  = {it.expected_value ? '1' : '0'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setIlkGroups((prev) =>
+                                      prev.map((x) =>
+                                        x.id === g.id
+                                          ? { ...x, items: x.items.filter((c) => c.id !== it.id) }
+                                          : x,
+                                      ),
+                                    )
+                                  }
+                                  className="text-slate-500 hover:text-rose-400"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setIlkGroups((prev) => [
+                      ...prev,
+                      {
+                        id: `g-${Date.now()}`,
+                        label: `Grupo ${prev.length + 1}`,
+                        op: 'AND',
+                        items: [],
+                        pickSignalId: '',
+                        pickExpected: true,
+                      },
+                    ])
+                  }
+                  className="min-h-[38px] px-3 rounded-lg border border-slate-700 bg-slate-950 hover:bg-slate-800 text-xs font-bold text-slate-200 flex items-center gap-1.5"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Añadir grupo
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowIlkForm(false)}
+                    className="min-h-[38px] px-4 rounded-lg border border-slate-700 text-xs font-semibold text-slate-300"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="min-h-[38px] px-4 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold"
+                  >
+                    Guardar árbol
+                  </button>
+                </div>
+              </div>
+            </form>
           )}
 
           {!activeEval ? (
-            <div className="rounded-2xl border border-dashed border-slate-700 p-8 text-center text-sm text-slate-400">
-              Sin árboles de enclavamientos configurados. Carga el Proyecto Demo para ver un árbol de condiciones listo.
+            <div className="rounded-2xl border border-dashed border-slate-700 p-8 text-center text-sm text-slate-400 space-y-1.5">
+              <div>Sin árboles de enclavamientos configurados en este proyecto.</div>
+              <div className="text-xs text-slate-500">
+                Pulsa <b>Autogenerar permisivos del proyecto</b> para analizar automáticamente las setas NC, puertas, EDM y presostatos, o crea uno a medida con <b>Nuevo árbol</b>.
+              </div>
             </div>
           ) : (
             <div className="space-y-4">
@@ -2085,6 +2491,11 @@ function InterlockNodeView({ node, depth }: { node: InterlockEvalNode; depth: nu
             <XCircle className="h-4 w-4 text-rose-400 shrink-0" />
           )}
           <span>{node.label}</span>
+          {node.plc_ref && (
+            <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 font-mono-ind text-[10px] font-extrabold text-violet-300">
+              {node.plc_ref}
+            </span>
+          )}
           <span className="font-mono-ind text-[11px] opacity-80">
             ({node.tag} · {node.address})
           </span>

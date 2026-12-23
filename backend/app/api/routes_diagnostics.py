@@ -12,6 +12,7 @@ from app.drivers.registry import registry
 from app.services.actuator_sync import sync_actuators_from_project
 from app.services.plc_refs import infer_signal_plc_ref
 from app.services.diagnostics import (
+    build_auto_interlock_tree,
     evaluate_interlock_tree,
     get_chattering_diagnostics,
     get_fieldbus_diagnostics,
@@ -299,6 +300,48 @@ async def create_interlock(
         "name": tree.name,
         "description": tree.description,
         "tree": json.loads(tree.tree_json),
+    }
+
+
+@router.post("/interlocks/auto-generate")
+async def auto_generate_interlock(project_id: int, db: AsyncSession = Depends(get_db)) -> dict:
+    signals = await _load_signals(db, project_id)
+    tree_dict, total_conditions = build_auto_interlock_tree(signals)
+    if total_conditions == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="No se detectaron entradas de seguridad, neumática ni NC para autogenerar permisivos.",
+        )
+    auto_name = "Permisivos de arranque (Auto)"
+    res = await db.execute(
+        select(InterlockTree).where(
+            InterlockTree.project_id == project_id,
+            InterlockTree.name == auto_name,
+        )
+    )
+    existing = res.scalar_one_or_none()
+    desc = f"Árbol autogenerado a partir de {total_conditions} entradas del proyecto (Seguridad, Accesos, Neumática/Eléctrico y Estados OK)."
+    if existing is not None:
+        existing.description = desc
+        existing.tree_json = json.dumps(tree_dict)
+        tree = existing
+    else:
+        tree = InterlockTree(
+            project_id=project_id,
+            name=auto_name,
+            description=desc,
+            tree_json=json.dumps(tree_dict),
+        )
+        db.add(tree)
+    await db.commit()
+    await db.refresh(tree)
+    return {
+        "id": tree.id,
+        "project_id": tree.project_id,
+        "name": tree.name,
+        "description": tree.description,
+        "tree": json.loads(tree.tree_json),
+        "condition_count": total_conditions,
     }
 
 

@@ -427,6 +427,11 @@ export const api = {
     }),
   deleteInterlock: (projectId: number, treeId: number) =>
     request<void>(`/api/projects/${projectId}/diagnostics/interlocks/${treeId}`, { method: 'DELETE' }),
+  autoGenerateInterlock: (projectId: number) =>
+    request<InterlockTreeItem & { condition_count: number }>(
+      `/api/projects/${projectId}/diagnostics/interlocks/auto-generate`,
+      { method: 'POST' },
+    ),
   evaluateInterlock: (projectId: number, treeId: number) =>
     request<InterlockEvalResult>(`/api/projects/${projectId}/diagnostics/interlocks/${treeId}/evaluate`),
 
