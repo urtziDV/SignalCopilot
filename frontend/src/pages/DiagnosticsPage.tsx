@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  Cpu,
   Cylinder,
   FileText,
   GitBranch,
@@ -19,15 +20,17 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../api/client';
-import { BusBadge } from '../components/common/StatusBadge';
+import { BusBadge, NormalStateBadge } from '../components/common/StatusBadge';
 import { SearchableSelect } from '../components/common/SearchableSelect';
-import { useProjectStore, useUiStore } from '../store/stores';
+import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
 import type {
   ActuatorItem,
   ChatteringReport,
   DeviceCategory,
   DeviceConnStatus,
   FieldbusDiagnostics,
+  HardwareConfigResponse,
+  HardwareModule,
   InterlockEvalNode,
   InterlockEvalResult,
   InterlockTreeItem,
@@ -36,7 +39,26 @@ import type {
   NetworkDevicesSummary,
 } from '../types';
 
-type DiagTab = 'network' | 'nc' | 'fieldbus' | 'chatter' | 'actuators' | 'interlocks';
+type DiagTab = 'hardware' | 'network' | 'nc' | 'fieldbus' | 'chatter' | 'actuators' | 'interlocks';
+
+const HW_TOP_STRIP: Record<string, string> = {
+  CPU: 'bg-sky-500',
+  DI: 'bg-emerald-500',
+  DO: 'bg-orange-500',
+  'DI/DO': 'bg-teal-500',
+  AI: 'bg-violet-500',
+  AO: 'bg-purple-500',
+  'AI/AO': 'bg-violet-500',
+  ASI_GW: 'bg-yellow-400',
+  ASI_SLAVE: 'bg-yellow-500',
+  IOL_MASTER: 'bg-cyan-400',
+  IOLINK_PORT: 'bg-cyan-500',
+  CYX_CTRL: 'bg-fuchsia-400',
+  CONVEYLINX: 'bg-fuchsia-500',
+  SERVO: 'bg-indigo-400',
+  VFD: 'bg-blue-500',
+  MIXED: 'bg-slate-400',
+};
 
 const DEVICE_CATEGORY_LABELS: Record<DeviceCategory, string> = {
   plc: 'PLC',
@@ -68,10 +90,16 @@ const DEVICE_CATEGORY_BADGE: Record<DeviceCategory, string> = {
 
 export function DiagnosticsPage() {
   const { activeProjectId, signals, schematics } = useProjectStore();
+  const { driverType } = useLiveStore();
   const hasSchematics = schematics.length > 0;
   const { showToast, setMockDrawerOpen, openSchematicViewer } = useUiStore();
 
   const [tab, setTab] = useState<DiagTab>('network');
+  const [hwConfig, setHwConfig] = useState<HardwareConfigResponse | null>(null);
+  const [selectedModKey, setSelectedModKey] = useState<string | null>(null);
+  const [hwOnlyErrors, setHwOnlyErrors] = useState(false);
+  const [hwSearch, setHwSearch] = useState('');
+  const [hwFaultBusy, setHwFaultBusy] = useState(false);
   const [ncReport, setNcReport] = useState<NCRestReport | null>(null);
   const [chatter, setChatter] = useState<ChatteringReport | null>(null);
   const [fieldbus, setFieldbus] = useState<FieldbusDiagnostics | null>(null);
@@ -121,6 +149,16 @@ export function DiagnosticsPage() {
 
   const loadTabData = async (pid: number, activeT: DiagTab) => {
     try {
+      if (activeT === 'hardware') {
+        const hw = await api.getHardwareConfig(pid);
+        setHwConfig(hw);
+        setSelectedModKey((prev) => {
+          const allMods = hw.racks.flatMap((r) => r.modules);
+          if (prev && allMods.some((m) => m.module_key === prev)) return prev;
+          const firstErr = allMods.find((m) => m.status === 'ERROR');
+          return firstErr?.module_key ?? allMods[0]?.module_key ?? null;
+        });
+      }
       if (activeT === 'network') {
         const res = await api.listNetworkDevices(pid);
         if (res.devices.length === 0 && !netAutoSyncedProjects[pid]) {
@@ -156,8 +194,8 @@ export function DiagnosticsPage() {
   useEffect(() => {
     if (!activeProjectId) return;
     loadTabData(activeProjectId, tab);
-    if (tab === 'chatter' || tab === 'fieldbus' || tab === 'interlocks' || tab === 'nc') {
-      const id = window.setInterval(() => loadTabData(activeProjectId, tab), 1200);
+    if (tab === 'hardware' || tab === 'chatter' || tab === 'fieldbus' || tab === 'interlocks' || tab === 'nc') {
+      const id = window.setInterval(() => loadTabData(activeProjectId, tab), tab === 'hardware' ? 1500 : 1200);
       return () => window.clearInterval(id);
     }
   }, [activeProjectId, tab, selectedTreeId]);
@@ -291,6 +329,25 @@ export function DiagnosticsPage() {
     }
   };
 
+  const handleToggleHwFault = async (mod: HardwareModule) => {
+    if (!activeProjectId) return;
+    setHwFaultBusy(true);
+    try {
+      const nextFault = mod.simulated_fault ? null : 'Fallo hardware simulado (SF/BF)';
+      await api.mockHwFault(activeProjectId, mod.module_key, nextFault);
+      const hw = await api.getHardwareConfig(activeProjectId);
+      setHwConfig(hw);
+      showToast(
+        nextFault ? `Fallo simulado activado en ${mod.label}` : `Fallo simulado eliminado en ${mod.label}`,
+        nextFault ? 'warn' : 'ok',
+      );
+    } catch (e) {
+      showToast(`Error simulando fallo: ${(e as Error).message}`, 'error');
+    } finally {
+      setHwFaultBusy(false);
+    }
+  };
+
   if (!activeProjectId) {
     return (
       <div className="mx-auto max-w-3xl p-8 text-center text-slate-400">
@@ -352,6 +409,7 @@ export function DiagnosticsPage() {
       {/* Tabs */}
       <div className="flex overflow-x-auto rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
         {[
+          { id: 'hardware' as DiagTab, label: 'Config. Hardware', icon: Cpu },
           { id: 'network' as DiagTab, label: 'Red / Dispositivos', icon: Wifi },
           { id: 'fieldbus' as DiagTab, label: 'ASi / IO-Link', icon: Network },
           { id: 'nc' as DiagTab, label: 'Chequeo NC', icon: ShieldCheck },
@@ -375,6 +433,485 @@ export function DiagnosticsPage() {
           );
         })}
       </div>
+
+      {/* ================== PLC HARDWARE CONFIG VIEWER (TIA / SYSMAC STYLE) ================== */}
+      {tab === 'hardware' && (
+        <div className="space-y-4">
+          {!hwConfig ? (
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center text-sm text-slate-400">
+              Cargando topología hardware del proyecto...
+            </div>
+          ) : (() => {
+            const allMods = hwConfig.racks.flatMap((r) => r.modules);
+            const selectedMod =
+              allMods.find((m) => m.module_key === selectedModKey) ?? allMods[0] ?? null;
+            const q = hwSearch.trim().toLowerCase();
+
+            const matchMod = (m: HardwareModule) => {
+              if (hwOnlyErrors && m.status !== 'ERROR') return false;
+              if (!q) return true;
+              if (
+                m.label.toLowerCase().includes(q) ||
+                m.subtitle.toLowerCase().includes(q) ||
+                m.device_model.toLowerCase().includes(q) ||
+                m.ip_address.toLowerCase().includes(q) ||
+                m.address_range.toLowerCase().includes(q)
+              ) {
+                return true;
+              }
+              return m.channels.some(
+                (c) =>
+                  c.tag.toLowerCase().includes(q) ||
+                  c.address.toLowerCase().includes(q) ||
+                  c.description.toLowerCase().includes(q),
+              );
+            };
+
+            return (
+              <>
+                {/* Summary KPIs */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="rounded-xl border border-slate-700 bg-slate-900 p-3">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                      Módulos ({hwConfig.summary.total_racks} bastidores)
+                    </div>
+                    <div className="text-2xl font-black font-mono-ind text-white mt-0.5">
+                      {hwConfig.summary.total_modules}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-emerald-500/40 bg-slate-900 p-3">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400">OK</div>
+                    <div className="text-2xl font-black font-mono-ind text-emerald-400 mt-0.5">
+                      {hwConfig.summary.ok_modules}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-amber-500/40 bg-slate-900 p-3">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Avisos</div>
+                    <div className="text-2xl font-black font-mono-ind text-amber-400 mt-0.5">
+                      {hwConfig.summary.warning_modules}
+                    </div>
+                  </div>
+                  <div
+                    className={`rounded-xl border p-3 ${
+                      hwConfig.summary.error_modules > 0
+                        ? 'border-rose-500 bg-rose-950/35 ring-1 ring-rose-500/40'
+                        : 'border-rose-500/30 bg-slate-900'
+                    }`}
+                  >
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Con error</div>
+                    <div className="text-2xl font-black font-mono-ind text-rose-400 mt-0.5">
+                      {hwConfig.summary.error_modules}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Filter bar */}
+                <div className="rounded-2xl border border-slate-800 bg-slate-900 p-3 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setHwOnlyErrors((v) => !v)}
+                      className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+                        hwOnlyErrors
+                          ? 'border-rose-400 bg-rose-600 text-white'
+                          : 'border-slate-700 bg-slate-950 text-slate-200 hover:bg-slate-800'
+                      }`}
+                    >
+                      <AlertTriangle className="h-4 w-4" />
+                      Solo con errores
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => loadTabData(activeProjectId, 'hardware')}
+                      className="min-h-[40px] px-3 rounded-xl border border-slate-700 bg-slate-950 hover:bg-slate-800 text-xs font-bold text-slate-200 flex items-center gap-1.5"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" /> Refrescar
+                    </button>
+                  </div>
+                  <div className="relative flex-1 min-w-[210px] max-w-sm">
+                    <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      value={hwSearch}
+                      onChange={(e) => setHwSearch(e.target.value)}
+                      placeholder="Buscar módulo, tag, %I, IP..."
+                      className="w-full min-h-[40px] rounded-lg border border-slate-700 bg-slate-950 pl-9 pr-3 text-xs text-white focus:border-amber-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* DIN-Rail Racks */}
+                <div className="space-y-4">
+                  {hwConfig.racks.map((rack) => {
+                    const visibleMods = rack.modules.filter(matchMod);
+                    if ((hwOnlyErrors || q) && visibleMods.length === 0) return null;
+                    return (
+                      <section
+                        key={rack.id}
+                        className={`rounded-2xl border p-4 space-y-3 ${
+                          rack.error_count > 0
+                            ? 'border-rose-500/60 bg-slate-900'
+                            : 'border-slate-800 bg-slate-900'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Cpu className="h-4 w-4 text-amber-400" />
+                            <h3 className="text-sm font-extrabold text-white">{rack.name}</h3>
+                            {rack.master_ip && (
+                              <span className="rounded bg-slate-800 px-2 py-0.5 font-mono-ind text-[11px] font-semibold text-sky-300">
+                                {rack.master_ip}
+                              </span>
+                            )}
+                            <span className="text-[11px] text-slate-400">
+                              {rack.modules.length} módulos
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {rack.error_count > 0 && (
+                              <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-white flex items-center gap-1">
+                                <AlertTriangle className="h-3 w-3" /> {rack.error_count} error
+                                {rack.error_count > 1 ? 'es' : ''}
+                              </span>
+                            )}
+                            {rack.warning_count > 0 && (
+                              <span className="rounded-full bg-amber-500/20 border border-amber-500/40 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-300">
+                                {rack.warning_count} aviso{rack.warning_count > 1 ? 's' : ''}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Horizontal DIN-Rail container */}
+                        <div className="relative overflow-x-auto pb-2 pt-1">
+                          {/* Back rail bar */}
+                          <div className="relative flex items-stretch gap-2 min-w-max py-2 px-2 rounded-xl border border-slate-700 bg-slate-950">
+                            <div
+                              aria-hidden="true"
+                              className="pointer-events-none absolute left-0 right-0 top-1/2 -translate-y-1/2 h-3 bg-slate-800 border-y border-slate-600/60"
+                            />
+                            {visibleMods.map((mod) => {
+                              const isSel = selectedMod?.module_key === mod.module_key;
+                              const isErr = mod.status === 'ERROR';
+                              const isWarn = mod.status === 'WARNING';
+                              const topStrip = isErr
+                                ? 'bg-rose-500'
+                                : isWarn
+                                  ? 'bg-amber-400'
+                                  : mod.is_safety
+                                    ? 'bg-yellow-400'
+                                    : HW_TOP_STRIP[mod.module_type] || 'bg-slate-500';
+                              const ledCls = isErr
+                                ? 'bg-rose-500 shadow-[0_0_8px_#f43f5e] animate-pulse'
+                                : isWarn
+                                  ? 'bg-amber-400 shadow-[0_0_6px_#fbbf24]'
+                                  : 'bg-emerald-400 shadow-[0_0_6px_#34d399]';
+                              return (
+                                <button
+                                  key={mod.module_key}
+                                  type="button"
+                                  onClick={() => setSelectedModKey(mod.module_key)}
+                                  className={`relative z-10 w-[156px] shrink-0 rounded-xl border-2 text-left overflow-hidden flex flex-col justify-between transition shadow-lg ${
+                                    isErr
+                                      ? 'border-rose-500 bg-rose-950/50 ring-2 ring-rose-500/40'
+                                      : isWarn
+                                        ? 'border-amber-400 bg-amber-950/25'
+                                        : isSel
+                                          ? 'border-sky-400 bg-slate-900 ring-2 ring-sky-400/40'
+                                          : 'border-slate-700 bg-slate-900 hover:border-amber-500/60'
+                                  } ${isSel && isErr ? 'ring-4 ring-rose-400/60' : ''}`}
+                                >
+                                  {/* Colored Top Accent Strip */}
+                                  <div className={`h-2 w-full ${topStrip}`} />
+
+                                  <div className="p-2.5 flex-1 flex flex-col justify-between gap-2">
+                                    {/* Slot + Status LED */}
+                                    <div className="flex items-center justify-between gap-1">
+                                      <span className="font-mono-ind text-[10px] font-bold uppercase text-slate-400">
+                                        SLOT {mod.slot}
+                                      </span>
+                                      <div className="flex items-center gap-1">
+                                        <span className={`text-[9px] font-extrabold uppercase ${isErr ? 'text-rose-300' : isWarn ? 'text-amber-300' : 'text-emerald-300'}`}>
+                                          {isErr ? 'SF' : isWarn ? 'WARN' : 'RUN'}
+                                        </span>
+                                        <span className={`h-2.5 w-2.5 rounded-full ${ledCls}`} />
+                                      </div>
+                                    </div>
+
+                                    {/* Label & Type */}
+                                    <div className="space-y-1 min-w-0">
+                                      <div className="font-mono-ind text-xs font-extrabold text-white truncate" title={mod.label}>
+                                        {mod.label}
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-1">
+                                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-200">
+                                          {mod.module_type}
+                                        </span>
+                                        {mod.is_safety && (
+                                          <span className="rounded bg-yellow-400 px-1.5 py-0.5 text-[9px] font-black uppercase text-slate-950">
+                                            F-SAFE
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="font-mono-ind text-[10px] text-sky-300 truncate" title={mod.ip_address || mod.address_range}>
+                                        {mod.ip_address || mod.address_range}
+                                      </div>
+                                    </div>
+
+                                    {/* Mini Live Channel LED Matrix */}
+                                    {mod.channels.length > 0 && (
+                                      <div className="grid grid-cols-8 gap-1 pt-1 border-t border-slate-800/80">
+                                        {mod.channels.slice(0, 16).map((ch) => {
+                                          const chErr = Boolean(
+                                            ch.fault || ch.check_status === 'NOK' || ch.check_status === 'CROSSED',
+                                          );
+                                          const dotCls = chErr
+                                            ? 'bg-rose-500 shadow-[0_0_5px_#f43f5e]'
+                                            : ch.nc_fault
+                                              ? 'bg-amber-400'
+                                              : ch.bool_value === true || (ch.ma_value !== null && ch.ma_value >= 4)
+                                                ? 'bg-emerald-400'
+                                                : 'bg-slate-700';
+                                          return (
+                                            <span
+                                              key={ch.signal_id}
+                                              title={`${ch.tag} (${ch.address})`}
+                                              className={`h-2 w-2 rounded-full ${dotCls}`}
+                                            />
+                                          );
+                                        })}
+                                      </div>
+                                    )}
+
+                                    {/* Error/Warning footer */}
+                                    {isErr ? (
+                                      <div className="rounded bg-rose-600 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-white text-center truncate">
+                                        {mod.errors.length} Error{mod.errors.length > 1 ? 'es' : ''}
+                                      </div>
+                                    ) : isWarn ? (
+                                      <div className="rounded bg-amber-500/25 border border-amber-400/50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-amber-200 text-center truncate">
+                                        {mod.warnings.length} Aviso{mod.warnings.length > 1 ? 's' : ''}
+                                      </div>
+                                    ) : (
+                                      <div className="text-[10px] text-slate-400 truncate">
+                                        {mod.channel_count > 0 ? `${mod.channel_count} canales` : mod.subtitle}
+                                      </div>
+                                    )}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </section>
+                    );
+                  })}
+                </div>
+
+                {/* Selected Module Inspector */}
+                {selectedMod && (
+                  <section
+                    className={`rounded-2xl border p-5 space-y-4 ${
+                      selectedMod.status === 'ERROR'
+                        ? 'border-rose-500 bg-rose-950/15'
+                        : selectedMod.status === 'WARNING'
+                          ? 'border-amber-500/50 bg-slate-900'
+                          : 'border-slate-800 bg-slate-900'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded bg-slate-800 px-2 py-0.5 font-mono-ind text-[11px] font-bold text-slate-300">
+                            SLOT {selectedMod.slot}
+                          </span>
+                          <h3 className="font-mono-ind text-xl font-black text-white">{selectedMod.label}</h3>
+                          <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-bold uppercase text-sky-300">
+                            {selectedMod.module_type}
+                          </span>
+                          {selectedMod.is_safety && (
+                            <span className="rounded bg-yellow-400 px-2 py-0.5 text-[10px] font-black uppercase text-slate-950">
+                              F-Safety
+                            </span>
+                          )}
+                          <span
+                            className={`rounded px-2.5 py-0.5 text-[11px] font-extrabold uppercase ${
+                              selectedMod.status === 'ERROR'
+                                ? 'bg-rose-600 text-white'
+                                : selectedMod.status === 'WARNING'
+                                  ? 'bg-amber-500 text-slate-950'
+                                  : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                            }`}
+                          >
+                            {selectedMod.status}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+                          {selectedMod.device_model && <span>Modelo: <b className="text-slate-200">{selectedMod.device_model}</b></span>}
+                          {selectedMod.cabinet && <span>Armario: <b className="text-slate-200">{selectedMod.cabinet}</b></span>}
+                          <span>Direcciones: <b className="font-mono-ind text-sky-300">{selectedMod.address_range}</b></span>
+                          {selectedMod.ip_address && (
+                            <span>IP: <b className="font-mono-ind text-sky-300">{selectedMod.ip_address}</b></span>
+                          )}
+                          <span>Canales: <b className="text-slate-200">{selectedMod.channel_count}</b></span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {hasSchematics && (
+                          <button
+                            type="button"
+                            onClick={() => openSchematicViewer({ query: selectedMod.label })}
+                            className="min-h-[38px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-bold flex items-center gap-1.5"
+                          >
+                            <FileText className="h-3.5 w-3.5" /> Ver en esquema PDF
+                          </button>
+                        )}
+                        {driverType === 'mock' && (
+                          <button
+                            type="button"
+                            disabled={hwFaultBusy}
+                            onClick={() => handleToggleHwFault(selectedMod)}
+                            className={`min-h-[38px] px-3 rounded-lg border text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 ${
+                              selectedMod.simulated_fault
+                                ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
+                                : 'border-rose-500/50 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
+                            }`}
+                          >
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            {selectedMod.simulated_fault ? 'Quitar fallo simulado' : 'Simular fallo hardware'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {selectedMod.errors.length > 0 && (
+                      <div className="rounded-xl border border-rose-500 bg-rose-950/35 p-3 space-y-1">
+                        <div className="text-xs font-extrabold uppercase tracking-wide text-rose-300 flex items-center gap-1.5">
+                          <XCircle className="h-4 w-4" /> Errores detectados
+                        </div>
+                        <ul className="list-disc list-inside text-xs text-rose-200 space-y-0.5">
+                          {selectedMod.errors.map((err, i) => (
+                            <li key={i}>{err}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {selectedMod.warnings.length > 0 && (
+                      <div className="rounded-xl border border-amber-500/50 bg-amber-950/30 p-3 space-y-1">
+                        <div className="text-xs font-extrabold uppercase tracking-wide text-amber-300 flex items-center gap-1.5">
+                          <AlertTriangle className="h-4 w-4" /> Avisos
+                        </div>
+                        <ul className="list-disc list-inside text-xs text-amber-200 space-y-0.5">
+                          {selectedMod.warnings.map((w, i) => (
+                            <li key={i}>{w}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {selectedMod.channels.length === 0 ? (
+                      <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-xs text-slate-400">
+                        Este módulo no tiene canales de E/S asociados directamente (CPU, cabecera de red o accionamiento).
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-slate-800 bg-slate-950 overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-slate-900 text-slate-400 uppercase text-[10px]">
+                            <tr>
+                              <th className="px-3 py-2">Canal</th>
+                              <th className="px-3 py-2">Tag</th>
+                              <th className="px-3 py-2">Dirección</th>
+                              <th className="px-3 py-2">Tipo</th>
+                              <th className="px-3 py-2">NO/NC</th>
+                              <th className="px-3 py-2">En vivo</th>
+                              <th className="px-3 py-2">Estado</th>
+                              <th className="px-3 py-2">Comentario</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800">
+                            {selectedMod.channels.map((ch) => {
+                              const rowErr = Boolean(
+                                ch.fault || ch.check_status === 'NOK' || ch.check_status === 'CROSSED',
+                              );
+                              return (
+                                <tr
+                                  key={ch.signal_id}
+                                  className={rowErr ? 'bg-rose-950/25' : ch.nc_fault ? 'bg-amber-950/15' : 'hover:bg-slate-800/40'}
+                                >
+                                  <td className="px-3 py-2 font-mono-ind text-slate-400">{ch.channel}</td>
+                                  <td className="px-3 py-2 font-mono-ind font-bold text-white">{ch.tag}</td>
+                                  <td className="px-3 py-2 font-mono-ind text-sky-300">{ch.address || '-'}</td>
+                                  <td className="px-3 py-2">
+                                    <span className="font-bold text-slate-200">{ch.io_type}</span>
+                                    {ch.is_safety && (
+                                      <span className="ml-1 rounded bg-yellow-400 px-1 py-0.5 text-[9px] font-black text-slate-950">
+                                        F
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-2">
+                                    <NormalStateBadge state={ch.normal_state} />
+                                  </td>
+                                  <td className="px-3 py-2 font-mono-ind">
+                                    {ch.io_type === 'AI' || ch.io_type === 'AO' ? (
+                                      <span className={ch.fault ? 'text-rose-400 font-bold' : 'text-violet-300'}>
+                                        {ch.ma_value !== null ? `${ch.ma_value} mA` : '-'}
+                                        {ch.eng_value !== null ? ` (${ch.eng_value} ${ch.eng_unit})` : ''}
+                                      </span>
+                                    ) : (
+                                      <span
+                                        className={`inline-flex items-center gap-1 font-bold ${
+                                          ch.bool_value ? 'text-emerald-400' : 'text-slate-400'
+                                        }`}
+                                      >
+                                        <span
+                                          className={`h-2 w-2 rounded-full ${
+                                            ch.bool_value ? 'bg-emerald-400' : 'bg-slate-600'
+                                          }`}
+                                        />
+                                        {ch.bool_value ? '1' : '0'}
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-2">
+                                    {ch.fault ? (
+                                      <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                                        {ch.fault}
+                                      </span>
+                                    ) : (
+                                      <span
+                                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                          ch.check_status === 'OK'
+                                            ? 'bg-emerald-500/20 text-emerald-300'
+                                            : ch.check_status === 'NOK'
+                                              ? 'bg-rose-600 text-white'
+                                              : ch.check_status === 'CROSSED'
+                                                ? 'bg-amber-500 text-slate-950'
+                                                : 'bg-slate-800 text-slate-400'
+                                        }`}
+                                      >
+                                        {ch.check_status}
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-2 text-slate-300 max-w-xs truncate" title={ch.description}>
+                                    {ch.description || '-'}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                )}
+              </>
+            );
+          })()}
+        </div>
+      )}
 
       {/* ================== NETWORK / DEVICES CONNECTIVITY CHECKER ================== */}
       {tab === 'network' && (

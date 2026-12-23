@@ -14,6 +14,7 @@ import type {
   DriveVendor,
   DriverType,
   FieldbusDiagnostics,
+  HardwareConfigResponse,
   ImportPreview,
   InterlockEvalResult,
   InterlockTreeItem,
@@ -340,6 +341,14 @@ export const api = {
     request<ChatteringReport>(`/api/projects/${projectId}/diagnostics/chattering`),
   getFieldbusDiag: (projectId: number) =>
     request<FieldbusDiagnostics>(`/api/projects/${projectId}/diagnostics/fieldbus`),
+  getHardwareConfig: (projectId: number) =>
+    request<HardwareConfigResponse>(`/api/projects/${projectId}/diagnostics/hardware`),
+  mockHwFault: (projectId: number, moduleKey: string, fault: string | null) =>
+    request<MockSimState>(`/api/projects/${projectId}/mock/hw-fault`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ module_key: moduleKey, fault }),
+    }),
   listActuators: (projectId: number) =>
     request<ActuatorItem[]>(`/api/projects/${projectId}/diagnostics/actuators`),
   createActuator: (

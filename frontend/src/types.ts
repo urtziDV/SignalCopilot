@@ -626,3 +626,73 @@ export interface NetworkDevicesResponse {
   devices: NetworkDevice[];
   summary: NetworkDevicesSummary;
 }
+
+export type HardwareStatus = 'OK' | 'WARNING' | 'ERROR';
+
+export interface HardwareChannel {
+  signal_id: number;
+  channel: string;
+  tag: string;
+  address: string;
+  io_type: string;
+  normal_state: string;
+  is_safety: boolean;
+  description: string;
+  wire_number: string;
+  bool_value: boolean | null;
+  ma_value: number | null;
+  eng_value: number | null;
+  eng_unit: string;
+  fault: string | null;
+  nc_fault: boolean;
+  check_status: string;
+}
+
+export interface HardwareModule {
+  module_key: string;
+  slot: number;
+  label: string;
+  subtitle: string;
+  cabinet: string;
+  module_type: string;
+  is_safety: boolean;
+  bus_type: string;
+  bus_node: string;
+  address_range: string;
+  ip_address: string;
+  device_model: string;
+  status: HardwareStatus;
+  errors: string[];
+  warnings: string[];
+  simulated_fault: boolean;
+  channel_count: number;
+  ok_count: number;
+  nok_count: number;
+  crossed_count: number;
+  channels: HardwareChannel[];
+}
+
+export interface HardwareRack {
+  id: string;
+  name: string;
+  kind: 'plc_main' | 'fieldbus' | 'drives';
+  vendor: string;
+  master_ip: string;
+  error_count: number;
+  warning_count: number;
+  modules: HardwareModule[];
+}
+
+export interface HardwareConfigResponse {
+  project_name: string;
+  vendor: string;
+  summary: {
+    total_racks: number;
+    total_modules: number;
+    ok_modules: number;
+    warning_modules: number;
+    error_modules: number;
+  };
+  racks: HardwareRack[];
+  checked_at: string;
+}

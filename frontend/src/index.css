@@ -174,7 +174,9 @@ html.light .bg-emerald-600 {
 /* Tinted semantic panels -> crisp light pastels */
 html.light .bg-amber-950\/50,
 html.light .bg-amber-950\/30,
+html.light .bg-amber-950\/25,
 html.light .bg-amber-950\/20,
+html.light .bg-amber-950\/15,
 html.light .bg-amber-500\/10,
 html.light .bg-amber-500\/15,
 html.light .bg-amber-500\/20 {
@@ -194,9 +196,12 @@ html.light .bg-emerald-500\/20 {
   background-color: #d1fae5;
 }
 html.light .bg-rose-950,
+html.light .bg-rose-950\/50,
 html.light .bg-rose-950\/40,
+html.light .bg-rose-950\/35,
 html.light .bg-rose-950\/30,
 html.light .bg-rose-950\/25,
+html.light .bg-rose-950\/15,
 html.light .bg-rose-500\/15,
 html.light .bg-rose-500\/20,
 html.light .bg-rose-600\/20 {
@@ -216,8 +221,18 @@ html.light .bg-yellow-400\/15 {
   background-color: #fef9c3;
 }
 html.light .bg-violet-950\/25,
+html.light .bg-violet-500\/15,
 html.light .bg-violet-500\/20 {
   background-color: #ede9fe;
+}
+html.light .bg-indigo-500\/15 {
+  background-color: #e0e7ff;
+}
+html.light .bg-blue-500\/15 {
+  background-color: #dbeafe;
+}
+html.light .bg-teal-500\/15 {
+  background-color: #ccfbf1;
 }
 html.light .bg-fuchsia-400\/15,
 html.light .bg-fuchsia-500\/20 {

@@ -37,6 +37,11 @@ class MockIOLinkPortRequest(BaseModel):
     event_code: str = ""
 
 
+class MockHwFaultRequest(BaseModel):
+    module_key: str
+    fault: str | None = None
+
+
 async def _get_mock(project_id: int, db: AsyncSession) -> MockPLCDriver:
     rt = await registry.ensure_runtime(project_id, db)
     if not isinstance(rt.driver, MockPLCDriver):
@@ -204,4 +209,15 @@ async def set_mock_iolink_port(
         event_text=payload.event_text,
         event_code=payload.event_code,
     )
+    return mock.get_sim_state()
+
+
+@router.post("/hw-fault")
+async def set_mock_hw_fault(
+    project_id: int,
+    payload: MockHwFaultRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    mock = await _get_mock(project_id, db)
+    mock.set_hw_module_fault(payload.module_key, payload.fault)
     return mock.get_sim_state()

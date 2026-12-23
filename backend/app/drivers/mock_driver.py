@@ -65,6 +65,7 @@ class MockPLCDriver(PLCDriver):
         self._asi_faults: dict[str, str] = {}  # "master|node" -> OK|MISSING|PERIPHERAL_FAULT|CONFIG_ERROR
         self._asi_address_zero: bool = False
         self._iolink_faults: dict[str, dict[str, str]] = {}  # "master|port" -> {status, event_code, event_text}
+        self._hw_module_faults: dict[str, str] = {}  # module_key -> fault reason
 
     async def connect(self) -> None:
         self._connected = True
@@ -438,10 +439,23 @@ class MockPLCDriver(PLCDriver):
             {"status": "OPERATE", "event_code": "", "event_text": ""},
         )
 
+    def set_hw_module_fault(self, module_key: str, fault_text: str | None) -> None:
+        key = (module_key or "").strip()
+        if not key:
+            return
+        if fault_text and fault_text.strip():
+            self._hw_module_faults[key] = fault_text.strip()
+        else:
+            self._hw_module_faults.pop(key, None)
+
+    def get_hw_module_fault(self, module_key: str) -> str | None:
+        return self._hw_module_faults.get(module_key)
+
     def get_sim_state(self) -> dict[str, Any]:
         return {
             "noise_enabled": self._noise_enabled,
             "asi_address_zero": self._asi_address_zero,
+            "hw_module_faults": dict(self._hw_module_faults),
             "asi_faults": [
                 {"master": k.split("|", 1)[0], "node": k.split("|", 1)[1], "status": v}
                 for k, v in self._asi_faults.items()

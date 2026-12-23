@@ -7,12 +7,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
-from app.db.models import Actuator, InterlockTree, Project, Signal
+from app.db.models import Actuator, DriveAsset, InterlockTree, NetworkDevice, PLCConnection, Project, Signal
 from app.drivers.registry import registry
 from app.services.diagnostics import (
     evaluate_interlock_tree,
     get_chattering_diagnostics,
     get_fieldbus_diagnostics,
+    get_hardware_config,
     run_cylinder_cycle,
     run_nc_rest_check,
 )
@@ -99,6 +100,39 @@ async def fieldbus_diagnostics(project_id: int, db: AsyncSession = Depends(get_d
     rt = await registry.ensure_runtime(project_id, db)
     readings, _ = await rt.polling.poll_once()
     return get_fieldbus_diagnostics(signals, readings, rt.driver)
+
+
+@router.get("/hardware")
+async def hardware_config(project_id: int, db: AsyncSession = Depends(get_db)) -> dict:
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    conn_res = await db.execute(select(PLCConnection).where(PLCConnection.project_id == project_id))
+    conn = conn_res.scalars().first()
+    sig_res = await db.execute(
+        select(Signal).where(Signal.project_id == project_id).order_by(Signal.io_type, Signal.address, Signal.tag)
+    )
+    signals = list(sig_res.scalars().all())
+    drv_res = await db.execute(select(DriveAsset).where(DriveAsset.project_id == project_id).order_by(DriveAsset.tag))
+    drives = list(drv_res.scalars().all())
+    nd_res = await db.execute(select(NetworkDevice).where(NetworkDevice.project_id == project_id))
+    net_devices = list(nd_res.scalars().all())
+    rt = await registry.ensure_runtime(project_id, db)
+    readings, _ = await rt.polling.poll_once()
+    health = rt.driver.health() if rt.driver is not None else None
+    plc_connected = bool(health.connected) if health is not None else False
+    plc_error = health.last_error if health is not None else None
+    return get_hardware_config(
+        project=project,
+        conn=conn,
+        signals=signals,
+        drives=drives,
+        net_devices=net_devices,
+        readings=readings,
+        driver=rt.driver,
+        plc_connected=plc_connected,
+        plc_error=plc_error,
+    )
 
 
 @router.get("/actuators")
