@@ -16,6 +16,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { SearchableSelect } from '../components/common/SearchableSelect';
 import { useProjectStore, useUiStore } from '../store/stores';
 import type { ConnectionTestResult, DriverType, Project, SchematicDocument, VendorType } from '../types';
 
@@ -270,29 +271,35 @@ export function ProjectsPage() {
             </div>
             <div>
               <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Plataforma PLC</label>
-              <select
+              <SearchableSelect
                 value={vendor}
-                onChange={(e) => setVendor(e.target.value as VendorType)}
-                className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
-              >
-                <option value="siemens">Siemens (TIA Portal · 0–27648)</option>
-                <option value="omron">Omron (Sysmac · 0–8000)</option>
-                <option value="rockwell">Rockwell (Studio 5000 · 0–16383)</option>
-              </select>
+                onChange={(val) => setVendor(val as VendorType)}
+                options={[
+                  { value: 'siemens', label: 'Siemens (TIA Portal · 0–27648)' },
+                  { value: 'omron', label: 'Omron (Sysmac · 0–8000)' },
+                  { value: 'rockwell', label: 'Rockwell (Studio 5000 · 0–16383)' },
+                ]}
+                searchPlaceholder="Buscar plataforma..."
+                buttonClassName="min-h-[44px]"
+                ariaLabel="Plataforma PLC"
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Driver</label>
-              <select
+              <SearchableSelect
                 value={driverType}
-                onChange={(e) => setDriverType(e.target.value as DriverType)}
-                className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
-              >
-                <option value="mock">MockPLCDriver (Simulador)</option>
-                <option value="opcua">OPC UA (Siemens / Omron)</option>
-                <option value="siemens_s7">Siemens S7 (snap7)</option>
-                <option value="omron_cip">Omron EtherNet/IP CIP (pycomm3)</option>
-                <option value="rockwell_logix">Rockwell Logix CIP (pycomm3)</option>
-              </select>
+                onChange={(val) => setDriverType(val as DriverType)}
+                options={[
+                  { value: 'mock', label: 'MockPLCDriver (Simulador)' },
+                  { value: 'opcua', label: 'OPC UA (Siemens / Omron)' },
+                  { value: 'siemens_s7', label: 'Siemens S7 (snap7)' },
+                  { value: 'omron_cip', label: 'Omron EtherNet/IP CIP (pycomm3)' },
+                  { value: 'rockwell_logix', label: 'Rockwell Logix CIP (pycomm3)' },
+                ]}
+                searchPlaceholder="Buscar driver..."
+                buttonClassName="min-h-[44px]"
+                ariaLabel="Driver PLC"
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">IP PLC</label>
@@ -390,35 +397,41 @@ export function ProjectsPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Driver</label>
-                <select
+                <SearchableSelect
                   value={cDriver}
-                  onChange={(e) => {
-                    const d = e.target.value as DriverType;
+                  onChange={(val) => {
+                    const d = val as DriverType;
                     setCDriver(d);
                     if (d === 'siemens_s7') setCPort(102);
                     if (d === 'opcua') setCPort(4840);
                     if (d === 'omron_cip' || d === 'rockwell_logix') setCPort(44818);
                   }}
-                  className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
-                >
-                  <option value="mock">MockPLCDriver (Simulador)</option>
-                  <option value="opcua">OPC UA (asyncua)</option>
-                  <option value="siemens_s7">Siemens S7 clásico (snap7)</option>
-                  <option value="omron_cip">Omron EtherNet/IP CIP (pycomm3)</option>
-                <option value="rockwell_logix">Rockwell Logix CIP (pycomm3)</option>
-                </select>
+                  options={[
+                    { value: 'mock', label: 'MockPLCDriver (Simulador)' },
+                    { value: 'opcua', label: 'OPC UA (asyncua)' },
+                    { value: 'siemens_s7', label: 'Siemens S7 clásico (snap7)' },
+                    { value: 'omron_cip', label: 'Omron EtherNet/IP CIP (pycomm3)' },
+                    { value: 'rockwell_logix', label: 'Rockwell Logix CIP (pycomm3)' },
+                  ]}
+                  searchPlaceholder="Buscar driver..."
+                  buttonClassName="min-h-[42px]"
+                  ariaLabel="Driver conexión PLC"
+                />
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Fabricante</label>
-                <select
+                <SearchableSelect
                   value={cVendor}
-                  onChange={(e) => setCVendor(e.target.value as VendorType)}
-                  className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
-                >
-                  <option value="siemens">Siemens (0–27648)</option>
-                  <option value="omron">Omron (0–8000)</option>
-                  <option value="rockwell">Rockwell (0–16383)</option>
-                </select>
+                  onChange={(val) => setCVendor(val as VendorType)}
+                  options={[
+                    { value: 'siemens', label: 'Siemens (0–27648)' },
+                    { value: 'omron', label: 'Omron (0–8000)' },
+                    { value: 'rockwell', label: 'Rockwell (0–16383)' },
+                  ]}
+                  searchPlaceholder="Buscar fabricante..."
+                  buttonClassName="min-h-[42px]"
+                  ariaLabel="Fabricante PLC"
+                />
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Host / IP</label>

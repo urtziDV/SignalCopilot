@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { BusBadge } from '../components/common/StatusBadge';
+import { SearchableSelect } from '../components/common/SearchableSelect';
 import { useProjectStore, useUiStore } from '../store/stores';
 import type {
   ActuatorItem,
@@ -485,37 +486,65 @@ export function DiagnosticsPage() {
                 placeholder="Nombre cilindro"
                 className="min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white"
               />
-              <select
-                value={actDoExt}
-                onChange={(e) => setActDoExt(Number(e.target.value))}
-                className="min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-2 text-xs text-white"
-              >
-                <option value={0}>DO Avance...</option>
-                {doSignals.map((s) => (
-                  <option key={s.id} value={s.id}>{s.tag}</option>
-                ))}
-              </select>
-              <select
-                value={actDiRet}
-                onChange={(e) => setActDiRet(Number(e.target.value))}
-                className="min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-2 text-xs text-white"
-              >
-                <option value={0}>DI Retraído (opcional)</option>
-                {diSignals.map((s) => (
-                  <option key={s.id} value={s.id}>{s.tag}</option>
-                ))}
-              </select>
+              <SearchableSelect
+                value={String(actDoExt)}
+                onChange={(val) => setActDoExt(Number(val))}
+                options={[
+                  { value: '0', label: 'DO Avance...' },
+                  ...doSignals.map((s) => ({
+                    value: String(s.id),
+                    label: `${s.tag} (${s.address})`,
+                    sublabel: s.description || undefined,
+                    keywords: [s.tag, s.address, s.description, s.wire_number, s.bus_node_address]
+                      .filter(Boolean)
+                      .join(' '),
+                  })),
+                ]}
+                placeholder="DO Avance..."
+                searchPlaceholder="Buscar DO, comentario, %Q..."
+                buttonClassName="min-h-[42px] px-2 text-xs"
+                ariaLabel="DO de avance"
+              />
+              <SearchableSelect
+                value={String(actDiRet)}
+                onChange={(val) => setActDiRet(Number(val))}
+                options={[
+                  { value: '0', label: 'DI Retraído (opcional)' },
+                  ...diSignals.map((s) => ({
+                    value: String(s.id),
+                    label: `${s.tag} (${s.address})`,
+                    sublabel: s.description || undefined,
+                    keywords: [s.tag, s.address, s.description, s.wire_number, s.bus_node_address]
+                      .filter(Boolean)
+                      .join(' '),
+                  })),
+                ]}
+                placeholder="DI Retraído (opcional)"
+                searchPlaceholder="Buscar DI, comentario, %I..."
+                buttonClassName="min-h-[42px] px-2 text-xs"
+                ariaLabel="DI retraído"
+              />
               <div className="flex gap-2">
-                <select
-                  value={actDiExt}
-                  onChange={(e) => setActDiExt(Number(e.target.value))}
-                  className="flex-1 min-w-0 min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-2 text-xs text-white"
-                >
-                  <option value={0}>DI Avanzado (opc.)</option>
-                  {diSignals.map((s) => (
-                    <option key={s.id} value={s.id}>{s.tag}</option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  value={String(actDiExt)}
+                  onChange={(val) => setActDiExt(Number(val))}
+                  options={[
+                    { value: '0', label: 'DI Avanzado (opc.)' },
+                    ...diSignals.map((s) => ({
+                      value: String(s.id),
+                      label: `${s.tag} (${s.address})`,
+                      sublabel: s.description || undefined,
+                      keywords: [s.tag, s.address, s.description, s.wire_number, s.bus_node_address]
+                        .filter(Boolean)
+                        .join(' '),
+                    })),
+                  ]}
+                  placeholder="DI Avanzado (opc.)"
+                  searchPlaceholder="Buscar DI, comentario, %I..."
+                  className="flex-1 min-w-0"
+                  buttonClassName="min-h-[42px] px-2 text-xs"
+                  ariaLabel="DI avanzado"
+                />
                 <button type="submit" className="min-h-[42px] px-3 rounded-lg bg-sky-500 text-slate-950 font-extrabold text-xs">
                   Crear
                 </button>

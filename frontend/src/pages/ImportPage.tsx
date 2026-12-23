@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { BusBadge, IOTypeBadge, NormalStateBadge } from '../components/common/StatusBadge';
+import { SearchableSelect } from '../components/common/SearchableSelect';
 import { useProjectStore, useUiStore } from '../store/stores';
 import type { ImportPreview, ResumenPreview, SampleFileInfo, VendorType } from '../types';
 
@@ -432,14 +433,18 @@ export function ImportPage() {
                   />
                   Importar marcas TEST I/O = TRUE como OK
                 </label>
-                <select
+                <SearchableSelect
                   value={mode}
-                  onChange={(e) => setMode(e.target.value as 'merge' | 'replace')}
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-bold text-slate-100"
-                >
-                  <option value="replace">Reemplazar lista actual</option>
-                  <option value="merge">Combinar / Actualizar</option>
-                </select>
+                  onChange={(val) => setMode(val as 'merge' | 'replace')}
+                  options={[
+                    { value: 'replace', label: 'Reemplazar lista actual' },
+                    { value: 'merge', label: 'Combinar / Actualizar' },
+                  ]}
+                  searchPlaceholder="Modo..."
+                  className="min-w-[190px]"
+                  buttonClassName="px-2.5 py-1.5 text-xs font-bold"
+                  ariaLabel="Modo de importación"
+                />
               </div>
 
               <button
@@ -511,35 +516,46 @@ export function ImportPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 {preview.sheet_names.length > 1 && file && (
-                  <select
+                  <SearchableSelect
                     value={selectedSheet}
-                    onChange={(e) => analyzeFile(file, e.target.value)}
-                    className="min-h-[42px] rounded-lg border border-amber-500/40 bg-slate-950 px-3 text-xs font-bold text-amber-200"
-                  >
-                    {preview.sheet_names.map((sh) => (
-                      <option key={sh} value={sh}>
-                        Hoja: {sh}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => analyzeFile(file, val)}
+                    options={preview.sheet_names.map((sh) => ({
+                      value: sh,
+                      label: `Hoja: ${sh}`,
+                      keywords: sh,
+                    }))}
+                    searchPlaceholder="Buscar hoja..."
+                    className="min-w-[170px]"
+                    buttonClassName="min-h-[42px] border-amber-500/40 px-3 text-xs font-bold text-amber-200"
+                    ariaLabel="Seleccionar hoja de Excel"
+                  />
                 )}
-                <select
+                <SearchableSelect
                   value={vendor}
-                  onChange={(e) => setVendor(e.target.value as VendorType)}
-                  className="min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-bold text-slate-100"
-                >
-                  <option value="siemens">Escala Siemens (0–27648)</option>
-                  <option value="omron">Escala Omron (0–8000)</option>
-                  <option value="rockwell">Escala Rockwell (0–16383)</option>
-                </select>
-                <select
+                  onChange={(val) => setVendor(val as VendorType)}
+                  options={[
+                    { value: 'siemens', label: 'Escala Siemens (0–27648)' },
+                    { value: 'omron', label: 'Escala Omron (0–8000)' },
+                    { value: 'rockwell', label: 'Escala Rockwell (0–16383)' },
+                  ]}
+                  searchPlaceholder="Escala..."
+                  className="min-w-[205px]"
+                  buttonClassName="min-h-[42px] px-3 text-xs font-bold"
+                  ariaLabel="Escala analógica por fabricante"
+                />
+                <SearchableSelect
                   value={mode}
-                  onChange={(e) => setMode(e.target.value as 'merge' | 'replace')}
-                  className="min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-bold text-slate-100"
-                >
-                  <option value="merge">Combinar / Actualizar</option>
-                  <option value="replace">Reemplazar lista actual</option>
-                </select>
+                  onChange={(val) => setMode(val as 'merge' | 'replace')}
+                  options={[
+                    { value: 'merge', label: 'Combinar / Actualizar' },
+                    { value: 'replace', label: 'Reemplazar lista actual' },
+                  ]}
+                  searchPlaceholder="Modo..."
+                  className="min-w-[185px]"
+                  buttonClassName="min-h-[42px] px-3 text-xs font-bold"
+                  menuAlign="right"
+                  ariaLabel="Modo de importación genérica"
+                />
               </div>
             </div>
 
@@ -547,18 +563,17 @@ export function ImportPage() {
               {Object.entries(TARGET_FIELD_LABELS).map(([field, label]) => (
                 <div key={field}>
                   <label className="block text-[11px] font-semibold uppercase text-slate-400 mb-1">{label}</label>
-                  <select
+                  <SearchableSelect
                     value={mapping[field] ?? ''}
-                    onChange={(e) => setMapping({ ...mapping, [field]: e.target.value || null })}
-                    className="w-full min-h-[40px] rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs text-slate-100"
-                  >
-                    <option value="">— No mapear —</option>
-                    {preview.headers.map((h) => (
-                      <option key={h} value={h}>
-                        {h}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setMapping({ ...mapping, [field]: val || null })}
+                    options={[
+                      { value: '', label: '— No mapear —' },
+                      ...preview.headers.map((h) => ({ value: h, label: h })),
+                    ]}
+                    searchPlaceholder="Buscar columna..."
+                    buttonClassName="min-h-[40px] px-2.5 text-xs"
+                    ariaLabel={`Mapear ${label}`}
+                  />
                 </div>
               ))}
             </div>

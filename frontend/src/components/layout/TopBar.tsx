@@ -25,6 +25,7 @@ import { type AppTab, useLiveStore, useProjectStore, useUiStore } from '../../st
 import type { UpdateStatus } from '../../types';
 import { sound } from '../../utils/sound';
 import { UpdateModal } from '../common/UpdateModal';
+import { SearchableSelect } from '../common/SearchableSelect';
 
 const NAV_ITEMS: Array<{ id: AppTab; label: string; icon: typeof FolderKanban }> = [
   { id: 'projects', label: 'Proyectos', icon: FolderKanban },
@@ -176,18 +177,22 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
         </div>
 
         {/* Project selector */}
-        <select
-          value={activeProjectId ?? ''}
-          onChange={(e) => setActiveProject(e.target.value ? Number(e.target.value) : null)}
-          className="min-h-[44px] max-w-[230px] flex-1 sm:flex-none rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm font-medium text-slate-100 focus:border-amber-500 focus:outline-none"
-        >
-          {projects.length === 0 && <option value="">Sin proyectos</option>}
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+        <SearchableSelect
+          value={activeProjectId !== null ? String(activeProjectId) : ''}
+          onChange={(val) => setActiveProject(val ? Number(val) : null)}
+          options={projects.map((p) => ({
+            value: String(p.id),
+            label: p.name,
+            sublabel: p.customer || p.machine_code || undefined,
+            keywords: [p.name, p.customer, p.machine_code].filter(Boolean).join(' '),
+          }))}
+          placeholder="Sin proyectos"
+          searchPlaceholder="Buscar proyecto..."
+          className="max-w-[230px] flex-1 sm:flex-none"
+          buttonClassName="min-h-[44px] bg-slate-900 font-medium"
+          menuWidthClass="min-w-[240px]"
+          ariaLabel="Seleccionar proyecto activo"
+        />
 
         {/* Interactive PLC Connection badge + quick mode switcher */}
         <div ref={connMenuRef} className="relative">

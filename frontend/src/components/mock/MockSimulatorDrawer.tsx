@@ -13,6 +13,7 @@ import {
 import { api } from '../../api/client';
 import { useLiveStore, useProjectStore, useUiStore } from '../../store/stores';
 import type { MockSimState } from '../../types';
+import { SearchableSelect } from '../common/SearchableSelect';
 
 export function MockSimulatorDrawer() {
   const { activeProjectId, signals } = useProjectStore();
@@ -314,28 +315,38 @@ export function MockSimulatorDrawer() {
             Al activar físicamente la señal <b>Origen</b>, el PLC verá cambiar la señal <b>Destino</b>.
           </p>
           <div className="grid grid-cols-1 gap-2">
-            <select
-              value={cwSource}
-              onChange={(e) => setCwSource(Number(e.target.value))}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-xs text-slate-100"
-            >
-              {diSignals.map((s) => (
-                <option key={s.id} value={s.id}>
-                  Origen: {s.tag} ({s.address})
-                </option>
-              ))}
-            </select>
-            <select
-              value={cwTarget}
-              onChange={(e) => setCwTarget(Number(e.target.value))}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-xs text-slate-100"
-            >
-              {diSignals.map((s) => (
-                <option key={s.id} value={s.id}>
-                  Destino: {s.tag} ({s.address})
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              value={String(cwSource)}
+              onChange={(val) => setCwSource(Number(val))}
+              options={diSignals.map((s) => ({
+                value: String(s.id),
+                label: `Origen: ${s.tag} (${s.address})`,
+                sublabel: s.description || undefined,
+                keywords: [s.tag, s.address, s.description, s.wire_number, s.bus_node_address]
+                  .filter(Boolean)
+                  .join(' '),
+              }))}
+              placeholder="Origen..."
+              searchPlaceholder="Buscar tag, comentario, %I, hilo..."
+              buttonClassName="bg-slate-900 px-2.5 py-2 text-xs"
+              ariaLabel="Señal origen cruce"
+            />
+            <SearchableSelect
+              value={String(cwTarget)}
+              onChange={(val) => setCwTarget(Number(val))}
+              options={diSignals.map((s) => ({
+                value: String(s.id),
+                label: `Destino: ${s.tag} (${s.address})`,
+                sublabel: s.description || undefined,
+                keywords: [s.tag, s.address, s.description, s.wire_number, s.bus_node_address]
+                  .filter(Boolean)
+                  .join(' '),
+              }))}
+              placeholder="Destino..."
+              searchPlaceholder="Buscar tag, comentario, %I, hilo..."
+              buttonClassName="bg-slate-900 px-2.5 py-2 text-xs"
+              ariaLabel="Señal destino cruce"
+            />
             <button
               onClick={handleAddCrossWire}
               className="min-h-[38px] rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold uppercase tracking-wide"
@@ -364,17 +375,23 @@ export function MockSimulatorDrawer() {
             <Activity className="h-4 w-4" /> Simular rebotes (Chattering)
           </h3>
           <div className="flex gap-2">
-            <select
-              value={chatSig}
-              onChange={(e) => setChatSig(Number(e.target.value))}
-              className="flex-1 min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-slate-100"
-            >
-              {diSignals.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.tag}
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              value={String(chatSig)}
+              onChange={(val) => setChatSig(Number(val))}
+              options={diSignals.map((s) => ({
+                value: String(s.id),
+                label: `${s.tag} (${s.address})`,
+                sublabel: s.description || undefined,
+                keywords: [s.tag, s.address, s.description, s.wire_number, s.bus_node_address]
+                  .filter(Boolean)
+                  .join(' '),
+              }))}
+              placeholder="Señal DI..."
+              searchPlaceholder="Buscar tag, comentario, %I..."
+              className="flex-1 min-w-0"
+              buttonClassName="px-2 py-2 text-xs"
+              ariaLabel="Señal para chattering"
+            />
             <input
               type="number"
               min={0.5}
@@ -467,16 +484,22 @@ export function MockSimulatorDrawer() {
                   return (
                     <div key={`${n.master}|${n.node}`} className="flex items-center justify-between gap-2 text-[11px]">
                       <span className="font-mono-ind font-bold text-yellow-200">ASi {n.node}</span>
-                      <select
+                      <SearchableSelect
                         value={current}
-                        onChange={(e) => handleAsiSlave(n.master, n.node, e.target.value)}
-                        className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-100"
-                      >
-                        <option value="OK">OK</option>
-                        <option value="MISSING">MISSING</option>
-                        <option value="PERIPHERAL_FAULT">PERIFÉRICO</option>
-                        <option value="CONFIG_ERROR">CONFIG ERR</option>
-                      </select>
+                        onChange={(val) => handleAsiSlave(n.master, n.node, val)}
+                        options={[
+                          { value: 'OK', label: 'OK' },
+                          { value: 'MISSING', label: 'MISSING' },
+                          { value: 'PERIPHERAL_FAULT', label: 'PERIFÉRICO' },
+                          { value: 'CONFIG_ERROR', label: 'CONFIG ERR' },
+                        ]}
+                        searchPlaceholder="Estado ASi..."
+                        menuAlign="right"
+                        menuWidthClass="min-w-[170px]"
+                        className="w-[126px]"
+                        buttonClassName="px-2 py-1 text-[11px]"
+                        ariaLabel={`Estado ASi ${n.node}`}
+                      />
                     </div>
                   );
                 })}
@@ -491,16 +514,22 @@ export function MockSimulatorDrawer() {
                   return (
                     <div key={`${p.master}|${p.port}`} className="flex items-center justify-between gap-2 text-[11px]">
                       <span className="font-mono-ind font-bold text-cyan-200">IO-Link {p.port}</span>
-                      <select
+                      <SearchableSelect
                         value={current}
-                        onChange={(e) => handleIOLinkPort(p.master, p.port, e.target.value)}
-                        className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-100"
-                      >
-                        <option value="OPERATE">OPERATE</option>
-                        <option value="NO_DEVICE">NO_DEVICE</option>
-                        <option value="WRONG_DEVICE">WRONG_DEVICE</option>
-                        <option value="EVENT_WARNING">EVENT_WARNING</option>
-                      </select>
+                        onChange={(val) => handleIOLinkPort(p.master, p.port, val)}
+                        options={[
+                          { value: 'OPERATE', label: 'OPERATE' },
+                          { value: 'NO_DEVICE', label: 'NO_DEVICE' },
+                          { value: 'WRONG_DEVICE', label: 'WRONG_DEVICE' },
+                          { value: 'EVENT_WARNING', label: 'EVENT_WARNING' },
+                        ]}
+                        searchPlaceholder="Estado IO-Link..."
+                        menuAlign="right"
+                        menuWidthClass="min-w-[180px]"
+                        className="w-[140px]"
+                        buttonClassName="px-2 py-1 text-[11px]"
+                        ariaLabel={`Estado IO-Link ${p.port}`}
+                      />
                     </div>
                   );
                 })}

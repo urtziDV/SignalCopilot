@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { ExpectedSignalPicker } from '../components/common/ExpectedSignalPicker';
+import { SearchableSelect } from '../components/common/SearchableSelect';
 import { BusBadge, NormalStateBadge, SafetyBadge, StatusBadge } from '../components/common/StatusBadge';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
 import type { BusType, CheckStatus, Signal } from '../types';
@@ -620,20 +621,25 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             </div>
             <div className="flex flex-wrap items-center gap-3">
               {doMode === 'pulse' && (
-                <label className="flex items-center gap-2 text-xs text-slate-300">
-                  Duración:
-                  <select
-                    value={pulseSec}
-                    onChange={(e) => setPulseSec(Number(e.target.value))}
-                    className="min-h-[38px] rounded-lg border border-slate-700 bg-slate-950 px-2 font-mono-ind text-white"
-                  >
-                    <option value={0.5}>0.5 s</option>
-                    <option value={1}>1.0 s</option>
-                    <option value={2}>2.0 s</option>
-                    <option value={3}>3.0 s</option>
-                    <option value={5}>5.0 s</option>
-                  </select>
-                </label>
+                <div className="flex items-center gap-2 text-xs text-slate-300">
+                  <span>Duración:</span>
+                  <SearchableSelect
+                    value={String(pulseSec)}
+                    onChange={(val) => setPulseSec(Number(val))}
+                    options={[
+                      { value: '0.5', label: '0.5 s' },
+                      { value: '1', label: '1.0 s' },
+                      { value: '2', label: '2.0 s' },
+                      { value: '3', label: '3.0 s' },
+                      { value: '5', label: '5.0 s' },
+                    ]}
+                    searchPlaceholder="Segundos..."
+                    className="w-[96px]"
+                    buttonClassName="min-h-[38px] px-2 py-1 text-xs font-mono-ind"
+                    menuWidthClass="min-w-[140px]"
+                    ariaLabel="Duración de pulso DO"
+                  />
+                </div>
               )}
               <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
                 <input

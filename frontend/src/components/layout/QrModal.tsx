@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Smartphone, X, Copy, Check } from 'lucide-react';
 import { api } from '../../api/client';
 import type { NetworkInfo } from '../../types';
+import { SearchableSelect } from '../common/SearchableSelect';
 
 export function QrModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [info, setInfo] = useState<NetworkInfo | null>(null);
@@ -68,17 +69,14 @@ export function QrModal({ open, onClose }: { open: boolean; onClose: () => void 
             <label className="block text-xs uppercase tracking-wider text-slate-400 mb-1">
               Interfaz de red
             </label>
-            <select
+            <SearchableSelect
               value={activeUrl}
-              onChange={(e) => setSelectedUrl(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 font-mono-ind"
-            >
-              {info.urls.map((u) => (
-                <option key={u} value={u}>
-                  {u}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSelectedUrl(val)}
+              options={info.urls.map((u) => ({ value: u, label: u }))}
+              searchPlaceholder="Buscar interfaz o IP..."
+              buttonClassName="font-mono-ind"
+              ariaLabel="Seleccionar interfaz de red"
+            />
           </div>
         )}
 

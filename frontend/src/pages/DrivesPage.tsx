@@ -12,6 +12,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { SearchableSelect } from '../components/common/SearchableSelect';
 import { useProjectStore, useUiStore } from '../store/stores';
 import type {
   DriveAsset,
@@ -261,23 +262,29 @@ export function DrivesPage() {
                 placeholder="Descripción"
                 className="min-h-[40px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white"
               />
-              <select
+              <SearchableSelect
                 value={newCat}
-                onChange={(e) => setNewCat(e.target.value as DriveCategory)}
-                className="min-h-[40px] rounded-lg border border-slate-700 bg-slate-950 px-2 text-xs text-white"
-              >
-                <option value="servo">Servo</option>
-                <option value="vfd">Variador (VFD)</option>
-              </select>
-              <select
+                onChange={(val) => setNewCat(val as DriveCategory)}
+                options={[
+                  { value: 'servo', label: 'Servo' },
+                  { value: 'vfd', label: 'Variador (VFD)' },
+                ]}
+                searchPlaceholder="Tipo..."
+                buttonClassName="min-h-[40px] px-2 text-xs"
+                ariaLabel="Tipo de accionamiento"
+              />
+              <SearchableSelect
                 value={newVendor}
-                onChange={(e) => setNewVendor(e.target.value as DriveVendor)}
-                className="min-h-[40px] rounded-lg border border-slate-700 bg-slate-950 px-2 text-xs text-white"
-              >
-                <option value="siemens">Siemens</option>
-                <option value="omron">Omron</option>
-                <option value="lenze">Lenze</option>
-              </select>
+                onChange={(val) => setNewVendor(val as DriveVendor)}
+                options={[
+                  { value: 'siemens', label: 'Siemens' },
+                  { value: 'omron', label: 'Omron' },
+                  { value: 'lenze', label: 'Lenze' },
+                ]}
+                searchPlaceholder="Fabricante..."
+                buttonClassName="min-h-[40px] px-2 text-xs"
+                ariaLabel="Fabricante"
+              />
               <input
                 value={newModel}
                 onChange={(e) => setNewModel(e.target.value)}
@@ -615,25 +622,34 @@ export function DrivesPage() {
                 className="w-full min-h-[44px] rounded-xl border border-slate-700 bg-slate-900 pl-9 pr-3 text-sm text-white"
               />
             </div>
-            <select
+            <SearchableSelect
               value={faultVendor}
-              onChange={(e) => setFaultVendor(e.target.value)}
-              className="min-h-[44px] rounded-xl border border-slate-700 bg-slate-900 px-3 text-xs font-bold text-white"
-            >
-              <option value="">Todos fabricantes</option>
-              <option value="siemens">Siemens</option>
-              <option value="omron">Omron</option>
-              <option value="lenze">Lenze</option>
-            </select>
-            <select
+              onChange={(val) => setFaultVendor(val)}
+              options={[
+                { value: '', label: 'Todos fabricantes' },
+                { value: 'siemens', label: 'Siemens' },
+                { value: 'omron', label: 'Omron' },
+                { value: 'lenze', label: 'Lenze' },
+              ]}
+              searchPlaceholder="Fabricante..."
+              className="min-w-[165px]"
+              buttonClassName="min-h-[44px] rounded-xl bg-slate-900 px-3 text-xs font-bold"
+              ariaLabel="Filtrar fallos por fabricante"
+            />
+            <SearchableSelect
               value={faultCat}
-              onChange={(e) => setFaultCat(e.target.value)}
-              className="min-h-[44px] rounded-xl border border-slate-700 bg-slate-900 px-3 text-xs font-bold text-white"
-            >
-              <option value="">Servos y Variadores</option>
-              <option value="servo">Solo Servos</option>
-              <option value="vfd">Solo Variadores</option>
-            </select>
+              onChange={(val) => setFaultCat(val)}
+              options={[
+                { value: '', label: 'Servos y Variadores' },
+                { value: 'servo', label: 'Solo Servos' },
+                { value: 'vfd', label: 'Solo Variadores' },
+              ]}
+              searchPlaceholder="Categoría..."
+              className="min-w-[175px]"
+              buttonClassName="min-h-[44px] rounded-xl bg-slate-900 px-3 text-xs font-bold"
+              menuAlign="right"
+              ariaLabel="Filtrar fallos por categoría"
+            />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

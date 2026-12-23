@@ -3,6 +3,7 @@ import { ExternalLink, FileText, Search, X } from 'lucide-react';
 import { api } from '../../api/client';
 import { useProjectStore, useUiStore } from '../../store/stores';
 import type { SchematicDocument, SchematicMatch } from '../../types';
+import { SearchableSelect } from './SearchableSelect';
 
 export function SchematicViewerModal() {
   const { activeProjectId } = useProjectStore();
@@ -176,22 +177,23 @@ export function SchematicViewerModal() {
                   />
                 </div>
                 {docs.length > 1 && (
-                  <select
-                    value={activeDocId || ''}
-                    onChange={async (e) => {
-                      const nextId = Number(e.target.value);
+                  <SearchableSelect
+                    value={activeDocId !== null ? String(activeDocId) : ''}
+                    onChange={async (val) => {
+                      const nextId = Number(val);
                       setActiveDocId(nextId);
                       setActivePage(1);
                       setMatches(await api.listSchematicBookmarks(nextId, search, 150));
                     }}
-                    className="w-full min-h-[34px] rounded-lg border border-slate-700 bg-slate-900 px-2 text-xs text-slate-200"
-                  >
-                    {docs.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.filename} ({d.page_count} págs.)
-                      </option>
-                    ))}
-                  </select>
+                    options={docs.map((d) => ({
+                      value: String(d.id),
+                      label: `${d.filename} (${d.page_count} págs.)`,
+                      keywords: d.filename,
+                    }))}
+                    searchPlaceholder="Buscar PDF..."
+                    buttonClassName="min-h-[34px] bg-slate-900 px-2 py-1 text-xs text-slate-200"
+                    ariaLabel="Seleccionar esquema PDF"
+                  />
                 )}
               </div>
 
