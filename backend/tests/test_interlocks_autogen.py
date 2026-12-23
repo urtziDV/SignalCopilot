@@ -55,6 +55,32 @@ def test_interlocks_auto_generate_crud_and_evaluate():
             assert ag2.status_code == 200
             assert ag2.json()["id"] == tree_id
 
+            # PATCH auto-generated tree (rename + modify conditions)
+            patched = client.patch(
+                f"/api/projects/{pid}/diagnostics/interlocks/{tree_id}",
+                json={
+                    "name": "Permisivos JUNO Editado",
+                    "tree": {
+                        "id": "root-auto",
+                        "label": "Permisivos JUNO Editado",
+                        "op": "AND",
+                        "children": [
+                            {
+                                "id": "grp-safety",
+                                "label": "Seguridad",
+                                "op": "AND",
+                                "children": [
+                                    {"id": f"sig-{s1['id']}", "label": "Seta OK", "signal_id": s1["id"], "expected_value": True}
+                                ],
+                            }
+                        ],
+                    },
+                },
+            )
+            assert patched.status_code == 200, patched.text
+            assert patched.json()["name"] == "Permisivos JUNO Editado"
+            assert len(patched.json()["tree"]["children"][0]["children"]) == 1
+
             # Evaluate tree -> returns plc_ref on leaves
             ev = client.get(f"/api/projects/{pid}/diagnostics/interlocks/{tree_id}/evaluate")
             assert ev.status_code == 200, ev.text

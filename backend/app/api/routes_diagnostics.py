@@ -47,6 +47,12 @@ class InterlockCreate(BaseModel):
     tree: dict
 
 
+class InterlockUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+    tree: dict | None = None
+
+
 def _actuator_to_dict(a: Actuator, signals_by_id: dict[int, Signal]) -> dict:
     def _tag(sid: int | None) -> str | None:
         if sid is None:
@@ -342,6 +348,34 @@ async def auto_generate_interlock(project_id: int, db: AsyncSession = Depends(ge
         "description": tree.description,
         "tree": json.loads(tree.tree_json),
         "condition_count": total_conditions,
+    }
+
+
+@router.patch("/interlocks/{tree_id}")
+async def update_interlock(
+    project_id: int,
+    tree_id: int,
+    payload: InterlockUpdate,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    tree = await db.get(InterlockTree, tree_id)
+    if tree is None or tree.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Árbol de enclavamientos no encontrado")
+    data = payload.model_dump(exclude_unset=True)
+    if "name" in data and data["name"] is not None:
+        tree.name = data["name"].strip()
+    if "description" in data and data["description"] is not None:
+        tree.description = data["description"]
+    if "tree" in data and data["tree"] is not None:
+        tree.tree_json = json.dumps(data["tree"])
+    await db.commit()
+    await db.refresh(tree)
+    return {
+        "id": tree.id,
+        "project_id": tree.project_id,
+        "name": tree.name,
+        "description": tree.description,
+        "tree": json.loads(tree.tree_json),
     }
 
 

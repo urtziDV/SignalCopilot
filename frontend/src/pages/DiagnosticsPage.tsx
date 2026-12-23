@@ -10,6 +10,7 @@ import {
   GitBranch,
   LineChart,
   Network,
+  Pencil,
   Play,
   Plus,
   Radar,
@@ -189,6 +190,7 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
   const [interlocks, setInterlocks] = useState<InterlockTreeItem[]>([]);
   const [activeEval, setActiveEval] = useState<InterlockEvalResult | null>(null);
   const [selectedTreeId, setSelectedTreeId] = useState<number | null>(null);
+  const [editingTreeId, setEditingTreeId] = useState<number | null>(null);
   const [ilkAutoBusy, setIlkAutoBusy] = useState(false);
   const [showIlkForm, setShowIlkForm] = useState(false);
   const [ilkName, setIlkName] = useState('');
@@ -567,6 +569,101 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
     }
   };
 
+  const openEditInterlock = (t: InterlockTreeItem) => {
+    const rawTree = (t.tree || {}) as Record<string, unknown>;
+    const rawOp = String(rawTree.op || 'AND').toUpperCase() === 'OR' ? 'OR' : 'AND';
+    const rawChildren = Array.isArray(rawTree.children) ? (rawTree.children as Array<Record<string, unknown>>) : [];
+
+    const parseLeaf = (c: Record<string, unknown>) => ({
+      id: String(c.id || `cond-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
+      signal_id: Number(c.signal_id),
+      expected_value: Boolean(c.expected_value ?? true),
+      label: String(c.label || ''),
+    });
+
+    const parsedGroups: typeof ilkGroups = [];
+    const looseLeaves: ReturnType<typeof parseLeaf>[] = [];
+
+    for (const ch of rawChildren) {
+      if (typeof ch.signal_id === 'number') {
+        looseLeaves.push(parseLeaf(ch));
+      } else if (Array.isArray(ch.children)) {
+        const gChildren = (ch.children as Array<Record<string, unknown>>)
+          .filter((x) => typeof x.signal_id === 'number')
+          .map(parseLeaf);
+        parsedGroups.push({
+          id: String(ch.id || `g-${Date.now()}-${parsedGroups.length}`),
+          label: String(ch.label || `Grupo ${parsedGroups.length + 1}`),
+          op: String(ch.op || 'AND').toUpperCase() === 'OR' ? 'OR' : 'AND',
+          items: gChildren,
+          pickSignalId: '',
+          pickExpected: true,
+        });
+      }
+    }
+
+    if (looseLeaves.length > 0) {
+      parsedGroups.unshift({
+        id: 'g-flat',
+        label: 'Condiciones principales',
+        op: rawOp,
+        items: looseLeaves,
+        pickSignalId: '',
+        pickExpected: true,
+      });
+    }
+
+    if (parsedGroups.length === 0) {
+      parsedGroups.push({
+        id: `g-${Date.now()}`,
+        label: 'Seguridad / Permisivos',
+        op: 'AND',
+        items: [],
+        pickSignalId: '',
+        pickExpected: true,
+      });
+    }
+
+    setEditingTreeId(t.id);
+    setIlkName(t.name);
+    setIlkDesc(t.description || '');
+    setIlkRootOp(rawOp);
+    setIlkGroups(parsedGroups);
+    setShowIlkForm(true);
+  };
+
+  const handleQuickRemoveCondition = async (nodeId: string) => {
+    if (!activeProjectId || !selectedTreeId) return;
+    const current = interlocks.find((x) => x.id === selectedTreeId);
+    if (!current) return;
+
+    const pruneNode = (node: Record<string, unknown>): Record<string, unknown> | null => {
+      if (typeof node.signal_id === 'number') {
+        return String(node.id || `sig-${node.signal_id}`) === nodeId ? null : node;
+      }
+      const children = Array.isArray(node.children) ? (node.children as Array<Record<string, unknown>>) : [];
+      const nextChildren = children
+        .map(pruneNode)
+        .filter((x): x is Record<string, unknown> => x !== null);
+      if (nextChildren.length === 0 && node.id !== (current.tree as Record<string, unknown>).id) {
+        return null;
+      }
+      return { ...node, children: nextChildren };
+    };
+
+    const updatedTree = pruneNode(current.tree as Record<string, unknown>);
+    if (!updatedTree) return;
+    try {
+      await api.updateInterlock(activeProjectId, current.id, { tree: updatedTree });
+      const trees = await api.listInterlocks(activeProjectId);
+      setInterlocks(trees);
+      setActiveEval(await api.evaluateInterlock(activeProjectId, current.id));
+      showToast('Condición eliminada del árbol', 'info');
+    } catch (e) {
+      showToast(`Error quitando condición: ${(e as Error).message}`, 'error');
+    }
+  };
+
   const handleSaveNewInterlock = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeProjectId || !ilkName.trim()) return;
@@ -576,7 +673,7 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
       return;
     }
     const treePayload = {
-      id: 'root-custom',
+      id: editingTreeId !== null ? `root-${editingTreeId}` : 'root-custom',
       label: ilkName.trim(),
       op: ilkRootOp,
       children: validGroups.map((g) => ({
@@ -592,15 +689,24 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
       })),
     };
     try {
-      const created = await api.createInterlock(activeProjectId, {
-        name: ilkName.trim(),
-        description: ilkDesc.trim(),
-        tree: treePayload,
-      });
+      const saved =
+        editingTreeId !== null
+          ? await api.updateInterlock(activeProjectId, editingTreeId, {
+              name: ilkName.trim(),
+              description: ilkDesc.trim(),
+              tree: treePayload,
+            })
+          : await api.createInterlock(activeProjectId, {
+              name: ilkName.trim(),
+              description: ilkDesc.trim(),
+              tree: treePayload,
+            });
       const trees = await api.listInterlocks(activeProjectId);
       setInterlocks(trees);
-      setSelectedTreeId(created.id);
-      setActiveEval(await api.evaluateInterlock(activeProjectId, created.id));
+      setSelectedTreeId(saved.id);
+      setActiveEval(await api.evaluateInterlock(activeProjectId, saved.id));
+      const wasEdit = editingTreeId !== null;
+      setEditingTreeId(null);
       setIlkName('');
       setIlkDesc('');
       setIlkRootOp('AND');
@@ -615,7 +721,7 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
         },
       ]);
       setShowIlkForm(false);
-      showToast(`Árbol "${created.name}" creado`, 'ok');
+      showToast(wasEdit ? `Árbol "${saved.name}" actualizado` : `Árbol "${saved.name}" creado`, 'ok');
     } catch (err) {
       showToast(`Error guardando árbol: ${(err as Error).message}`, 'error');
     }
@@ -2133,13 +2239,48 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
                 <RefreshCw className={`h-4 w-4 ${ilkAutoBusy ? 'animate-spin' : ''}`} />
                 {ilkAutoBusy ? 'Analizando señales...' : 'Autogenerar permisivos del proyecto'}
               </button>
+              {(() => {
+                const activeTree = selectedTreeId
+                  ? interlocks.find((t) => t.id === selectedTreeId) ?? null
+                  : null;
+                return activeTree ? (
+                  <button
+                    type="button"
+                    onClick={() => openEditInterlock(activeTree)}
+                    className="min-h-[42px] px-3.5 rounded-xl border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 font-bold text-xs flex items-center gap-1.5"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Editar árbol
+                  </button>
+                ) : null;
+              })()}
               <button
                 type="button"
-                onClick={() => setShowIlkForm((v) => !v)}
+                onClick={() => {
+                  if (showIlkForm && editingTreeId === null) {
+                    setShowIlkForm(false);
+                  } else {
+                    setEditingTreeId(null);
+                    setIlkName('');
+                    setIlkDesc('');
+                    setIlkRootOp('AND');
+                    setIlkGroups([
+                      {
+                        id: `g-${Date.now()}`,
+                        label: 'Seguridad / Permisivos',
+                        op: 'AND',
+                        items: [],
+                        pickSignalId: '',
+                        pickExpected: true,
+                      },
+                    ]);
+                    setShowIlkForm(true);
+                  }
+                }}
                 className="min-h-[42px] px-3.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100 font-bold text-xs flex items-center gap-1.5"
               >
                 <Plus className="h-4 w-4 text-sky-400" />
-                {showIlkForm ? 'Cerrar editor' : 'Nuevo árbol'}
+                {showIlkForm && editingTreeId === null ? 'Cerrar editor' : 'Nuevo árbol'}
               </button>
             </div>
             {interlocks.length > 0 && (
@@ -2186,7 +2327,7 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-sm font-extrabold text-white flex items-center gap-2">
                   <GitBranch className="h-4 w-4 text-sky-400" />
-                  Nuevo árbol de enclavamientos
+                  {editingTreeId !== null ? `Editando árbol: ${ilkName || ''}` : 'Nuevo árbol de enclavamientos'}
                 </div>
                 <div className="flex items-center gap-2 text-xs">
                   <span className="text-slate-400 font-semibold">Operador raíz:</span>
@@ -2279,15 +2420,17 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
                           )
                         }
                         options={[
-                          { value: '', label: 'Seleccionar entrada / señal...' },
-                          ...diSignals.map((s) => ({
-                            value: String(s.id),
-                            label: `${s.tag} ${s.plc_ref ? `[${s.plc_ref}]` : ''} (${s.address})`,
-                            sublabel: s.description || undefined,
-                            keywords: [s.tag, s.plc_ref, s.address, s.description].filter(Boolean).join(' '),
-                          })),
+                          { value: '', label: 'Seleccionar señal (DI / DO)...' },
+                          ...signals
+                            .filter((s) => s.io_type === 'DI' || s.io_type === 'DO')
+                            .map((s) => ({
+                              value: String(s.id),
+                              label: `${s.tag} ${s.plc_ref ? `[${s.plc_ref}]` : ''} (${s.address})`,
+                              sublabel: s.description || undefined,
+                              keywords: [s.tag, s.plc_ref, s.address, s.description].filter(Boolean).join(' '),
+                            })),
                         ]}
-                        searchPlaceholder="Buscar PLC.IN[X], tag, comentario..."
+                        searchPlaceholder="Buscar PLC.IN[X], PLC.OUT[X], tag, comentario..."
                         className="flex-1 min-w-[240px]"
                         buttonClassName="min-h-[36px] px-3 text-xs"
                         ariaLabel="Seleccionar señal para enclavamiento"
@@ -2311,7 +2454,7 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
                         type="button"
                         disabled={!g.pickSignalId}
                         onClick={() => {
-                          const sig = diSignals.find((s) => String(s.id) === g.pickSignalId);
+                          const sig = signals.find((s) => String(s.id) === g.pickSignalId);
                           if (!sig) return;
                           setIlkGroups((prev) =>
                             prev.map((x) =>
@@ -2342,7 +2485,7 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
                     {g.items.length > 0 && (
                       <div className="divide-y divide-slate-800 rounded-lg border border-slate-800 bg-slate-900/60 overflow-hidden">
                         {g.items.map((it) => {
-                          const sig = diSignals.find((s) => s.id === it.signal_id);
+                          const sig = signals.find((s) => s.id === it.signal_id);
                           return (
                             <div
                               key={it.id}
@@ -2358,15 +2501,33 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
                                 <span className="text-slate-400 truncate">{it.label}</span>
                               </div>
                               <div className="flex items-center gap-2 shrink-0">
-                                <span
-                                  className={`rounded px-1.5 py-0.5 font-mono-ind text-[10px] font-bold ${
+                                <button
+                                  type="button"
+                                  title="Clic para alternar valor esperado (1 / 0)"
+                                  onClick={() =>
+                                    setIlkGroups((prev) =>
+                                      prev.map((x) =>
+                                        x.id === g.id
+                                          ? {
+                                              ...x,
+                                              items: x.items.map((c) =>
+                                                c.id === it.id
+                                                  ? { ...c, expected_value: !c.expected_value }
+                                                  : c,
+                                              ),
+                                            }
+                                          : x,
+                                      ),
+                                    )
+                                  }
+                                  className={`rounded px-1.5 py-0.5 font-mono-ind text-[10px] font-bold border transition ${
                                     it.expected_value
-                                      ? 'bg-emerald-500/20 text-emerald-300'
-                                      : 'bg-rose-500/20 text-rose-300'
+                                      ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
+                                      : 'border-rose-500/40 bg-rose-500/20 text-rose-300 hover:bg-rose-500/30'
                                   }`}
                                 >
                                   = {it.expected_value ? '1' : '0'}
-                                </span>
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -2424,7 +2585,7 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
                     type="submit"
                     className="min-h-[38px] px-4 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold"
                   >
-                    Guardar árbol
+                    {editingTreeId !== null ? 'Guardar cambios' : 'Guardar árbol'}
                   </button>
                 </div>
               </div>
@@ -2463,7 +2624,11 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
               </div>
 
               <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
-                <InterlockNodeView node={activeEval.root} depth={0} />
+                <InterlockNodeView
+                  node={activeEval.root}
+                  depth={0}
+                  onRemoveNode={handleQuickRemoveCondition}
+                />
               </div>
             </div>
           )}
@@ -2473,7 +2638,15 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
   );
 }
 
-function InterlockNodeView({ node, depth }: { node: InterlockEvalNode; depth: number }) {
+function InterlockNodeView({
+  node,
+  depth,
+  onRemoveNode,
+}: {
+  node: InterlockEvalNode;
+  depth: number;
+  onRemoveNode?: (nodeId: string) => void;
+}) {
   const isLeaf = typeof node.signal_id === 'number';
   if (isLeaf) {
     return (
@@ -2501,9 +2674,21 @@ function InterlockNodeView({ node, depth }: { node: InterlockEvalNode; depth: nu
           </span>
           <BusBadge busType={node.bus_type} node={node.bus_node_address} />
         </div>
-        <span className="font-mono-ind">
-          {String(node.actual_value)} / esp. {String(node.expected_value)}
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="font-mono-ind">
+            {String(node.actual_value)} / esp. {String(node.expected_value)}
+          </span>
+          {onRemoveNode && (
+            <button
+              type="button"
+              onClick={() => onRemoveNode(node.id)}
+              title="Quitar esta condición del árbol"
+              className="p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -2521,7 +2706,12 @@ function InterlockNodeView({ node, depth }: { node: InterlockEvalNode; depth: nu
       </div>
       <div className="space-y-2">
         {node.children?.map((ch) => (
-          <InterlockNodeView key={ch.id} node={ch} depth={depth + 1} />
+          <InterlockNodeView
+            key={ch.id}
+            node={ch}
+            depth={depth + 1}
+            onRemoveNode={onRemoveNode}
+          />
         ))}
       </div>
     </div>

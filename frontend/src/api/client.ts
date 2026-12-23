@@ -425,6 +425,16 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+  updateInterlock: (
+    projectId: number,
+    treeId: number,
+    payload: { name?: string; description?: string; tree?: Record<string, unknown> },
+  ) =>
+    request<InterlockTreeItem>(`/api/projects/${projectId}/diagnostics/interlocks/${treeId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
   deleteInterlock: (projectId: number, treeId: number) =>
     request<void>(`/api/projects/${projectId}/diagnostics/interlocks/${treeId}`, { method: 'DELETE' }),
   autoGenerateInterlock: (projectId: number) =>
