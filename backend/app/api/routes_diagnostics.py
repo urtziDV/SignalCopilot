@@ -31,7 +31,13 @@ class ActuatorCreate(BaseModel):
     do_retract_id: int | None = None
     di_retracted_id: int | None = None
     di_extended_id: int | None = None
-    timeout_sec: float = Field(default=5.0, ge=0.5, le=10.0)
+    timeout_sec: float = Field(default=5.0, ge=0.5, le=60.0)
+
+
+class ActuatorUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    plc_ref: str | None = Field(default=None, max_length=80)
+    timeout_sec: float | None = Field(default=None, ge=0.5, le=60.0)
 
 
 class InterlockCreate(BaseModel):
@@ -203,6 +209,30 @@ async def create_actuator(
         raise HTTPException(status_code=400, detail="do_extend_id no existe en este proyecto")
     act = Actuator(project_id=project_id, **payload.model_dump())
     db.add(act)
+    await db.commit()
+    await db.refresh(act)
+    return _actuator_to_dict(act, by_id)
+
+
+@router.patch("/actuators/{actuator_id}")
+async def update_actuator(
+    project_id: int,
+    actuator_id: int,
+    payload: ActuatorUpdate,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    signals = await _load_signals(db, project_id)
+    by_id = {s.id: s for s in signals}
+    act = await db.get(Actuator, actuator_id)
+    if act is None or act.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Actuador no encontrado")
+    data = payload.model_dump(exclude_unset=True)
+    if "name" in data and data["name"] is not None:
+        act.name = data["name"].strip()
+    if "plc_ref" in data and data["plc_ref"] is not None:
+        act.plc_ref = data["plc_ref"].strip()
+    if "timeout_sec" in data and data["timeout_sec"] is not None:
+        act.timeout_sec = float(data["timeout_sec"])
     await db.commit()
     await db.refresh(act)
     return _actuator_to_dict(act, by_id)

@@ -149,6 +149,7 @@ export function DiagnosticsPage() {
   const [actDoRet, setActDoRet] = useState<number>(0);
   const [actDiRet, setActDiRet] = useState<number>(0);
   const [actDiExt, setActDiExt] = useState<number>(0);
+  const [actTimeoutSec, setActTimeoutSec] = useState<string>('5');
   const [actSyncing, setActSyncing] = useState(false);
   const [actAutoSyncedProjects, setActAutoSyncedProjects] = useState<Record<number, boolean>>({});
   const [actFilter, setActFilter] = useState<'ALL' | 'WITH_SENSORS' | 'COIL_ONLY'>('ALL');
@@ -421,9 +422,21 @@ export function DiagnosticsPage() {
     }
   };
 
+  const handleUpdateActuatorTimeout = async (act: ActuatorItem, timeoutSec: number) => {
+    try {
+      const updated = await api.updateActuator(activeProjectId, act.id, { timeout_sec: timeoutSec });
+      setActuators((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+      showToast(`Timeout de ${act.name}: ${updated.timeout_sec} s`, 'ok');
+    } catch (e) {
+      showToast(`Error guardando timeout: ${(e as Error).message}`, 'error');
+    }
+  };
+
   const handleCreateActuator = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!actName.trim() || !actDoExt) return;
+    const rawT = Number(actTimeoutSec.replace(',', '.'));
+    const timeoutVal = Number.isNaN(rawT) ? 5.0 : Math.max(0.5, Math.min(60.0, rawT));
     await api.createActuator(activeProjectId, {
       name: actName.trim(),
       actuator_type: actDoRet ? 'cylinder_double' : 'cylinder_single',
@@ -431,12 +444,13 @@ export function DiagnosticsPage() {
       do_retract_id: actDoRet || null,
       di_retracted_id: actDiRet || null,
       di_extended_id: actDiExt || null,
-      timeout_sec: 4.0,
+      timeout_sec: timeoutVal,
     });
     setActName('');
     setActDoRet(0);
     setActDiRet(0);
     setActDiExt(0);
+    setActTimeoutSec('5');
     setShowActForm(false);
     setActuators(await api.listActuators(activeProjectId));
     showToast('Actuador creado', 'ok');
@@ -1788,6 +1802,17 @@ export function DiagnosticsPage() {
                   buttonClassName="min-h-[42px] px-2 text-xs"
                   ariaLabel="DI avanzado"
                 />
+                <input
+                  type="number"
+                  min={0.5}
+                  max={60}
+                  step={0.5}
+                  value={actTimeoutSec}
+                  onChange={(e) => setActTimeoutSec(e.target.value)}
+                  title="Timeout en segundos (0.5 – 60)"
+                  placeholder="s"
+                  className="w-16 min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-2 text-center font-mono-ind text-xs text-white"
+                />
                 <button type="submit" className="min-h-[42px] px-3 rounded-lg bg-sky-500 text-slate-950 font-extrabold text-xs">
                   Crear
                 </button>
@@ -1849,6 +1874,7 @@ export function DiagnosticsPage() {
                     hasSchematics={hasSchematics}
                     testing={testingActId === act.id}
                     onTest={handleTestActuator}
+                    onUpdateTimeout={handleUpdateActuatorTimeout}
                     onDelete={async (a) => {
                       await api.deleteActuator(activeProjectId, a.id);
                       setActuators((p) => p.filter((x) => x.id !== a.id));

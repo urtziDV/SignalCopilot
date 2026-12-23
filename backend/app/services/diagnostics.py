@@ -201,7 +201,9 @@ async def run_cylinder_cycle(
     retract_ms: float | None = None
     result = "OK"
     message = ""
-    timeout = max(0.5, min(float(actuator.timeout_sec), 10.0))
+    timeout = max(0.5, min(float(actuator.timeout_sec), 60.0))
+    lease_window_sec = 3.0
+    lease_renew_sec = 1.5
 
     def _read_bool(readings: dict[int, SignalReading], sid: int | None) -> bool | None:
         if sid is None:
@@ -225,14 +227,19 @@ async def run_cylinder_cycle(
                 and ext0 is True
             )
 
-            # Command extend
-            await watchdog.trigger_pulse(project_id, actuator.do_extend_id, duration_sec=timeout + 1.0)
+            # Command extend (renew short lease safely so slow 10-60s cylinders stay energized)
+            await watchdog.trigger_pulse(project_id, actuator.do_extend_id, duration_sec=lease_window_sec)
             t_start = time.monotonic()
+            t_last_renew = t_start
             reached_ext = False
             saw_ret_appear = False
 
             while (time.monotonic() - t_start) <= timeout:
                 await asyncio.sleep(0.04)
+                now = time.monotonic()
+                if (now - t_last_renew) >= lease_renew_sec:
+                    await watchdog.trigger_pulse(project_id, actuator.do_extend_id, duration_sec=lease_window_sec)
+                    t_last_renew = now
                 r = await driver.read_all()
                 ret_now = _read_bool(r, actuator.di_retracted_id)
                 ext_now = _read_bool(r, actuator.di_extended_id)
@@ -258,12 +265,17 @@ async def run_cylinder_cycle(
                 message = f"Timeout de avance ({timeout:.1f} s): no se activó el detector de posición avanzada."
             else:
                 # Command retract
-                if actuator.do_retract_id is not None:
-                    await watchdog.trigger_pulse(project_id, actuator.do_retract_id, duration_sec=timeout + 1.0)
                 t_ret = time.monotonic()
+                t_ret_renew = t_ret
+                if actuator.do_retract_id is not None:
+                    await watchdog.trigger_pulse(project_id, actuator.do_retract_id, duration_sec=lease_window_sec)
                 reached_ret = actuator.di_retracted_id is None
                 while not reached_ret and (time.monotonic() - t_ret) <= timeout:
                     await asyncio.sleep(0.04)
+                    now = time.monotonic()
+                    if actuator.do_retract_id is not None and (now - t_ret_renew) >= lease_renew_sec:
+                        await watchdog.trigger_pulse(project_id, actuator.do_retract_id, duration_sec=lease_window_sec)
+                        t_ret_renew = now
                     r = await driver.read_all()
                     if _read_bool(r, actuator.di_retracted_id) is True:
                         retract_ms = round((time.monotonic() - t_ret) * 1000.0, 1)

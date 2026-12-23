@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { FileText, Play, Trash2, Zap } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Clock, FileText, Play, Trash2, Zap } from 'lucide-react';
 import { api } from '../../api/client';
 import { useLiveStore, useUiStore } from '../../store/stores';
 import type { ActuatorItem } from '../../types';
@@ -10,6 +10,7 @@ interface CylinderVisualCardProps {
   hasSchematics: boolean;
   testing: boolean;
   onTest: (act: ActuatorItem) => void;
+  onUpdateTimeout: (act: ActuatorItem, timeoutSec: number) => void;
   onDelete: (act: ActuatorItem) => void;
 }
 
@@ -19,11 +20,30 @@ export function CylinderVisualCard({
   hasSchematics,
   testing,
   onTest,
+  onUpdateTimeout,
   onDelete,
 }: CylinderVisualCardProps) {
   const { readings } = useLiveStore();
   const { showToast, openSchematicViewer } = useUiStore();
   const [pulsingId, setPulsingId] = useState<number | null>(null);
+  const [timeoutDraft, setTimeoutDraft] = useState<string>(String(act.timeout_sec ?? 5));
+
+  useEffect(() => {
+    setTimeoutDraft(String(act.timeout_sec ?? 5));
+  }, [act.timeout_sec]);
+
+  const commitTimeout = () => {
+    const num = Number(timeoutDraft.replace(',', '.'));
+    if (Number.isNaN(num)) {
+      setTimeoutDraft(String(act.timeout_sec ?? 5));
+      return;
+    }
+    const clamped = Math.round(Math.max(0.5, Math.min(60, num)) * 10) / 10;
+    setTimeoutDraft(String(clamped));
+    if (clamped !== act.timeout_sec) {
+      onUpdateTimeout(act, clamped);
+    }
+  };
 
   const hasRet = act.di_retracted_id !== null;
   const hasExt = act.di_extended_id !== null;
@@ -508,15 +528,41 @@ export function CylinderVisualCard({
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={() => onTest(act)}
-        disabled={testing}
-        className="w-full min-h-[42px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs uppercase tracking-wide flex items-center justify-center gap-2 disabled:opacity-50"
-      >
-        <Play className="h-4 w-4" />
-        {testing ? 'Ejecutando ciclo...' : 'Ejecutar Ciclo Seguro'}
-      </button>
+      <div className="flex items-center gap-2">
+        <label
+          className="shrink-0 flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-2.5 min-h-[42px] text-[11px] font-bold text-slate-300"
+          title="Tiempo máximo de espera para avance/retroceso (0.5 – 60 s)"
+        >
+          <Clock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+          <span className="hidden sm:inline">Timeout</span>
+          <input
+            type="number"
+            min={0.5}
+            max={60}
+            step={0.5}
+            value={timeoutDraft}
+            onChange={(e) => setTimeoutDraft(e.target.value)}
+            onBlur={commitTimeout}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.currentTarget.blur();
+              }
+            }}
+            aria-label={`Timeout de ${act.name} en segundos`}
+            className="w-14 rounded-md border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-center font-mono-ind text-xs font-extrabold text-white focus:border-amber-500 focus:outline-none"
+          />
+          <span className="text-slate-400 font-mono-ind">s</span>
+        </label>
+        <button
+          type="button"
+          onClick={() => onTest(act)}
+          disabled={testing}
+          className="flex-1 min-h-[42px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs uppercase tracking-wide flex items-center justify-center gap-2 disabled:opacity-50"
+        >
+          <Play className="h-4 w-4" />
+          {testing ? 'Ejecutando ciclo...' : 'Ejecutar Ciclo Seguro'}
+        </button>
+      </div>
     </div>
   );
 }

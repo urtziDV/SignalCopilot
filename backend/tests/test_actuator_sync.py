@@ -165,6 +165,27 @@ async def test_actuators_sync_endpoint_idempotent():
                 d2 = res2.json()
                 assert d2["added"] == 0
                 assert d2["total"] == d1["total"]
+
+                # PATCH timeout_sec works up to 60s and rejects out-of-range
+                act_id = first["id"]
+                p_ok = await client.patch(
+                    f"/api/projects/{pid}/diagnostics/actuators/{act_id}",
+                    json={"timeout_sec": 15.0},
+                )
+                assert p_ok.status_code == 200
+                assert p_ok.json()["timeout_sec"] == 15.0
+
+                p_low = await client.patch(
+                    f"/api/projects/{pid}/diagnostics/actuators/{act_id}",
+                    json={"timeout_sec": 0.1},
+                )
+                assert p_low.status_code == 422
+
+                p_high = await client.patch(
+                    f"/api/projects/{pid}/diagnostics/actuators/{act_id}",
+                    json={"timeout_sec": 120.0},
+                )
+                assert p_high.status_code == 422
         finally:
             from app.drivers.registry import registry
 

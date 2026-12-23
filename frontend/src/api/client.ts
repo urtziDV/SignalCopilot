@@ -391,6 +391,16 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+  updateActuator: (
+    projectId: number,
+    actuatorId: number,
+    payload: Partial<{ name: string; plc_ref: string; timeout_sec: number }>,
+  ) =>
+    request<ActuatorItem>(`/api/projects/${projectId}/diagnostics/actuators/${actuatorId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
   deleteActuator: (projectId: number, actuatorId: number) =>
     request<void>(`/api/projects/${projectId}/diagnostics/actuators/${actuatorId}`, { method: 'DELETE' }),
   testActuator: (projectId: number, actuatorId: number) =>
