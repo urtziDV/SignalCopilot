@@ -81,6 +81,30 @@ class RuntimeRegistry:
             }
         )
 
+    async def broadcast_signal_updated(self, project_id: int, signal_dict: dict) -> None:
+        rt = self._runtimes.get(project_id)
+        if rt is None:
+            return
+        await rt.polling.broadcast(
+            {
+                "type": "signal_updated",
+                "project_id": project_id,
+                "signal": signal_dict,
+            }
+        )
+
+    async def broadcast_signals_changed(self, project_id: int, deleted_signal_id: int | None = None) -> None:
+        rt = self._runtimes.get(project_id)
+        if rt is None:
+            return
+        await rt.polling.broadcast(
+            {
+                "type": "signals_changed",
+                "project_id": project_id,
+                "deleted_signal_id": deleted_signal_id,
+            }
+        )
+
     async def set_connection_mode(self, project_id: int, mode: str, db: AsyncSession) -> dict:
         if mode == "disconnect":
             mode = "disconnected"

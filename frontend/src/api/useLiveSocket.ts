@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useLiveStore, useUiStore } from '../store/stores';
+import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
 import { sound } from '../utils/sound';
 
 export function useLiveSocket(projectId: number | null) {
@@ -47,6 +47,14 @@ export function useLiveSocket(projectId: number | null) {
             useLiveStore.getState().setLeases(msg.leases || []);
           } else if (msg.type === 'driver_status') {
             useLiveStore.getState().applyDriverStatus(msg);
+          } else if (msg.type === 'signal_updated' && msg.signal) {
+            if (msg.project_id === useProjectStore.getState().activeProjectId) {
+              useProjectStore.getState().upsertLocalSignal(msg.signal);
+            }
+          } else if (msg.type === 'signals_changed') {
+            if (msg.project_id === useProjectStore.getState().activeProjectId) {
+              void useProjectStore.getState().fetchSignals(msg.project_id);
+            }
           }
         } catch {
           // ignore malformed messages

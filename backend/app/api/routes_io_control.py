@@ -174,4 +174,6 @@ async def capture_linearity_point(
     )
     await db.commit()
     await db.refresh(sig)
-    return SignalRead.model_validate(sig)
+    read_obj = SignalRead.model_validate(sig)
+    await registry.broadcast_signal_updated(sig.project_id, read_obj.model_dump(mode="json"))
+    return read_obj

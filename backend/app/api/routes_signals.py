@@ -70,6 +70,7 @@ async def create_signal(
     await db.commit()
     await db.refresh(sig)
     await registry.sync_project_signals(project_id, db)
+    await registry.broadcast_signals_changed(project_id)
     return SignalRead.model_validate(sig)
 
 
@@ -87,7 +88,9 @@ async def update_signal(
     await db.commit()
     await db.refresh(sig)
     await registry.sync_project_signals(sig.project_id, db)
-    return SignalRead.model_validate(sig)
+    read_obj = SignalRead.model_validate(sig)
+    await registry.broadcast_signal_updated(sig.project_id, read_obj.model_dump(mode="json"))
+    return read_obj
 
 
 @router.delete("/signals/{signal_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -99,6 +102,7 @@ async def delete_signal(signal_id: int, db: AsyncSession = Depends(get_db)) -> N
     await db.delete(sig)
     await db.commit()
     await registry.sync_project_signals(pid, db)
+    await registry.broadcast_signals_changed(pid, deleted_signal_id=signal_id)
 
 
 @router.patch("/signals/{signal_id}/check", response_model=SignalRead)
@@ -145,6 +149,7 @@ async def check_signal(
         )
     )
 
+    other_updated = None
     if payload.also_mark_other_id and payload.check_status == "CROSSED":
         other = await db.get(Signal, payload.also_mark_other_id)
         if other is not None and other.project_id == sig.project_id:
@@ -162,10 +167,17 @@ async def check_signal(
                     details_json=json.dumps({"crossed_with_tag": sig.tag}),
                 )
             )
+            other_updated = other
 
     await db.commit()
     await db.refresh(sig)
-    return SignalRead.model_validate(sig)
+    read_obj = SignalRead.model_validate(sig)
+    await registry.broadcast_signal_updated(sig.project_id, read_obj.model_dump(mode="json"))
+    if other_updated is not None:
+        await db.refresh(other_updated)
+        other_read = SignalRead.model_validate(other_updated)
+        await registry.broadcast_signal_updated(other_updated.project_id, other_read.model_dump(mode="json"))
+    return read_obj
 
 
 @router.post("/signals/{signal_id}/photo", response_model=SignalRead)
@@ -200,7 +212,9 @@ async def upload_signal_photo(
     )
     await db.commit()
     await db.refresh(sig)
-    return SignalRead.model_validate(sig)
+    read_obj = SignalRead.model_validate(sig)
+    await registry.broadcast_signal_updated(sig.project_id, read_obj.model_dump(mode="json"))
+    return read_obj
 
 
 @router.post("/projects/{project_id}/import/preview", response_model=ImportPreviewResponse)
@@ -258,6 +272,7 @@ async def import_commit_endpoint(
         sheet_name=sheet_name or None,
     )
     await registry.ensure_runtime(project_id, db)
+    await registry.broadcast_signals_changed(project_id)
     return ImportCommitResponse(**result)
 
 
@@ -324,6 +339,7 @@ async def import_resumen_commit_endpoint(
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Error importando libro RESUMEN: {exc}")
     await registry.ensure_runtime(project_id, db)
+    await registry.broadcast_signals_changed(project_id)
     return result
 
 
