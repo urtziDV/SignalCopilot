@@ -44,10 +44,8 @@ export function WiringCheckPanel() {
     if (demoInitRef.current === activeProjectId) return;
     if (!activeProject.name.toLowerCase().includes('demo')) return;
     const byTag = new Map(signals.map((s) => [s.tag, s.id]));
-    const examples: Array<[string, string]> = [
-      ['DO_Cyl01_Extend', 'DI_Cyl01_Extended'],
-      ['DO_Robot_Start', 'DI_Robot_CycleDone'],
-    ];
+    // The mock cylinder takes ~1.2 s to extend; give the demo example enough pulse time.
+    const examples: Array<[string, string]> = [['DO_Cyl01_Extend', 'DI_Cyl01_Extended']];
     const next: Pair[] = [];
     for (const [doTag, diTag] of examples) {
       const doId = byTag.get(doTag);
@@ -56,6 +54,7 @@ export function WiringCheckPanel() {
     }
     if (next.length > 0) {
       setPairs((prev) => (prev.length > 0 ? prev : next));
+      setPulseMs((prev) => (prev === 1200 ? 2000 : prev));
       demoInitRef.current = activeProjectId;
     }
   }, [activeProjectId, activeProject, signals]);
