@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import {
   Activity,
+  Archive,
   Cpu,
   Eye,
   EyeOff,
+  FileSpreadsheet,
   FileText,
+  FolderKanban,
   HelpCircle,
   Plus,
   Rocket,
@@ -19,7 +22,9 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { SearchableSelect } from '../components/common/SearchableSelect';
-import { useProjectStore, useUiStore } from '../store/stores';
+import { ImportPage } from './ImportPage';
+import { AuditPage } from './AuditPage';
+import { type ProjectSubTab, useProjectStore, useUiStore } from '../store/stores';
 import type {
   AutodetectPlcResult,
   ConnectionTestResult,
@@ -43,6 +48,8 @@ export function ProjectsPage() {
   } = useProjectStore();
   const {
     setActiveTab,
+    projectSubTab,
+    setProjectSubTab,
     showToast,
     openSchematicViewer,
     setHelpModalOpen,
@@ -51,6 +58,24 @@ export function ProjectsPage() {
   } = useUiStore();
 
   const [schBusy, setSchBusy] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+
+  const handleImportBackupZip = async (file: File) => {
+    setBackupBusy(true);
+    try {
+      const res = await api.importProjectZip(file);
+      await fetchProjects();
+      await setActiveProject(res.id);
+      showToast(
+        `Backup importado: ${res.name} (${res.signal_count} señales)`,
+        'ok',
+      );
+    } catch (e) {
+      showToast(`Error importando backup .zip: ${(e as Error).message}`, 'error');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
 
   const handleUploadSchematic = async (file: File) => {
     if (!activeProjectId) return;
@@ -275,12 +300,44 @@ export function ProjectsPage() {
   };
 
   return (
-    <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-6 space-y-6">
+    <div className="space-y-2">
+      {/* Sub-navigation for Proyecto hub */}
+      <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 pt-4">
+        <div className="inline-flex flex-wrap rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
+          {[
+            { id: 'list' as ProjectSubTab, label: 'Proyectos & PLC', icon: FolderKanban },
+            { id: 'import' as ProjectSubTab, label: 'Importar (RESUMEN / CAD)', icon: Upload },
+            { id: 'audit' as ProjectSubTab, label: 'Auditoría Offline', icon: FileSpreadsheet },
+          ].map((st) => {
+            const Icon = st.icon;
+            const active = projectSubTab === st.id;
+            return (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => setProjectSubTab(st.id)}
+                className={`min-h-[42px] px-3.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 transition ${
+                  active ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {st.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {projectSubTab === 'import' && <ImportPage />}
+      {projectSubTab === 'audit' && <AuditPage />}
+
+      {projectSubTab === 'list' && (
+    <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-5 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-white">Proyectos / Máquinas</h1>
           <p className="text-sm text-slate-400">
-            Siemens S7-1200/1500, Omron NJ/NX, redes AS-Interface (ASi) e IO-Link en una sola herramienta local.
+            Siemens S7-1200/1500, Omron NJ/NX, Rockwell Logix, redes ASi, IO-Link y ConveyLinx en una sola herramienta local.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -292,6 +349,21 @@ export function ProjectsPage() {
             <Rocket className="h-5 w-5" />
             Cargar Proyecto Demo
           </button>
+          <label className="cursor-pointer min-h-[48px] px-4 flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-bold text-sm">
+            <Archive className="h-5 w-5" />
+            {backupBusy ? 'Importando...' : 'Importar Backup .zip'}
+            <input
+              type="file"
+              accept=".zip,application/zip"
+              disabled={backupBusy}
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleImportBackupZip(f);
+                e.target.value = '';
+              }}
+            />
+          </label>
           <button
             onClick={() => setShowForm(!showForm)}
             className="min-h-[48px] px-4 flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100 font-bold text-sm"
@@ -816,12 +888,19 @@ export function ProjectsPage() {
                   <button
                     onClick={async () => {
                       await setActiveProject(p.id);
-                      setActiveTab('import');
+                      setProjectSubTab('import');
                     }}
                     className="min-h-[46px] px-3 rounded-xl border border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-200 font-semibold text-sm"
                   >
                     Importar
                   </button>
+                  <a
+                    href={api.exportProjectZipUrl(p.id)}
+                    className="min-h-[46px] px-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-semibold text-sm flex items-center gap-1.5"
+                    title="Exportar proyecto completo (SQLite + fotos + PDFs) en .zip"
+                  >
+                    <Archive className="h-4 w-4" /> .zip
+                  </a>
                 </div>
               </div>
             );
@@ -895,6 +974,8 @@ export function ProjectsPage() {
             </div>
           )}
         </section>
+      )}
+    </div>
       )}
     </div>
   );

@@ -1173,6 +1173,145 @@ async def flash_profinet_led(
     }
 
 
+def build_dcp_set_ip_frame(
+    src_mac: str,
+    target_mac: str,
+    ip: str,
+    netmask: str = "255.255.255.0",
+    gateway: str = "0.0.0.0",
+    permanent: bool = True,
+    xid: int = 0x20000010,
+) -> bytes:
+    """Build PROFINET DCP Set IP Parameter Ethernet frame (Option 0x01, Suboption 0x02)."""
+    ip_b = ipaddress.IPv4Address((ip or "").strip()).packed
+    mask_b = ipaddress.IPv4Address((netmask or "").strip()).packed
+    gw_b = ipaddress.IPv4Address((gateway or "0.0.0.0").strip()).packed
+
+    dst = mac_str_to_bytes(target_mac)
+    src = mac_str_to_bytes(src_mac)
+    eth_hdr = dst + src + struct.pack("!H", PN_ETHERTYPE)
+
+    qualifier = 0x0001 if permanent else 0x0000
+    block_data = struct.pack("!H", qualifier) + ip_b + mask_b + gw_b
+    block = struct.pack("!BBH", 0x01, 0x02, len(block_data)) + block_data
+    dcp_hdr = struct.pack("!HBBIHH", 0xFEFD, 0x04, 0x00, xid & 0xFFFFFFFF, 0, len(block))
+    frame = eth_hdr + dcp_hdr + block
+    if len(frame) < 60:
+        frame += b"\x00" * (60 - len(frame))
+    return frame
+
+
+def build_dcp_set_name_frame(
+    src_mac: str,
+    target_mac: str,
+    name_of_station: str,
+    permanent: bool = True,
+    xid: int = 0x20000020,
+) -> bytes:
+    """Build PROFINET DCP Set NameOfStation Ethernet frame (Option 0x02, Suboption 0x02)."""
+    clean_name = (name_of_station or "").strip()
+    if not is_valid_profinet_name(clean_name):
+        raise ValueError(
+            f"NameOfStation inválido según IEC 61158: {clean_name!r} (usa solo minúsculas, dígitos, '-' y '.')."
+        )
+    dst = mac_str_to_bytes(target_mac)
+    src = mac_str_to_bytes(src_mac)
+    eth_hdr = dst + src + struct.pack("!H", PN_ETHERTYPE)
+
+    qualifier = 0x0001 if permanent else 0x0000
+    name_b = clean_name.encode("ascii")
+    block_data = struct.pack("!H", qualifier) + name_b
+    pad = b"\x00" if len(block_data) % 2 else b""
+    block = struct.pack("!BBH", 0x02, 0x02, len(block_data)) + block_data + pad
+    dcp_hdr = struct.pack("!HBBIHH", 0xFEFD, 0x04, 0x00, xid & 0xFFFFFFFF, 0, len(block))
+    frame = eth_hdr + dcp_hdr + block
+    if len(frame) < 60:
+        frame += b"\x00" * (60 - len(frame))
+    return frame
+
+
+async def set_profinet_ip(
+    target_mac: str,
+    ip: str,
+    netmask: str = "255.255.255.0",
+    gateway: str = "0.0.0.0",
+    *,
+    permanent: bool = True,
+    source_ip: str | None = None,
+    simulate: bool = False,
+) -> dict[str, Any]:
+    norm = normalize_mac(target_mac)
+    clean_ip = str(ipaddress.IPv4Address((ip or "").strip()))
+    clean_mask = str(ipaddress.IPv4Address((netmask or "").strip()))
+    clean_gw = str(ipaddress.IPv4Address((gateway or "0.0.0.0").strip()))
+    if simulate:
+        return {
+            "ok": True,
+            "simulated": True,
+            "mac": norm,
+            "ip": clean_ip,
+            "netmask": clean_mask,
+            "gateway": clean_gw,
+            "message": f"IP {clean_ip}/{clean_mask} asignada por DCP (simulado) a {norm}",
+        }
+    status = get_pcap_status()
+    if not status["available"]:
+        raise RuntimeError("Npcap no está disponible en este equipo.")
+    pcap_name, local_mac = match_pcap_interface(source_ip)
+    if not pcap_name or not local_mac:
+        raise RuntimeError("No se encontró interfaz Npcap válida.")
+    frame = build_dcp_set_ip_frame(local_mac, norm, clean_ip, clean_mask, clean_gw, permanent=permanent)
+    await asyncio.to_thread(send_and_capture, pcap_name, [frame], PN_ETHERTYPE, 0.5, True)
+    return {
+        "ok": True,
+        "simulated": False,
+        "mac": norm,
+        "ip": clean_ip,
+        "netmask": clean_mask,
+        "gateway": clean_gw,
+        "message": f"Trama DCP Set IP ({clean_ip}/{clean_mask}) enviada a {norm}",
+    }
+
+
+async def set_profinet_name(
+    target_mac: str,
+    name_of_station: str,
+    *,
+    permanent: bool = True,
+    source_ip: str | None = None,
+    simulate: bool = False,
+) -> dict[str, Any]:
+    norm = normalize_mac(target_mac)
+    clean_name = (name_of_station or "").strip()
+    if not is_valid_profinet_name(clean_name):
+        raise ValueError(
+            f"NameOfStation inválido según IEC 61158: {clean_name!r} (usa solo minúsculas, dígitos, '-' y '.')."
+        )
+    if simulate:
+        return {
+            "ok": True,
+            "simulated": True,
+            "mac": norm,
+            "name_of_station": clean_name,
+            "message": f"NameOfStation '{clean_name}' asignado por DCP (simulado) a {norm}",
+        }
+    status = get_pcap_status()
+    if not status["available"]:
+        raise RuntimeError("Npcap no está disponible en este equipo.")
+    pcap_name, local_mac = match_pcap_interface(source_ip)
+    if not pcap_name or not local_mac:
+        raise RuntimeError("No se encontró interfaz Npcap válida.")
+    frame = build_dcp_set_name_frame(local_mac, norm, clean_name, permanent=permanent)
+    await asyncio.to_thread(send_and_capture, pcap_name, [frame], PN_ETHERTYPE, 0.5, True)
+    return {
+        "ok": True,
+        "simulated": False,
+        "mac": norm,
+        "name_of_station": clean_name,
+        "message": f"Trama DCP Set NameOfStation ('{clean_name}') enviada a {norm}",
+    }
+
+
 # ---------------------------------------------------------------------------
 # 3. EtherCAT Layer-2 Analyzer
 # ---------------------------------------------------------------------------

@@ -14,6 +14,8 @@ from app.services.industrial_scanners import (
     scan_ethercat_bus,
     scan_ip_subnet,
     scan_profinet_dcp,
+    set_profinet_ip,
+    set_profinet_name,
 )
 from app.services.network_checker import (
     build_summary,
@@ -84,6 +86,24 @@ class ProfinetScanRequest(BaseModel):
 
 class ProfinetFlashRequest(BaseModel):
     mac: str = Field(..., min_length=12, max_length=24)
+    source_ip: str | None = Field(default=None, max_length=64)
+    simulate: bool = False
+
+
+class ProfinetSetIpRequest(BaseModel):
+    mac: str = Field(..., min_length=12, max_length=24)
+    ip: str = Field(..., min_length=7, max_length=15)
+    netmask: str = Field(default="255.255.255.0", min_length=7, max_length=15)
+    gateway: str = Field(default="0.0.0.0", min_length=7, max_length=15)
+    permanent: bool = True
+    source_ip: str | None = Field(default=None, max_length=64)
+    simulate: bool = False
+
+
+class ProfinetSetNameRequest(BaseModel):
+    mac: str = Field(..., min_length=12, max_length=24)
+    name_of_station: str = Field(..., min_length=1, max_length=240)
+    permanent: bool = True
     source_ip: str | None = Field(default=None, max_length=64)
     simulate: bool = False
 
@@ -319,6 +339,46 @@ async def run_profinet_flash_led(
     try:
         return await flash_profinet_led(
             payload.mac,
+            source_ip=payload.source_ip,
+            simulate=payload.simulate,
+        )
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/profinet/set-ip")
+async def run_profinet_set_ip(
+    project_id: int,
+    payload: ProfinetSetIpRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await _ensure_project(db, project_id)
+    try:
+        return await set_profinet_ip(
+            payload.mac,
+            payload.ip,
+            payload.netmask,
+            payload.gateway,
+            permanent=payload.permanent,
+            source_ip=payload.source_ip,
+            simulate=payload.simulate,
+        )
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/profinet/set-name")
+async def run_profinet_set_name(
+    project_id: int,
+    payload: ProfinetSetNameRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await _ensure_project(db, project_id)
+    try:
+        return await set_profinet_name(
+            payload.mac,
+            payload.name_of_station,
+            permanent=payload.permanent,
             source_ip=payload.source_ip,
             simulate=payload.simulate,
         )

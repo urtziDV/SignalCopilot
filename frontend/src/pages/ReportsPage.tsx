@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Download, FileSpreadsheet, FileText, RefreshCw, AlertTriangle } from 'lucide-react';
+import { ClipboardCheck, Download, FileSpreadsheet, FileText, RefreshCw, AlertTriangle } from 'lucide-react';
 import { api } from '../api/client';
 import { IOTypeBadge, StatusBadge } from '../components/common/StatusBadge';
-import { useProjectStore } from '../store/stores';
+import { ChecklistPanel } from '../components/reports/ChecklistPanel';
+import { type ReportsSubTab, useProjectStore } from '../store/stores';
 import type { ProjectSummary } from '../types';
 
 export function ReportsPage() {
   const { activeProjectId } = useProjectStore();
+  const [subTab, setSubTab] = useState<ReportsSubTab>('summary');
   const [summary, setSummary] = useState<ProjectSummary | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -66,7 +68,32 @@ export function ReportsPage() {
         </div>
       </div>
 
-      {summary && (
+      <div className="inline-flex flex-wrap rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
+        {[
+          { id: 'summary' as ReportsSubTab, label: 'Resumen & Punch List', icon: FileText },
+          { id: 'checklist' as ReportsSubTab, label: 'Checklist Pre-Arranque', icon: ClipboardCheck },
+        ].map((t) => {
+          const Icon = t.icon;
+          const active = subTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setSubTab(t.id)}
+              className={`min-h-[42px] px-3.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 transition ${
+                active ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {subTab === 'checklist' && <ChecklistPanel />}
+
+      {subTab === 'summary' && summary && (
         <>
           {/* KPIs */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">

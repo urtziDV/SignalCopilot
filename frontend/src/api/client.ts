@@ -4,6 +4,9 @@ import type {
   AutodetectPlcResult,
   ChatteringReport,
   CheckStatus,
+  ChecklistItem,
+  ChecklistResponse,
+  ChecklistStatus,
   ConnectionTestResult,
   DeviceCategory,
   DriveAsset,
@@ -39,6 +42,7 @@ import type {
   Signal,
   UpdateStatus,
   VendorType,
+  WatchItem,
 } from '../types';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -103,6 +107,12 @@ export const api = {
     }),
   deleteProject: (projectId: number) =>
     request<void>(`/api/projects/${projectId}`, { method: 'DELETE' }),
+  exportProjectZipUrl: (projectId: number) => `/api/projects/${projectId}/export-zip`,
+  importProjectZip: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request<Project>('/api/projects/import-zip', { method: 'POST', body: fd });
+  },
   upsertConnection: (
     projectId: number,
     payload: {
@@ -694,4 +704,90 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+  setProfinetIp: (
+    projectId: number,
+    payload: {
+      mac: string;
+      ip: string;
+      netmask?: string;
+      gateway?: string;
+      permanent?: boolean;
+      source_ip?: string;
+      simulate?: boolean;
+    },
+  ) =>
+    request<{ ok: boolean; simulated: boolean; mac: string; ip: string; netmask: string; gateway: string; message: string }>(
+      `/api/projects/${projectId}/network/profinet/set-ip`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      },
+    ),
+  setProfinetName: (
+    projectId: number,
+    payload: {
+      mac: string;
+      name_of_station: string;
+      permanent?: boolean;
+      source_ip?: string;
+      simulate?: boolean;
+    },
+  ) =>
+    request<{ ok: boolean; simulated: boolean; mac: string; name_of_station: string; message: string }>(
+      `/api/projects/${projectId}/network/profinet/set-name`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  // Watchtable
+  listWatchItems: (projectId: number) => request<WatchItem[]>(`/api/projects/${projectId}/watch`),
+  createWatchItem: (
+    projectId: number,
+    payload: { signal_id?: number | null; label?: string; address?: string; data_type?: string; plc_ref?: string; notes?: string },
+  ) =>
+    request<WatchItem>(`/api/projects/${projectId}/watch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteWatchItem: (projectId: number, itemId: number) =>
+    request<void>(`/api/projects/${projectId}/watch/${itemId}`, { method: 'DELETE' }),
+  writeWatchItem: (projectId: number, itemId: number, value: boolean | number) =>
+    request<{ ok: boolean; item_id: number; signal_id: number; value: boolean | number }>(
+      `/api/projects/${projectId}/watch/${itemId}/write`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ value }),
+      },
+    ),
+
+  // Pre-start & Safety Checklist
+  listChecklist: (projectId: number) =>
+    request<ChecklistResponse>(`/api/projects/${projectId}/checklist`),
+  createChecklistItem: (
+    projectId: number,
+    payload: { section: string; title: string; notes?: string },
+  ) =>
+    request<ChecklistItem>(`/api/projects/${projectId}/checklist`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  updateChecklistItem: (
+    projectId: number,
+    itemId: number,
+    payload: Partial<{ section: string; title: string; status: ChecklistStatus; notes: string; checked_by: string }>,
+  ) =>
+    request<ChecklistItem>(`/api/projects/${projectId}/checklist/${itemId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteChecklistItem: (projectId: number, itemId: number) =>
+    request<void>(`/api/projects/${projectId}/checklist/${itemId}`, { method: 'DELETE' }),
 };

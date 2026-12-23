@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db.database import get_db
-from app.db.models import CheckEvent, Project, Signal
+from app.db.models import CheckEvent, ChecklistItem, Project, Signal
 from app.schemas.control import ProjectSummaryResponse
 from app.services.report_generator import (
     compute_project_summary,
@@ -36,6 +36,15 @@ async def _load_project_bundle(db: AsyncSession, project_id: int) -> tuple[Proje
     return project, list(sig_res.scalars().all()), list(ev_res.scalars().all())
 
 
+async def _load_checklist(db: AsyncSession, project_id: int) -> list[ChecklistItem]:
+    res = await db.execute(
+        select(ChecklistItem)
+        .where(ChecklistItem.project_id == project_id)
+        .order_by(ChecklistItem.sort_order, ChecklistItem.id)
+    )
+    return list(res.scalars().all())
+
+
 @router.get("/summary", response_model=ProjectSummaryResponse)
 async def get_project_summary(
     project_id: int,
@@ -52,7 +61,8 @@ async def download_excel_report(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     project, signals, events = await _load_project_bundle(db, project_id)
-    data = generate_fat_excel(project, signals, events)
+    checklist = await _load_checklist(db, project_id)
+    data = generate_fat_excel(project, signals, events, checklist=checklist)
     fname = f"FAT_{_safe_filename(project.name)}.xlsx"
     return Response(
         content=data,
@@ -67,7 +77,8 @@ async def download_pdf_report(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     project, signals, events = await _load_project_bundle(db, project_id)
-    data = generate_fat_pdf(project, signals, events, settings.UPLOADS_DIR)
+    checklist = await _load_checklist(db, project_id)
+    data = generate_fat_pdf(project, signals, events, settings.UPLOADS_DIR, checklist=checklist)
     fname = f"FAT_{_safe_filename(project.name)}.pdf"
     return Response(
         content=data,

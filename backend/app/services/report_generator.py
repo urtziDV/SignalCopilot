@@ -162,6 +162,7 @@ def generate_fat_excel(
     project: Project,
     signals: list[Signal],
     events: list[CheckEvent],
+    checklist: list | None = None,
 ) -> bytes:
     summary = compute_project_summary(project, signals, events)
     wb = Workbook()
@@ -315,6 +316,29 @@ def generate_fat_excel(
     ws_pl.freeze_panes = "A2"
     _autosize_columns(ws_pl)
 
+    # Sheet 5: Checklist Pre-Arranque
+    if checklist:
+        ws_ck = wb.create_sheet("Checklist Pre-Arranque")
+        ck_headers = ["Sección", "Punto de verificación", "Estado", "Notas", "Verificado (UTC)"]
+        ws_ck.append(ck_headers)
+        _style_header_row(ws_ck, 1, len(ck_headers))
+        for ci in checklist:
+            r_idx = ws_ck.max_row + 1
+            ws_ck.append(
+                [
+                    ci.section,
+                    ci.title,
+                    ci.status,
+                    ci.notes,
+                    ci.checked_at.strftime("%Y-%m-%d %H:%M") if ci.checked_at else "",
+                ]
+            )
+            fill = STATUS_FILLS.get(ci.status)
+            if fill:
+                ws_ck.cell(row=r_idx, column=3).fill = fill
+        ws_ck.freeze_panes = "A2"
+        _autosize_columns(ws_ck)
+
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -345,6 +369,7 @@ def generate_fat_pdf(
     signals: list[Signal],
     events: list[CheckEvent],
     uploads_dir: Path,
+    checklist: list | None = None,
 ) -> bytes:
     summary = compute_project_summary(project, signals, events)
     buf = io.BytesIO()
@@ -571,6 +596,39 @@ def generate_fat_pdf(
             )
         )
         story.append(pl_table)
+
+    # Checklist Pre-Arranque
+    if checklist:
+        story.append(Paragraph(f"4. Checklist de seguridad y pre-arranque ({len(checklist)})", section_style))
+        ck_rows = [["Sección", "Punto de verificación", "Estado", "Notas"]]
+        for ci in checklist:
+            ck_rows.append(
+                [
+                    Paragraph(ci.section, cell_style),
+                    Paragraph(ci.title, cell_style),
+                    ci.status,
+                    Paragraph(ci.notes or "-", cell_style),
+                ]
+            )
+        ck_table = Table(
+            ck_rows,
+            colWidths=[42 * mm, 130 * mm, 24 * mm, 75 * mm],
+            repeatRows=1,
+        )
+        ck_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 7.5),
+                    ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#CBD5E1")),
+                    ("ALIGN", (2, 1), (2, -1), "CENTER"),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+                ]
+            )
+        )
+        story.append(ck_table)
 
     story.append(Spacer(1, 8 * mm))
     sig_table = Table(

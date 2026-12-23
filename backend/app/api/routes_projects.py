@@ -1,6 +1,7 @@
 import socket
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +24,7 @@ from app.schemas.project import (
     ProjectUpdate,
 )
 from app.services.demo_seed import seed_demo_project
+from app.services.project_backup import export_project_zip, import_project_zip
 
 router = APIRouter(prefix="/api", tags=["projects"])
 
@@ -153,6 +155,33 @@ async def create_or_load_demo_project(
     project = await seed_demo_project(db, force_new=force_new)
     await db.refresh(project)
     return _project_to_read(project)
+
+
+@router.get("/projects/{project_id}/export-zip")
+async def export_project_backup_zip(project_id: int, db: AsyncSession = Depends(get_db)):
+    try:
+        fname, data = await export_project_zip(db, project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
+
+
+@router.post("/projects/import-zip", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)
+async def import_project_backup_zip(
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+) -> ProjectRead:
+    content = await file.read()
+    try:
+        proj = await import_project_zip(db, content)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await db.refresh(proj)
+    return _project_to_read(proj)
 
 
 @router.get("/projects/{project_id}", response_model=ProjectRead)

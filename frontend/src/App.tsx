@@ -5,11 +5,8 @@ import { TopBar } from './components/layout/TopBar';
 import { HelpModal } from './components/common/HelpModal';
 import { SchematicViewerModal } from './components/common/SchematicViewerModal';
 import { MockSimulatorDrawer } from './components/mock/MockSimulatorDrawer';
-import { ImportPage } from './pages/ImportPage';
 import { IOCheckPage } from './pages/IOCheckPage';
-import { AuditPage } from './pages/AuditPage';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
-import { DrivesPage } from './pages/DrivesPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { applyThemeToDocument, useProjectStore, useUiStore } from './store/stores';
@@ -42,11 +39,10 @@ export function App() {
 
       <main className="flex-1 pb-10">
         {activeTab === 'projects' && <ProjectsPage />}
-        {activeTab === 'import' && <ImportPage />}
+        {activeTab === 'network_hw' && <DiagnosticsPage section="network_hw" />}
         {activeTab === 'iocheck' && <IOCheckPage sendWs={sendMessage} />}
-        {activeTab === 'drives' && <DrivesPage />}
-        {activeTab === 'diagnostics' && <DiagnosticsPage />}
-        {activeTab === 'audit' && <AuditPage />}
+        {activeTab === 'motion' && <DiagnosticsPage section="motion" />}
+        {activeTab === 'diagnostics' && <DiagnosticsPage section="online" />}
         {activeTab === 'reports' && <ReportsPage />}
       </main>
 

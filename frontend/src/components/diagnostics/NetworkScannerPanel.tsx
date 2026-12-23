@@ -7,6 +7,7 @@ import {
   Info,
   Lightbulb,
   Network,
+  Pencil,
   Plus,
   Radar,
   RefreshCw,
@@ -169,6 +170,13 @@ export function NetworkScannerPanel({ projectId, adapters, onDeviceAdded }: Netw
   const [pnBusy, setPnBusy] = useState(false);
   const [pnResult, setPnResult] = useState<ProfinetScanResponse | null>(null);
   const [flashingMac, setFlashingMac] = useState<string | null>(null);
+  const [editingPn, setEditingPn] = useState<ProfinetDevice | null>(null);
+  const [pnNameDraft, setPnNameDraft] = useState('');
+  const [pnIpDraft, setPnIpDraft] = useState('');
+  const [pnMaskDraft, setPnMaskDraft] = useState('255.255.255.0');
+  const [pnGwDraft, setPnGwDraft] = useState('0.0.0.0');
+  const [pnPermanent, setPnPermanent] = useState(true);
+  const [pnSaving, setPnSaving] = useState(false);
 
   // EtherCAT state
   const [ecatBusy, setEcatBusy] = useState(false);
@@ -310,6 +318,81 @@ export function NetworkScannerPanel({ projectId, adapters, onDeviceAdded }: Netw
       showToast(`Error Flash LED: ${(e as Error).message}`, 'error');
     } finally {
       setFlashingMac(null);
+    }
+  };
+
+  const openPnEditor = (dev: ProfinetDevice) => {
+    setEditingPn(dev);
+    setPnNameDraft(dev.name_of_station || '');
+    setPnIpDraft(dev.ip && dev.ip !== '0.0.0.0' ? dev.ip : '');
+    setPnMaskDraft(dev.netmask && dev.netmask !== '0.0.0.0' ? dev.netmask : '255.255.255.0');
+    setPnGwDraft(dev.gateway || '0.0.0.0');
+    setPnPermanent(true);
+  };
+
+  const handleSavePnName = async () => {
+    if (!editingPn || !pnNameDraft.trim()) return;
+    setPnSaving(true);
+    try {
+      const res = await api.setProfinetName(projectId, {
+        mac: editingPn.mac,
+        name_of_station: pnNameDraft.trim().toLowerCase(),
+        permanent: pnPermanent,
+        source_ip: selectedSourceIp || undefined,
+        simulate,
+      });
+      setPnResult((prev) =>
+        prev
+          ? {
+              ...prev,
+              devices: prev.devices.map((d) =>
+                d.mac === editingPn.mac ? { ...d, name_of_station: res.name_of_station } : d,
+              ),
+            }
+          : prev,
+      );
+      setEditingPn((prev) => (prev ? { ...prev, name_of_station: res.name_of_station } : prev));
+      showToast(res.message, 'ok');
+    } catch (e) {
+      showToast(`Error asignando NameOfStation: ${(e as Error).message}`, 'error');
+    } finally {
+      setPnSaving(false);
+    }
+  };
+
+  const handleSavePnIp = async () => {
+    if (!editingPn || !pnIpDraft.trim()) return;
+    setPnSaving(true);
+    try {
+      const res = await api.setProfinetIp(projectId, {
+        mac: editingPn.mac,
+        ip: pnIpDraft.trim(),
+        netmask: pnMaskDraft.trim() || '255.255.255.0',
+        gateway: pnGwDraft.trim() || '0.0.0.0',
+        permanent: pnPermanent,
+        source_ip: selectedSourceIp || undefined,
+        simulate,
+      });
+      setPnResult((prev) =>
+        prev
+          ? {
+              ...prev,
+              devices: prev.devices.map((d) =>
+                d.mac === editingPn.mac
+                  ? { ...d, ip: res.ip, netmask: res.netmask, gateway: res.gateway }
+                  : d,
+              ),
+            }
+          : prev,
+      );
+      setEditingPn((prev) =>
+        prev ? { ...prev, ip: res.ip, netmask: res.netmask, gateway: res.gateway } : prev,
+      );
+      showToast(res.message, 'ok');
+    } catch (e) {
+      showToast(`Error asignando IP PROFINET: ${(e as Error).message}`, 'error');
+    } finally {
+      setPnSaving(false);
     }
   };
 
@@ -816,6 +899,14 @@ export function NetworkScannerPanel({ projectId, adapters, onDeviceAdded }: Netw
                             <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
+                                onClick={() => openPnEditor(d)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 px-2.5 py-1 text-[11px] font-bold text-sky-300"
+                                title="Asignar IP o NameOfStation mediante PROFINET DCP Set"
+                              >
+                                <Pencil className="h-3.5 w-3.5" /> Config. IP/Nombre
+                              </button>
+                              <button
+                                type="button"
                                 disabled={flashingMac === d.mac}
                                 onClick={() => handleFlashLed(d)}
                                 className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 px-2.5 py-1 text-[11px] font-bold text-amber-300 disabled:opacity-50"
@@ -853,6 +944,115 @@ export function NetworkScannerPanel({ projectId, adapters, onDeviceAdded }: Netw
               <Network className="h-8 w-8 mx-auto text-slate-500 mb-2" />
               <div>Pulsa <b>Escanear PROFINET (DCP)</b> para lanzar un multicast <span className="font-mono-ind">01:0E:CF:00:00:00</span> estilo PRONETA.</div>
               <div className="text-xs text-slate-500">En planta, desactiva <b>Simular</b> y selecciona la tarjeta Ethernet conectada a la red PROFINET de máquina.</div>
+            </div>
+          )}
+
+          {editingPn && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+              onClick={() => setEditingPn(null)}
+            >
+              <div
+                className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-5 space-y-4 shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-extrabold text-white flex items-center gap-2">
+                      <Pencil className="h-4 w-4 text-sky-400" />
+                      PROFINET DCP Set — {editingPn.vendor || 'Equipo'}
+                    </h3>
+                    <div className="text-xs font-mono-ind text-slate-400 mt-0.5">
+                      MAC: {editingPn.mac} · {editingPn.device_type || editingPn.role}
+                      {simulate && <span className="ml-2 text-amber-300 font-bold">(Simulado)</span>}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingPn(null)}
+                    className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={pnPermanent}
+                    onChange={(e) => setPnPermanent(e.target.checked)}
+                    className="h-4 w-4 accent-sky-500"
+                  />
+                  Guardar de forma permanente en memoria no volátil del equipo
+                </label>
+
+                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 space-y-2.5">
+                  <div className="text-xs font-extrabold uppercase tracking-wide text-slate-300">
+                    1. NameOfStation (RFC 1035 / minúsculas)
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      value={pnNameDraft}
+                      onChange={(e) => setPnNameDraft(e.target.value)}
+                      placeholder="ej. et200sp-armario-1"
+                      className="flex-1 min-h-[40px] rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs font-mono-ind text-white"
+                    />
+                    <button
+                      type="button"
+                      disabled={pnSaving || !pnNameDraft.trim()}
+                      onClick={handleSavePnName}
+                      className="min-h-[40px] px-3.5 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 text-xs font-extrabold"
+                    >
+                      Asignar Nombre
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 space-y-2.5">
+                  <div className="text-xs font-extrabold uppercase tracking-wide text-slate-300">
+                    2. Parámetros IP (DCP Set IP)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">IP</label>
+                      <input
+                        value={pnIpDraft}
+                        onChange={(e) => setPnIpDraft(e.target.value)}
+                        placeholder="192.168.0.10"
+                        className="w-full min-h-[38px] rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-xs font-mono-ind text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Máscara</label>
+                      <input
+                        value={pnMaskDraft}
+                        onChange={(e) => setPnMaskDraft(e.target.value)}
+                        placeholder="255.255.255.0"
+                        className="w-full min-h-[38px] rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-xs font-mono-ind text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">Gateway</label>
+                      <input
+                        value={pnGwDraft}
+                        onChange={(e) => setPnGwDraft(e.target.value)}
+                        placeholder="0.0.0.0"
+                        className="w-full min-h-[38px] rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-xs font-mono-ind text-white"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={pnSaving || !pnIpDraft.trim()}
+                      onClick={handleSavePnIp}
+                      className="min-h-[40px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 text-xs font-extrabold"
+                    >
+                      Asignar IP
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>

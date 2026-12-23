@@ -4,11 +4,11 @@ import {
   ChevronDown,
   Cog,
   Download,
-  FileSpreadsheet,
   FileText,
   FolderKanban,
   HelpCircle,
   Moon,
+  Network,
   OctagonX,
   Plug,
   PowerOff,
@@ -19,22 +19,20 @@ import {
   Volume2,
   VolumeX,
   Wrench,
-  Upload,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { type AppTab, useLiveStore, useProjectStore, useUiStore } from '../../store/stores';
-import type { UpdateStatus } from '../../types';
+import type { NetworkAdapter, UpdateStatus } from '../../types';
 import { sound } from '../../utils/sound';
 import { UpdateModal } from '../common/UpdateModal';
 import { SearchableSelect } from '../common/SearchableSelect';
 
 const NAV_ITEMS: Array<{ id: AppTab; label: string; icon: typeof FolderKanban }> = [
-  { id: 'projects', label: 'Proyectos', icon: FolderKanban },
-  { id: 'import', label: 'Importar', icon: Upload },
+  { id: 'projects', label: 'Proyecto', icon: FolderKanban },
+  { id: 'network_hw', label: 'Redes & Hardware', icon: Network },
   { id: 'iocheck', label: 'I/O Check', icon: Activity },
-  { id: 'drives', label: 'Servos / Variadores', icon: Cog },
-  { id: 'diagnostics', label: 'Diagnóstico', icon: Wrench },
-  { id: 'audit', label: 'Auditoría', icon: FileSpreadsheet },
+  { id: 'motion', label: 'Actuadores & Motion', icon: Cog },
+  { id: 'diagnostics', label: 'Diagnóstico Online', icon: Wrench },
   { id: 'reports', label: 'Informes FAT', icon: FileText },
 ];
 
@@ -44,10 +42,15 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
     useLiveStore();
   const [connMenuOpen, setConnMenuOpen] = useState(false);
   const [connBusy, setConnBusy] = useState(false);
+  const [adapters, setAdapters] = useState<NetworkAdapter[]>([]);
   const connMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!connMenuOpen) return;
+    api
+      .listNetworkAdapters()
+      .then((res) => setAdapters(res.adapters))
+      .catch(() => setAdapters([]));
     const onDoc = (e: MouseEvent) => {
       if (connMenuRef.current && !connMenuRef.current.contains(e.target as Node)) {
         setConnMenuOpen(false);
@@ -112,6 +115,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
   const {
     activeTab,
     setActiveTab,
+    setProjectSubTab,
     theme,
     toggleTheme,
     soundEnabled,
@@ -120,6 +124,8 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
     setMockDrawerOpen,
     setQrModalOpen,
     setHelpModalOpen,
+    selectedSourceIp,
+    setSelectedSourceIp,
     showToast,
   } = useUiStore();
 
@@ -291,10 +297,40 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
                 Desconectar
               </button>
 
+              <div className="pt-1.5 border-t border-slate-800 space-y-1">
+                <div className="px-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                  Tarjeta de red (NIC / USB Wi-Fi)
+                </div>
+                <SearchableSelect
+                  value={selectedSourceIp}
+                  onChange={(val) => {
+                    setSelectedSourceIp(val);
+                    showToast(
+                      val ? `NIC seleccionada: ${val}` : 'NIC en modo automático (Windows)',
+                      'info',
+                    );
+                  }}
+                  options={[
+                    { value: '', label: 'Automática (ruta Windows)' },
+                    ...adapters.map((a) => ({
+                      value: a.ip,
+                      label: `${a.name} · ${a.ip}`,
+                      sublabel: a.description || undefined,
+                      keywords: `${a.name} ${a.ip} ${a.description}`,
+                    })),
+                  ]}
+                  searchPlaceholder="Buscar adaptador..."
+                  buttonClassName="min-h-[36px] px-2.5 text-[11px] font-semibold"
+                  menuWidthClass="min-w-[260px]"
+                  ariaLabel="Tarjeta de red rápida"
+                />
+              </div>
+
               <button
                 type="button"
                 onClick={() => {
                   setConnMenuOpen(false);
+                  setProjectSubTab('list');
                   setActiveTab('projects');
                 }}
                 className="w-full min-h-[34px] px-3 rounded-lg flex items-center gap-2 text-[11px] font-semibold text-sky-300 hover:bg-slate-800"

@@ -1,18 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
   Cable,
   Camera,
   Check,
+  CheckCircle2,
+  FastForward,
   FileText,
   Gauge,
   Hand,
+  Layers,
   Power,
   Radar,
+  RefreshCw,
   Search,
   ShieldAlert,
+  ShieldCheck,
   X,
   Zap,
 } from 'lucide-react';
@@ -21,10 +27,10 @@ import { ExpectedSignalPicker } from '../components/common/ExpectedSignalPicker'
 import { SearchableSelect } from '../components/common/SearchableSelect';
 import { BusBadge, NormalStateBadge, SafetyBadge, StatusBadge } from '../components/common/StatusBadge';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
-import type { BusType, CheckStatus, Signal } from '../types';
+import type { BusType, ChatteringReport, CheckStatus, NCRestReport, Signal } from '../types';
 import { sound } from '../utils/sound';
 
-type SubTab = 'DI' | 'DO' | 'ANALOG';
+type SubTab = 'DI' | 'DO' | 'ANALOG' | 'NC_CHATTER';
 type SortField = 'plc_ref' | 'address' | 'tag' | 'status';
 type SortDir = 'asc' | 'desc';
 
@@ -116,6 +122,11 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
   const [pulseSec, setPulseSec] = useState(2.0);
   const [confirmDo, setConfirmDo] = useState(false);
   const [selectedAnalogId, setSelectedAnalogId] = useState<number | null>(null);
+  const [autoNext, setAutoNext] = useState(true);
+  const [groupByZone, setGroupByZone] = useState(false);
+  const [ncReport, setNcReport] = useState<NCRestReport | null>(null);
+  const [chatterReport, setChatterReport] = useState<ChatteringReport | null>(null);
+  const [diagLoading, setDiagLoading] = useState(false);
   const holdIntervalRef = useRef<number | null>(null);
   const activeHoldSigRef = useRef<number | null>(null);
 
@@ -156,6 +167,26 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
       if (holdIntervalRef.current) window.clearInterval(holdIntervalRef.current);
     };
   }, []);
+
+  const loadNcChatter = async (pid: number) => {
+    setDiagLoading(true);
+    try {
+      const [nc, ch] = await Promise.all([api.getNCRest(pid), api.getChattering(pid)]);
+      setNcReport(nc);
+      setChatterReport(ch);
+    } catch {
+      // ignore transient errors during polling
+    } finally {
+      setDiagLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!activeProjectId || subTab !== 'NC_CHATTER') return;
+    loadNcChatter(activeProjectId);
+    const id = window.setInterval(() => loadNcChatter(activeProjectId), 1500);
+    return () => window.clearInterval(id);
+  }, [activeProjectId, subTab]);
 
   if (!activeProjectId) {
     return (
@@ -209,6 +240,20 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
       if (status === 'CROSSED') sound.playCrossWireAlert();
       setNoteDraft('');
       showToast(`${sig.tag} → ${status}`, status === 'OK' ? 'ok' : status === 'PENDING' ? 'info' : 'warn');
+
+      // Guided mode: advance expected DI automatically after marking OK
+      if (autoNext && status === 'OK' && sig.io_type === 'DI') {
+        const currentList = filterList(diSignals);
+        const curIdx = currentList.findIndex((x) => x.id === sig.id);
+        const nextPending =
+          currentList.slice(curIdx + 1).find((x) => x.id !== sig.id && x.check_status === 'PENDING') ??
+          currentList.find((x) => x.id !== sig.id && x.check_status === 'PENDING') ??
+          null;
+        if (nextPending) {
+          selectExpectedDi(nextPending.id);
+          showToast(`Siguiente: ${nextPending.tag} (${nextPending.address})`, 'info');
+        }
+      }
     } catch (e) {
       showToast(`Error: ${(e as Error).message}`, 'error');
     }
@@ -313,6 +358,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
               { id: 'DI' as SubTab, label: 'Signal Hunter (DI)', icon: Radar, count: diSignals.length },
               { id: 'DO' as SubTab, label: 'Salidas (DO)', icon: Power, count: doSignals.length },
               { id: 'ANALOG' as SubTab, label: 'Analógicas (AI/AO)', icon: Gauge, count: analogSignals.length },
+              { id: 'NC_CHATTER' as SubTab, label: 'NC & Rebotes', icon: ShieldCheck, count: ncReport ? ncReport.fault_count : undefined },
             ].map((t) => {
               const Icon = t.icon;
               const active = subTab === t.id;
@@ -326,14 +372,22 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                 >
                   <Icon className="h-4 w-4" />
                   <span className="hidden sm:inline">{t.label}</span>
-                  <span className="sm:hidden">{t.id === 'ANALOG' ? 'AI/AO' : t.id}</span>
-                  <span
-                    className={`rounded px-1.5 py-0.5 font-mono-ind text-[11px] ${
-                      active ? 'bg-black/20 text-slate-950' : 'bg-slate-800 text-slate-400'
-                    }`}
-                  >
-                    {t.count}
+                  <span className="sm:hidden">
+                    {t.id === 'ANALOG' ? 'AI/AO' : t.id === 'NC_CHATTER' ? 'NC' : t.id}
                   </span>
+                  {t.count !== undefined && (
+                    <span
+                      className={`rounded px-1.5 py-0.5 font-mono-ind text-[11px] ${
+                        active
+                          ? 'bg-black/20 text-slate-950'
+                          : t.id === 'NC_CHATTER' && t.count > 0
+                            ? 'bg-rose-600 text-white'
+                            : 'bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      {t.count}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -489,6 +543,32 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
               value={expectedDiId}
               onChange={selectExpectedDi}
             />
+            <button
+              type="button"
+              onClick={() => setAutoNext((v) => !v)}
+              title="Al marcar una DI como OK, selecciona automáticamente la siguiente pendiente"
+              className={`min-h-[42px] px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 transition ${
+                autoNext
+                  ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
+                  : 'border-slate-700 bg-slate-950 text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              <FastForward className="h-3.5 w-3.5" />
+              Auto-siguiente
+            </button>
+            <button
+              type="button"
+              onClick={() => setGroupByZone((v) => !v)}
+              title="Agrupar entradas por armario / maestro / módulo con barra de progreso"
+              className={`min-h-[42px] px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 transition ${
+                groupByZone
+                  ? 'border-sky-400 bg-sky-500/20 text-sky-300'
+                  : 'border-slate-700 bg-slate-950 text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              Agrupar por zona
+            </button>
             <button
               onClick={async () => {
                 if (driverType !== 'mock' || connectionMode === 'disconnected') {
@@ -751,126 +831,171 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             )}
           </div>
 
-          {/* Searchable DI table */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden">
-            <div className="divide-y divide-slate-800">
-              {filterList(diSignals).map((sig) => {
-                const live = readings[sig.id]?.bool_value ?? false;
-                const isExpected = expectedDiId === sig.id;
-                return (
-                  <div
-                    key={sig.id}
-                    className={`flex flex-wrap items-center gap-3 px-4 py-3 transition ${
+          {/* Searchable DI table (flat or grouped by zone) */}
+          {(() => {
+            const visibleDi = filterList(diSignals);
+            const renderRow = (sig: Signal) => {
+              const live = readings[sig.id]?.bool_value ?? false;
+              const isExpected = expectedDiId === sig.id;
+              return (
+                <div
+                  key={sig.id}
+                  className={`flex flex-wrap items-center gap-3 px-4 py-3 transition ${
+                    isExpected
+                      ? 'bg-sky-500/15 border-l-4 border-sky-400'
+                      : 'hover:bg-slate-800/40'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => selectExpectedDi(isExpected ? null : sig.id)}
+                    title={
                       isExpected
-                        ? 'bg-sky-500/15 border-l-4 border-sky-400'
-                        : 'hover:bg-slate-800/40'
-                    }`}
+                        ? 'Dejar de esperar esta señal (volver a modo libre)'
+                        : 'Marcar como señal esperada en Signal Hunter'
+                    }
+                    className="flex flex-1 min-w-[180px] items-center gap-3 text-left cursor-pointer"
                   >
+                    <div
+                      className={`h-4 w-4 shrink-0 rounded-full border ${
+                        live
+                          ? 'border-emerald-300 bg-emerald-400 shadow-[0_0_10px_#34d399]'
+                          : 'border-slate-600 bg-slate-800'
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-slate-100 text-sm">{sig.tag}</span>
+                        {sig.plc_ref && (
+                          <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 font-mono-ind text-[10px] font-extrabold text-violet-300">
+                            {sig.plc_ref}
+                          </span>
+                        )}
+                        <span className="font-mono-ind text-xs text-sky-300">{sig.address}</span>
+                        <NormalStateBadge state={sig.normal_state} />
+                        {sig.is_safety && <SafetyBadge ioType={sig.io_type} />}
+                        <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
+                        {sig.crossed_with_tag && (
+                          <span className="text-[11px] font-bold text-amber-300">↔ {sig.crossed_with_tag}</span>
+                        )}
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        {sig.description} · {[sig.cabinet, sig.module, sig.channel].filter(Boolean).join('/')}
+                        {sig.wire_number ? ` · Hilo ${sig.wire_number}` : ''}
+                      </div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectExpectedDi(isExpected ? null : sig.id)}
+                    className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 transition ${
+                      isExpected
+                        ? 'border-sky-400 bg-sky-500 text-slate-950'
+                        : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
+                    }`}
+                    title={
+                      isExpected
+                        ? 'Señal fijada como esperada — clic para quitar'
+                        : 'Fijar esta señal como esperada en el detector de cruces'
+                    }
+                  >
+                    <Radar className="h-3.5 w-3.5" />
+                    {isExpected ? 'Esperando' : 'Esperar'}
+                  </button>
+                  <StatusBadge status={sig.check_status} />
+                  <div className="flex items-center gap-1.5">
                     <button
-                      type="button"
-                      onClick={() => selectExpectedDi(isExpected ? null : sig.id)}
-                      title={
-                        isExpected
-                          ? 'Dejar de esperar esta señal (volver a modo libre)'
-                          : 'Marcar como señal esperada en Signal Hunter'
-                      }
-                      className="flex flex-1 min-w-[180px] items-center gap-3 text-left cursor-pointer"
+                      onClick={() => handleCheck(sig, 'OK')}
+                      className="min-h-[40px] min-w-[44px] rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold text-xs"
                     >
-                      <div
-                        className={`h-4 w-4 shrink-0 rounded-full border ${
-                          live
-                            ? 'border-emerald-300 bg-emerald-400 shadow-[0_0_10px_#34d399]'
-                            : 'border-slate-600 bg-slate-800'
-                        }`}
+                      OK
+                    </button>
+                    <button
+                      onClick={() => handleCheck(sig, 'NOK')}
+                      className="min-h-[40px] min-w-[44px] rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 font-bold text-xs"
+                    >
+                      NOK
+                    </button>
+                    {hasSchematics && (
+                      <button
+                        onClick={() =>
+                          openSchematicViewer({
+                            query: sig.tag,
+                            wireNumber: sig.wire_number,
+                            busType: sig.bus_type,
+                            busNode: sig.bus_node_address,
+                          })
+                        }
+                        className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300"
+                        title="Ver en esquema PDF"
+                      >
+                        <FileText className="h-4 w-4" />
+                      </button>
+                    )}
+                    <label className="cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-300">
+                      <Camera className="h-4 w-4" />
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handlePhotoUpload(sig, f);
+                        }}
                       />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-slate-100 text-sm">{sig.tag}</span>
-                          {sig.plc_ref && (
-                            <span className="rounded border border-violet-500/40 bg-violet-500/15 px-1.5 py-0.5 font-mono-ind text-[10px] font-extrabold text-violet-300">
-                              {sig.plc_ref}
-                            </span>
-                          )}
-                          <span className="font-mono-ind text-xs text-sky-300">{sig.address}</span>
-                          <NormalStateBadge state={sig.normal_state} />
-                          {sig.is_safety && <SafetyBadge ioType={sig.io_type} />}
-                          <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
-                          {sig.crossed_with_tag && (
-                            <span className="text-[11px] font-bold text-amber-300">↔ {sig.crossed_with_tag}</span>
-                          )}
+                    </label>
+                  </div>
+                </div>
+              );
+            };
+
+            if (!groupByZone) {
+              return (
+                <div className="rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden">
+                  <div className="divide-y divide-slate-800">{visibleDi.map(renderRow)}</div>
+                </div>
+              );
+            }
+
+            const zoneMap = new Map<string, Signal[]>();
+            for (const s of visibleDi) {
+              const zone = s.cabinet || s.bus_master || s.module || 'General';
+              const arr = zoneMap.get(zone) ?? [];
+              arr.push(s);
+              zoneMap.set(zone, arr);
+            }
+            const zones = Array.from(zoneMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+
+            return (
+              <div className="space-y-3">
+                {zones.map(([zone, items]) => {
+                  const okCount = items.filter((x) => x.check_status === 'OK').length;
+                  const pct = items.length > 0 ? Math.round((okCount / items.length) * 100) : 0;
+                  return (
+                    <div key={zone} className="rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden">
+                      <div className="px-4 py-2.5 border-b border-slate-800 bg-slate-950/70 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <Layers className="h-4 w-4 text-sky-400" />
+                          <span className="text-sm font-extrabold text-white">{zone}</span>
+                          <span className="text-xs font-mono-ind text-slate-400">
+                            {okCount}/{items.length} OK ({pct}%)
+                          </span>
                         </div>
-                        <div className="text-xs text-slate-400">
-                          {sig.description} · {[sig.cabinet, sig.module, sig.channel].filter(Boolean).join('/')}
-                          {sig.wire_number ? ` · Hilo ${sig.wire_number}` : ''}
+                        <div className="w-40 h-2 rounded-full bg-slate-800 overflow-hidden">
+                          <div
+                            className={`h-full transition-all ${pct === 100 ? 'bg-emerald-500' : 'bg-sky-500'}`}
+                            style={{ width: `${pct}%` }}
+                          />
                         </div>
                       </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => selectExpectedDi(isExpected ? null : sig.id)}
-                      className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 transition ${
-                        isExpected
-                          ? 'border-sky-400 bg-sky-500 text-slate-950'
-                          : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
-                      }`}
-                      title={
-                        isExpected
-                          ? 'Señal fijada como esperada — clic para quitar'
-                          : 'Fijar esta señal como esperada en el detector de cruces'
-                      }
-                    >
-                      <Radar className="h-3.5 w-3.5" />
-                      {isExpected ? 'Esperando' : 'Esperar'}
-                    </button>
-                    <StatusBadge status={sig.check_status} />
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => handleCheck(sig, 'OK')}
-                        className="min-h-[40px] min-w-[44px] rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold text-xs"
-                      >
-                        OK
-                      </button>
-                      <button
-                        onClick={() => handleCheck(sig, 'NOK')}
-                        className="min-h-[40px] min-w-[44px] rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 font-bold text-xs"
-                      >
-                        NOK
-                      </button>
-                      {hasSchematics && (
-                        <button
-                          onClick={() =>
-                            openSchematicViewer({
-                              query: sig.tag,
-                              wireNumber: sig.wire_number,
-                              busType: sig.bus_type,
-                              busNode: sig.bus_node_address,
-                            })
-                          }
-                          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300"
-                          title="Ver en esquema PDF"
-                        >
-                          <FileText className="h-4 w-4" />
-                        </button>
-                      )}
-                      <label className="cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-300">
-                        <Camera className="h-4 w-4" />
-                        <input
-                          type="file"
-                          accept="image/*"
-                          capture="environment"
-                          className="hidden"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            if (f) handlePhotoUpload(sig, f);
-                          }}
-                        />
-                      </label>
+                      <div className="divide-y divide-slate-800">{items.map(renderRow)}</div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -1295,6 +1420,133 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {/* ================== NC & REBOTES QUICK CHECK ================== */}
+      {subTab === 'NC_CHATTER' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+            <div>
+              <h2 className="text-base font-extrabold text-white flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-emerald-400" />
+                Chequeo rápido de Seguridad NC en reposo & Rebotes
+              </h2>
+              <p className="text-xs text-slate-400">
+                Verifica que las setas, relés y presostatos NC estén en <b>1</b> y detecta sensores con chattering sin salir de I/O Check.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => loadNcChatter(activeProjectId)}
+              className="min-h-[40px] px-3.5 rounded-xl border border-slate-700 bg-slate-950 hover:bg-slate-800 text-xs font-bold text-slate-200 inline-flex items-center gap-1.5"
+            >
+              <RefreshCw className={`h-4 w-4 ${diagLoading ? 'animate-spin' : ''}`} />
+              Refrescar
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-sky-400" />
+                  Entradas NC en reposo
+                </h3>
+                {ncReport && (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      ncReport.fault_count > 0
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-emerald-500/20 text-emerald-300'
+                    }`}
+                  >
+                    {ncReport.healthy_count}/{ncReport.total_nc} sanas
+                  </span>
+                )}
+              </div>
+              {!ncReport ? (
+                <div className="text-xs text-slate-500 py-4 text-center">Cargando estado NC...</div>
+              ) : ncReport.items.length === 0 ? (
+                <div className="text-xs text-slate-500 py-4 text-center">No hay entradas NC declaradas.</div>
+              ) : (
+                <div className="divide-y divide-slate-800 max-h-[480px] overflow-y-auto">
+                  {ncReport.items.map((it) => (
+                    <div
+                      key={it.signal_id}
+                      className={`py-2.5 px-2 flex items-center justify-between gap-2 text-xs ${
+                        !it.healthy ? 'bg-rose-950/25 rounded-lg my-0.5' : ''
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-white flex items-center gap-2">
+                          <span>{it.tag}</span>
+                          <span className="font-mono-ind text-sky-300">{it.address}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 truncate">{it.description}</div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-black uppercase ${
+                          it.healthy
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : 'bg-rose-600 text-white'
+                        }`}
+                      >
+                        {it.healthy ? 'OK (1)' : 'ABIERTA (0)'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+                  <Activity className="h-4 w-4 text-amber-400" />
+                  Detector de rebotes (Chattering)
+                </h3>
+                {chatterReport && (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      chatterReport.items.length > 0
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-emerald-500/20 text-emerald-300'
+                    }`}
+                  >
+                    {chatterReport.items.length} alertas
+                  </span>
+                )}
+              </div>
+              {!chatterReport ? (
+                <div className="text-xs text-slate-500 py-4 text-center">Monitorizando flancos...</div>
+              ) : chatterReport.items.length === 0 ? (
+                <div className="py-8 text-center text-xs text-emerald-300 font-semibold flex flex-col items-center gap-2">
+                  <CheckCircle2 className="h-7 w-7" />
+                  Sin rebotes anómalos detectados en los últimos {chatterReport.window_sec} s.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-800">
+                  {chatterReport.items.map((f) => (
+                    <div key={f.signal_id} className="py-2.5 px-2 flex items-center justify-between gap-2 text-xs bg-rose-950/25 rounded-lg my-0.5">
+                      <div>
+                        <div className="font-bold text-white flex items-center gap-2">
+                          <AlertTriangle className="h-3.5 w-3.5 text-rose-400" />
+                          <span>{f.tag}</span>
+                          <span className="font-mono-ind text-sky-300">{f.address}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                          {f.toggles} conmutaciones en {chatterReport.window_sec} s ({f.hz.toFixed(1)} Hz)
+                        </div>
+                      </div>
+                      <span className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-black text-white">
+                        {f.severity}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

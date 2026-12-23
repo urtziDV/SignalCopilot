@@ -874,3 +874,49 @@ export interface EthercatScanResponse {
   diagnostics?: NetworkDiagnosticIssue[];
   slaves: EthercatSlave[];
 }
+
+export interface WatchItem {
+  id: number;
+  project_id: number;
+  signal_id: number | null;
+  label: string;
+  description: string;
+  address: string;
+  io_type: string;
+  data_type: string;
+  plc_ref: string;
+  is_safety: boolean;
+  notes: string;
+  bool_value: boolean | null;
+  raw_value: number | null;
+  eng_value: number | null;
+  eng_unit: string;
+  ma_value: number | null;
+  can_write: boolean;
+}
+
+export type ChecklistStatus = 'PENDING' | 'OK' | 'NOK' | 'NA';
+
+export interface ChecklistItem {
+  id: number;
+  project_id: number;
+  section: string;
+  title: string;
+  status: ChecklistStatus;
+  notes: string;
+  checked_by: string;
+  checked_at: string | null;
+  sort_order: number;
+}
+
+export interface ChecklistResponse {
+  items: ChecklistItem[];
+  summary: {
+    total: number;
+    ok: number;
+    nok: number;
+    na: number;
+    pending: number;
+    progress_pct: number;
+  };
+}

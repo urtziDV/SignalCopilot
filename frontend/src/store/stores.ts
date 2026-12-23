@@ -2,7 +2,12 @@ import { create } from 'zustand';
 import { api } from '../api/client';
 import type { DIEdgeEvent, LiveReading, Project, SchematicDocument, Signal, WatchdogLease } from '../types';
 
-export type AppTab = 'projects' | 'import' | 'iocheck' | 'drives' | 'diagnostics' | 'audit' | 'reports';
+export type AppTab = 'projects' | 'network_hw' | 'iocheck' | 'motion' | 'diagnostics' | 'reports';
+export type ProjectSubTab = 'list' | 'import' | 'audit';
+export type NetworkSubTab = 'hardware' | 'network' | 'scanner' | 'fieldbus';
+export type MotionSubTab = 'actuators' | 'drives';
+export type DiagOnlineSubTab = 'interlocks' | 'watch' | 'trace' | 'nc_chatter';
+export type ReportsSubTab = 'summary' | 'checklist';
 
 interface ProjectState {
   projects: Project[];
@@ -286,6 +291,11 @@ function loadInitialSourceIp(): string {
 
 interface UiState {
   activeTab: AppTab;
+  projectSubTab: ProjectSubTab;
+  networkSubTab: NetworkSubTab;
+  motionSubTab: MotionSubTab;
+  diagSubTab: DiagOnlineSubTab;
+  reportsSubTab: ReportsSubTab;
   theme: AppTheme;
   soundEnabled: boolean;
   mockDrawerOpen: boolean;
@@ -296,6 +306,11 @@ interface UiState {
   schematicViewer: SchematicViewerState;
   toast: { message: string; kind: 'info' | 'ok' | 'warn' | 'error' } | null;
   setActiveTab: (tab: AppTab) => void;
+  setProjectSubTab: (sub: ProjectSubTab) => void;
+  setNetworkSubTab: (sub: NetworkSubTab) => void;
+  setMotionSubTab: (sub: MotionSubTab) => void;
+  setDiagSubTab: (sub: DiagOnlineSubTab) => void;
+  setReportsSubTab: (sub: ReportsSubTab) => void;
   setTheme: (theme: AppTheme) => void;
   toggleTheme: () => void;
   setSoundEnabled: (val: boolean) => void;
@@ -312,6 +327,11 @@ interface UiState {
 
 export const useUiStore = create<UiState>((set) => ({
   activeTab: 'projects',
+  projectSubTab: 'list',
+  networkSubTab: 'network',
+  motionSubTab: 'actuators',
+  diagSubTab: 'interlocks',
+  reportsSubTab: 'summary',
   theme: loadInitialTheme(),
   soundEnabled: true,
   mockDrawerOpen: false,
@@ -322,6 +342,11 @@ export const useUiStore = create<UiState>((set) => ({
   schematicViewer: { open: false, query: '', wireNumber: '', busType: '', busNode: '' },
   toast: null,
   setActiveTab: (activeTab) => set({ activeTab }),
+  setProjectSubTab: (projectSubTab) => set({ projectSubTab }),
+  setNetworkSubTab: (networkSubTab) => set({ networkSubTab }),
+  setMotionSubTab: (motionSubTab) => set({ motionSubTab }),
+  setDiagSubTab: (diagSubTab) => set({ diagSubTab }),
+  setReportsSubTab: (reportsSubTab) => set({ reportsSubTab }),
   setTheme: (theme) => {
     try {
       window.localStorage.setItem('signalcopilot_theme', theme);

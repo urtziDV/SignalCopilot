@@ -3,9 +3,12 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  Cog,
   Cpu,
+  Eye,
   FileText,
   GitBranch,
+  LineChart,
   Network,
   Play,
   Plus,
@@ -24,6 +27,9 @@ import { BusBadge, NormalStateBadge } from '../components/common/StatusBadge';
 import { SearchableSelect } from '../components/common/SearchableSelect';
 import { NetworkScannerPanel } from '../components/diagnostics/NetworkScannerPanel';
 import { CylinderVisualCard } from '../components/diagnostics/CylinderVisualCard';
+import { WatchtablePanel } from '../components/diagnostics/WatchtablePanel';
+import { TraceRecorderPanel } from '../components/diagnostics/TraceRecorderPanel';
+import { DrivesPage } from './DrivesPage';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
 import type {
   ActuatorItem,
@@ -42,7 +48,19 @@ import type {
   NetworkDevicesSummary,
 } from '../types';
 
-type DiagTab = 'hardware' | 'network' | 'scanner' | 'nc' | 'fieldbus' | 'chatter' | 'actuators' | 'interlocks';
+type DiagSection = 'network_hw' | 'motion' | 'online';
+type DiagTab =
+  | 'hardware'
+  | 'network'
+  | 'scanner'
+  | 'fieldbus'
+  | 'actuators'
+  | 'drives'
+  | 'interlocks'
+  | 'watch'
+  | 'trace'
+  | 'nc'
+  | 'chatter';
 
 function PneumaticCylinderIcon({ className }: { className?: string }) {
   return (
@@ -113,13 +131,52 @@ const DEVICE_CATEGORY_BADGE: Record<DeviceCategory, string> = {
   other: 'border-slate-600 bg-slate-800 text-slate-300',
 };
 
-export function DiagnosticsPage() {
+export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection }) {
   const { activeProjectId, signals, schematics } = useProjectStore();
   const { driverType } = useLiveStore();
   const hasSchematics = schematics.length > 0;
-  const { showToast, setMockDrawerOpen, openSchematicViewer, selectedSourceIp, setSelectedSourceIp } = useUiStore();
+  const {
+    showToast,
+    setMockDrawerOpen,
+    openSchematicViewer,
+    selectedSourceIp,
+    setSelectedSourceIp,
+    networkSubTab,
+    setNetworkSubTab,
+    motionSubTab,
+    setMotionSubTab,
+    diagSubTab,
+    setDiagSubTab,
+  } = useUiStore();
 
-  const [tab, setTab] = useState<DiagTab>('network');
+  const [onlineNcSub, setOnlineNcSub] = useState<'nc' | 'chatter'>('nc');
+  const tab: DiagTab =
+    section === 'network_hw'
+      ? networkSubTab
+      : section === 'motion'
+        ? motionSubTab
+        : diagSubTab === 'nc_chatter'
+          ? onlineNcSub
+          : diagSubTab;
+
+  const setTab = (next: DiagTab) => {
+    if (section === 'network_hw') {
+      if (next === 'hardware' || next === 'network' || next === 'scanner' || next === 'fieldbus') {
+        setNetworkSubTab(next);
+      }
+    } else if (section === 'motion') {
+      if (next === 'actuators' || next === 'drives') {
+        setMotionSubTab(next);
+      }
+    } else {
+      if (next === 'nc' || next === 'chatter') {
+        setOnlineNcSub(next);
+        setDiagSubTab('nc_chatter');
+      } else if (next === 'interlocks' || next === 'watch' || next === 'trace') {
+        setDiagSubTab(next);
+      }
+    }
+  };
   const [hwConfig, setHwConfig] = useState<HardwareConfigResponse | null>(null);
   const [selectedModKey, setSelectedModKey] = useState<string | null>(null);
   const [hwOnlyErrors, setHwOnlyErrors] = useState(false);
@@ -477,14 +534,59 @@ export function DiagnosticsPage() {
     showToast('Actuador creado', 'ok');
   };
 
+  const sectionHeader =
+    section === 'network_hw'
+      ? {
+          title: 'Redes & Hardware',
+          desc: 'Bastidores PLC, comprobación de equipos IP, escáner PROFINET DCP / EtherCAT y buses ASi / IO-Link.',
+        }
+      : section === 'motion'
+        ? {
+            title: 'Actuadores & Motion',
+            desc: 'Accionamientos neumáticos / electroválvulas con simulación visual y puesta en marcha de Servos / Variadores.',
+          }
+        : {
+            title: 'Diagnóstico Online',
+            desc: 'Árboles de enclavamientos, Watchtable en vivo, osciloscopio / trace de hasta 8 canales y chequeo NC / rebotes.',
+          };
+
+  const sectionTabs: Array<{
+    id: DiagTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    title?: string;
+  }> =
+    section === 'network_hw'
+      ? [
+          { id: 'hardware', label: 'Config. Hardware', icon: Cpu },
+          { id: 'network', label: 'Dispositivos IP', icon: Wifi },
+          { id: 'scanner', label: 'Escáner / PN / ECAT', icon: Radar },
+          { id: 'fieldbus', label: 'ASi / IO-Link', icon: Network },
+        ]
+      : section === 'motion'
+        ? [
+            {
+              id: 'actuators',
+              label: 'Accionamientos / EV',
+              icon: PneumaticCylinderIcon,
+              title: 'Accionamientos neumáticos y electroválvulas',
+            },
+            { id: 'drives', label: 'Servos & Variadores', icon: Cog },
+          ]
+        : [
+            { id: 'interlocks', label: '¿Por qué no arranca?', icon: GitBranch },
+            { id: 'watch', label: 'Watchtable', icon: Eye },
+            { id: 'trace', label: 'Osciloscopio / Trace', icon: LineChart },
+            { id: 'nc', label: 'Chequeo NC', icon: ShieldCheck },
+            { id: 'chatter', label: 'Rebotes', icon: Activity },
+          ];
+
   return (
     <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-white">Diagnóstico Online & Redes de Campo</h1>
-          <p className="text-sm text-slate-400">
-            Seguridad NC, redes <b>AS-Interface (ASi)</b> e <b>IO-Link</b>, rebotes, banco de cilindros y enclavamientos.
-          </p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-white">{sectionHeader.title}</h1>
+          <p className="text-sm text-slate-400">{sectionHeader.desc}</p>
         </div>
         <button
           onClick={() => setMockDrawerOpen(true)}
@@ -494,25 +596,16 @@ export function DiagnosticsPage() {
         </button>
       </div>
 
-      {/* Tabs */}
+      {/* Section Sub-Tabs */}
       <div className="flex overflow-x-auto rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
-        {[
-          { id: 'hardware' as DiagTab, label: 'Config. Hardware', icon: Cpu },
-          { id: 'network' as DiagTab, label: 'Red / Dispositivos', icon: Wifi },
-          { id: 'scanner' as DiagTab, label: 'Escáner / PN / ECAT', icon: Radar },
-          { id: 'fieldbus' as DiagTab, label: 'ASi / IO-Link', icon: Network },
-          { id: 'nc' as DiagTab, label: 'Chequeo NC', icon: ShieldCheck },
-          { id: 'chatter' as DiagTab, label: 'Rebotes', icon: Activity },
-          { id: 'actuators' as DiagTab, label: 'Accionamientos / EV', icon: PneumaticCylinderIcon, title: 'Accionamientos neumáticos y electroválvulas' },
-          { id: 'interlocks' as DiagTab, label: '¿Por qué no arranca?', icon: GitBranch },
-        ].map((t) => {
+        {sectionTabs.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
           return (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              title={'title' in t ? t.title : undefined}
+              title={t.title}
               className={`min-h-[44px] shrink-0 px-3.5 rounded-lg flex items-center gap-2 text-xs sm:text-sm font-bold transition ${
                 active ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800'
               }`}
@@ -523,6 +616,11 @@ export function DiagnosticsPage() {
           );
         })}
       </div>
+
+      {/* Embedded Motion / Watchtable / Trace Panels */}
+      {tab === 'drives' && <DrivesPage />}
+      {tab === 'watch' && <WatchtablePanel />}
+      {tab === 'trace' && <TraceRecorderPanel />}
 
       {/* ================== PLC HARDWARE CONFIG VIEWER (TIA / SYSMAC STYLE) ================== */}
       {tab === 'hardware' && (
