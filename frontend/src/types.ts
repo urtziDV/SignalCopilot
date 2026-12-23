@@ -565,6 +565,47 @@ export interface NetworkInfo {
   urls: string[];
 }
 
+export interface DriveDetectionSource {
+  type: 'schematic' | 'signal';
+  doc_id?: number;
+  filename?: string;
+  page?: number;
+  title?: string;
+  signal_id?: number;
+  tag?: string;
+  description?: string;
+  evidence: string;
+}
+
+export interface DriveDetectionFeature {
+  detected: boolean;
+  confidence: 'high' | 'medium' | 'none';
+  sources: DriveDetectionSource[];
+  hints: string[];
+}
+
+export interface DriveSchematicLink {
+  doc_id: number;
+  filename: string;
+  page: number;
+  title: string;
+  sheet_code: string;
+  section: string;
+}
+
+export interface DriveDetection {
+  drive_id: number;
+  tag: string;
+  schematic: DriveSchematicLink | null;
+  brake: DriveDetectionFeature;
+  thermal: DriveDetectionFeature;
+}
+
+export interface DriveDetectionResponse {
+  drives: DriveDetection[];
+  schematic_document_count: number;
+}
+
 export interface SchematicDocument {
   id: number;
   project_id: number;

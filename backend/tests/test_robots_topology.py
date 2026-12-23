@@ -373,3 +373,53 @@ def test_project_edit_endpoint_updates_metadata():
             assert body["description"] == "Descripción editada"
     finally:
         asyncio.run(registry.shutdown_all())
+
+
+def test_drive_detection_signals_and_schematic_page_ranking():
+    from app.services.drive_detection import _detect_sync, _link_rank
+
+    drives = [
+        {
+            "id": 1,
+            "tag": "400A1",
+            "name": "400M1 — CARRO RODILLOS",
+            "plc_ref": "PLC.MOT[10]",
+            "vertical_axis": False,
+            "drive_category": "vfd",
+        }
+    ]
+    signals = [{"id": 10, "tag": "OUT019_845KM3", "description": "FRENO CARRO", "plc_ref": "PLC.OUT[19]"}]
+    res = _detect_sync(drives, signals, [])
+    assert res[0]["brake"]["detected"] is True
+    assert res[0]["brake"]["confidence"] == "medium"
+    assert res[0]["brake"]["sources"][0]["tag"] == "OUT019_845KM3"
+    assert res[0]["thermal"]["detected"] is False
+    assert res[0]["schematic"] is None
+
+    component = {"title": "-400A1", "section": "+C1", "page": 95}
+    cable_list = {"title": "0013 -W400A1", "section": "Plano de cables", "page": 404}
+    assert _link_rank("400A1", component) < _link_rank("400A1", cable_list)
+
+
+def test_drive_detection_endpoint_and_clear_brake_flag():
+    try:
+        with TestClient(app) as client:
+            demo = client.post("/api/projects/demo")
+            assert demo.status_code == 200
+            pid = demo.json()["id"]
+            detection = client.get(f"/api/projects/{pid}/drives/detection")
+            assert detection.status_code == 200, detection.text
+            body = detection.json()
+            assert len(body["drives"]) == 4
+            assert body["schematic_document_count"] == 0
+
+            drives = client.get(f"/api/projects/{pid}/drives").json()
+            drive = drives[0]
+            set_true = client.patch(f"/api/drives/{drive['id']}", json={"brake_ok": True})
+            assert set_true.status_code == 200
+            assert set_true.json()["brake_ok"] is True
+            cleared = client.patch(f"/api/drives/{drive['id']}", json={"brake_ok": None})
+            assert cleared.status_code == 200
+            assert cleared.json()["brake_ok"] is None
+    finally:
+        asyncio.run(registry.shutdown_all())

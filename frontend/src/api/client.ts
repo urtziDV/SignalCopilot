@@ -10,6 +10,7 @@ import type {
   ConnectionTestResult,
   DeviceCategory,
   DriveAsset,
+  DriveDetectionResponse,
   DriveCategory,
   DriveFaultEntry,
   DrivePlaybook,
@@ -540,6 +541,8 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+  getDriveDetection: (projectId: number) =>
+    request<DriveDetectionResponse>(`/api/projects/${projectId}/drives/detection`),
   updateDrive: (
     driveId: number,
     payload: Partial<{

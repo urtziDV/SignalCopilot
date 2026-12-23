@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
 from app.db.models import DriveAsset, Project
+from app.services.drive_detection import detect_drive_features
 from app.services.drives import evaluate_drive_sizing, get_drive_playbook, search_drive_faults
 
 router = APIRouter(prefix="/api", tags=["drives"])
@@ -134,6 +135,15 @@ async def list_project_drives(project_id: int, db: AsyncSession = Depends(get_db
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
     res = await db.execute(select(DriveAsset).where(DriveAsset.project_id == project_id).order_by(DriveAsset.drive_category, DriveAsset.tag))
     return [_drive_to_dict(d) for d in res.scalars().all()]
+
+
+@router.get("/projects/{project_id}/drives/detection")
+async def detect_project_drives(project_id: int, db: AsyncSession = Depends(get_db)) -> dict:
+    """Auto-detect brake/thermistor from schematic page text and project signals."""
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    return await detect_drive_features(db, project_id)
 
 
 @router.post("/projects/{project_id}/drives", status_code=status.HTTP_201_CREATED)
