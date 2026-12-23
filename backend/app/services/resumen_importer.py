@@ -7,7 +7,7 @@ from openpyxl import load_workbook
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import CheckEvent, DriveAsset, PLCConnection, Signal
+from app.db.models import CheckEvent, DriveAsset, NetworkDevice, PLCConnection, Signal
 from app.services.analog_scaling import default_raw_max
 from app.services.importer import infer_is_safety
 
@@ -171,9 +171,38 @@ def _lookup_tag_ip(tag: str, tag_to_ip: dict[str, str]) -> str:
     return ""
 
 
+def _classify_network_device(equipo: str, fabricante: str, referencia: str, tag: str) -> tuple[str, int | None]:
+    eq_up = f"{equipo} {referencia} {tag}".upper()
+    fab_up = (fabricante or "").upper()
+    is_siemens = "SIEMENS" in fab_up or "S7-" in eq_up or "6ES7" in eq_up or "6SL" in eq_up
+    if "PLC" in eq_up or "CPU" in eq_up:
+        return "plc", 102 if is_siemens else 44818
+    if any(k in eq_up for k in ("SERVO", "S200", "S210", "V90", "R88D", "1SN", "G5")):
+        return "servo", None
+    if any(k in eq_up for k in ("VARIADOR", "VFD", "G120", "MX2", "MOTEC", "I550", "INVERTER", "SINAMICS")):
+        return "vfd", None
+    if any(k in eq_up for k in ("IO-LINK", "IO LINK", "IOLINK")):
+        return "iolink_master", 80
+    if any(k in eq_up for k in ("ASI", "AS-I", "PASARELA", "GATEWAY")):
+        return "gateway", 80
+    if any(k in eq_up for k in ("CONVEYLINX", "CMT", "CYX", "PULSROLLER")):
+        return "conveylinx", 44818
+    if any(k in eq_up for k in ("ET200", "ET 200", "MODULO", "MÓDULO", "REMOTA", "DISTRIBUIDA", "F-DI", "F-DO")):
+        return "io_module", None
+    if any(k in eq_up for k in ("HMI", "PANTALLA", "PANEL", "KTP", "TP700", "TP900", "TP1200")):
+        return "hmi", None
+    if any(k in eq_up for k in ("SWITCH", "SCALANCE", "ROUTER", "WIFI")):
+        return "switch", 80
+    if any(k in eq_up for k in ("ROBOT", "ABB", "KUKA", "FANUC", "YASKAWA")):
+        return "robot", None
+    return "other", None
+
+
 def _parse_red_ethernet(wb) -> dict[str, Any]:
     tag_to_ip, plc_ip_row = _parse_ip_profinet_map(wb)
     devices: list[dict[str, Any]] = []
+    network_devices: list[dict[str, Any]] = []
+    seen_net_devs: set[tuple[str, str]] = set()
     plc_info: dict[str, Any] | None = None
     asi_gateways: list[dict[str, Any]] = []
     iolink_masters: list[dict[str, Any]] = []
@@ -210,6 +239,23 @@ def _parse_red_ethernet(wb) -> dict[str, Any]:
             }
             if is_main_sheet:
                 devices.append(dev)
+            if ip:
+                key = (ip, (tag or name or equipo).upper())
+                if key not in seen_net_devs:
+                    seen_net_devs.add(key)
+                    cat, default_port = _classify_network_device(equipo, fabricante, referencia, tag)
+                    network_devices.append(
+                        {
+                            "tag": (tag or name or ip)[:120],
+                            "name": (equipo or name or tag or ip)[:200],
+                            "category": cat,
+                            "vendor": fabricante[:80],
+                            "model": (referencia or equipo)[:160],
+                            "ip_address": ip,
+                            "tcp_port": default_port,
+                            "source": "resumen",
+                        }
+                    )
 
             eq_up = equipo.upper()
             fab_up = fabricante.upper()
@@ -279,6 +325,7 @@ def _parse_red_ethernet(wb) -> dict[str, Any]:
         "asi_gateways": asi_gateways,
         "iolink_masters": iolink_masters,
         "devices": devices[:40],
+        "network_devices": network_devices,
     }
 
 
@@ -1324,6 +1371,7 @@ def parse_resumen_workbook(
             "io_intra": io_intra_count,
         },
         "drives_detected": drives_detected,
+        "network_devices_detected": net.get("network_devices", []),
         "ev_sample": ev_items,
         "mot_sample": mot_items,
         "preview_signals": all_signals[:30],
@@ -1424,6 +1472,20 @@ async def commit_resumen_import(
         existing_drv_by_tag[drv["tag"]] = None  # type: ignore[assignment]
         drives_imported += 1
 
+    # Import detected Network Devices (deduplicated by ip_address + tag)
+    net_devices_imported = 0
+    existing_nd_res = await db.execute(select(NetworkDevice).where(NetworkDevice.project_id == project_id))
+    existing_nd_keys = {(d.ip_address.strip(), d.tag.strip().upper()) for d in existing_nd_res.scalars().all()}
+    for nd in parsed.get("network_devices_detected", []):
+        ip = (nd.get("ip_address") or "").strip()
+        tag = (nd.get("tag") or ip).strip()
+        key = (ip, tag.upper())
+        if not ip or key in existing_nd_keys:
+            continue
+        db.add(NetworkDevice(project_id=project_id, **nd))
+        existing_nd_keys.add(key)
+        net_devices_imported += 1
+
     db.add(
         CheckEvent(
             project_id=project_id,
@@ -1433,7 +1495,7 @@ async def commit_resumen_import(
                 f"Importado libro {filename}: {imported} nuevas, {updated} actualizadas "
                 f"({parsed['asi_enriched']} enriquecidas con ASi, {parsed.get('iolink_enriched', 0)} IO-Link, "
                 f"{parsed.get('conveylinx_enriched', 0)} ConveyLinx, "
-                f"{drives_imported} servos/variadores, {parsed['spares_skipped']} LIBRE omitidas)."
+                f"{drives_imported} servos/variadores, {net_devices_imported} dispositivos de red, {parsed['spares_skipped']} LIBRE omitidas)."
             ),
         )
     )
@@ -1452,6 +1514,7 @@ async def commit_resumen_import(
         "iolink_enriched": parsed.get("iolink_enriched", 0),
         "conveylinx_enriched": parsed.get("conveylinx_enriched", 0),
         "drives_imported": drives_imported,
+        "network_devices_imported": net_devices_imported,
         "plc_detected": plc_info,
         "elements_summary": parsed["elements_summary"],
     }

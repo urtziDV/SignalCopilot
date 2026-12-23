@@ -1,0 +1,217 @@
+import time
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.database import get_db
+from app.db.models import NetworkDevice, Project
+from app.services.network_checker import (
+    build_summary,
+    check_devices_concurrent,
+    device_to_dict,
+    is_valid_host,
+    sync_devices_from_project,
+)
+
+router = APIRouter(prefix="/api/projects/{project_id}/network", tags=["network-devices"])
+
+DeviceCategory = Literal[
+    "plc",
+    "servo",
+    "vfd",
+    "gateway",
+    "iolink_master",
+    "io_module",
+    "conveylinx",
+    "hmi",
+    "switch",
+    "robot",
+    "other",
+]
+
+
+class NetworkDeviceCreate(BaseModel):
+    tag: str = Field(default="", max_length=120)
+    name: str = Field(default="", max_length=200)
+    category: DeviceCategory = "other"
+    vendor: str = Field(default="", max_length=80)
+    model: str = Field(default="", max_length=160)
+    ip_address: str = Field(..., min_length=1, max_length=64)
+    tcp_port: int | None = Field(default=None, ge=1, le=65535)
+    notes: str = Field(default="", max_length=1000)
+
+
+class NetworkDeviceUpdate(BaseModel):
+    tag: str | None = Field(default=None, max_length=120)
+    name: str | None = Field(default=None, max_length=200)
+    category: DeviceCategory | None = None
+    vendor: str | None = Field(default=None, max_length=80)
+    model: str | None = Field(default=None, max_length=160)
+    ip_address: str | None = Field(default=None, min_length=1, max_length=64)
+    tcp_port: int | None = Field(default=None, ge=1, le=65535)
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class NetworkCheckRequest(BaseModel):
+    device_ids: list[int] | None = None
+    timeout_ms: int = Field(default=1200, ge=200, le=5000)
+    simulate: bool = False
+
+
+async def _ensure_project(db: AsyncSession, project_id: int) -> Project:
+    proj = await db.get(Project, project_id)
+    if proj is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    return proj
+
+
+async def _list_devices(db: AsyncSession, project_id: int) -> list[NetworkDevice]:
+    res = await db.execute(
+        select(NetworkDevice)
+        .where(NetworkDevice.project_id == project_id)
+        .order_by(NetworkDevice.category, NetworkDevice.ip_address, NetworkDevice.id)
+    )
+    return list(res.scalars().all())
+
+
+@router.get("/devices")
+async def list_network_devices(project_id: int, db: AsyncSession = Depends(get_db)) -> dict:
+    await _ensure_project(db, project_id)
+    devices = await _list_devices(db, project_id)
+    return {
+        "devices": [device_to_dict(d) for d in devices],
+        "summary": build_summary(devices),
+    }
+
+
+@router.post("/devices", status_code=status.HTTP_201_CREATED)
+async def create_network_device(
+    project_id: int,
+    payload: NetworkDeviceCreate,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await _ensure_project(db, project_id)
+    clean_ip = payload.ip_address.strip()
+    if not is_valid_host(clean_ip):
+        raise HTTPException(status_code=400, detail="Dirección IP o host inválido")
+    dev = NetworkDevice(
+        project_id=project_id,
+        tag=payload.tag.strip() or clean_ip,
+        name=payload.name.strip() or payload.tag.strip() or clean_ip,
+        category=payload.category,
+        vendor=payload.vendor.strip(),
+        model=payload.model.strip(),
+        ip_address=clean_ip,
+        tcp_port=payload.tcp_port,
+        source="manual",
+        notes=payload.notes.strip(),
+    )
+    db.add(dev)
+    await db.commit()
+    await db.refresh(dev)
+    return device_to_dict(dev)
+
+
+@router.patch("/devices/{device_id}")
+async def update_network_device(
+    project_id: int,
+    device_id: int,
+    payload: NetworkDeviceUpdate,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await _ensure_project(db, project_id)
+    dev = await db.get(NetworkDevice, device_id)
+    if dev is None or dev.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Dispositivo no encontrado")
+    data = payload.model_dump(exclude_unset=True)
+    if "ip_address" in data and data["ip_address"] is not None:
+        clean_ip = data["ip_address"].strip()
+        if not is_valid_host(clean_ip):
+            raise HTTPException(status_code=400, detail="Dirección IP o host inválido")
+        data["ip_address"] = clean_ip
+    for k, v in data.items():
+        setattr(dev, k, v.strip() if isinstance(v, str) else v)
+    await db.commit()
+    await db.refresh(dev)
+    return device_to_dict(dev)
+
+
+@router.delete("/devices/{device_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_network_device(
+    project_id: int,
+    device_id: int,
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    await _ensure_project(db, project_id)
+    dev = await db.get(NetworkDevice, device_id)
+    if dev is None or dev.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Dispositivo no encontrado")
+    await db.delete(dev)
+    await db.commit()
+
+
+@router.post("/sync")
+async def sync_network_devices(project_id: int, db: AsyncSession = Depends(get_db)) -> dict:
+    await _ensure_project(db, project_id)
+    added, _ = await sync_devices_from_project(db, project_id)
+    devices = await _list_devices(db, project_id)
+    return {
+        "added": added,
+        "total": len(devices),
+        "devices": [device_to_dict(d) for d in devices],
+        "summary": build_summary(devices),
+    }
+
+
+@router.post("/check")
+async def check_network_devices(
+    project_id: int,
+    payload: NetworkCheckRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await _ensure_project(db, project_id)
+    all_devices = await _list_devices(db, project_id)
+    if payload.device_ids:
+        target_ids = set(payload.device_ids)
+        targets = [d for d in all_devices if d.id in target_ids]
+    else:
+        targets = all_devices
+
+    t0 = time.perf_counter()
+    if targets:
+        await check_devices_concurrent(
+            targets,
+            timeout_ms=payload.timeout_ms,
+            simulate=payload.simulate,
+        )
+        await db.commit()
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+
+    devices = await _list_devices(db, project_id)
+    return {
+        "elapsed_ms": elapsed_ms,
+        "checked_count": len(targets),
+        "devices": [device_to_dict(d) for d in devices],
+        "summary": build_summary(devices),
+    }
+
+
+@router.post("/devices/{device_id}/check")
+async def check_single_network_device(
+    project_id: int,
+    device_id: int,
+    timeout_ms: int = Query(default=1200, ge=200, le=5000),
+    simulate: bool = Query(default=False),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await _ensure_project(db, project_id)
+    dev = await db.get(NetworkDevice, device_id)
+    if dev is None or dev.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Dispositivo no encontrado")
+    await check_devices_concurrent([dev], timeout_ms=timeout_ms, simulate=simulate)
+    await db.commit()
+    await db.refresh(dev)
+    return device_to_dict(dev)

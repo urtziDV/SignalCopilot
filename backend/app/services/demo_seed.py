@@ -3,7 +3,7 @@ import json
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Actuator, CheckEvent, DriveAsset, InterlockTree, PLCConnection, Project, Signal
+from app.db.models import Actuator, CheckEvent, DriveAsset, InterlockTree, NetworkDevice, PLCConnection, Project, Signal
 from app.drivers.mock_driver import MockPLCDriver
 from app.drivers.registry import registry
 
@@ -449,6 +449,7 @@ async def seed_demo_project(db: AsyncSession, force_new: bool = False) -> Projec
             rt = await registry.ensure_runtime(existing.id, db)
             await _ensure_demo_diagnostics(existing.id, db)
             await _ensure_demo_drives(existing.id, db)
+            await _ensure_demo_network_devices(existing.id, db)
             await _configure_demo_cylinder(existing.id, db, rt.driver)
             return existing
 
@@ -491,6 +492,7 @@ async def seed_demo_project(db: AsyncSession, force_new: bool = False) -> Projec
 
     await _ensure_demo_diagnostics(project.id, db)
     await _ensure_demo_drives(project.id, db)
+    await _ensure_demo_network_devices(project.id, db)
     rt = await registry.ensure_runtime(project.id, db)
     await _configure_demo_cylinder(project.id, db, rt.driver)
     return project
@@ -678,6 +680,92 @@ async def _ensure_demo_drives(project_id: int, db: AsyncSession) -> None:
     ]
     for drv in demo_drives:
         db.add(drv)
+    await db.commit()
+
+
+async def _ensure_demo_network_devices(project_id: int, db: AsyncSession) -> None:
+    res = await db.execute(select(NetworkDevice).where(NetworkDevice.project_id == project_id))
+    if res.scalars().first() is not None:
+        return
+    demo_devices = [
+        NetworkDevice(
+            project_id=project_id,
+            tag="PLC01",
+            name="PLC S7-1500 Principal",
+            category="plc",
+            vendor="Siemens",
+            model="CPU 1515F-2 PN",
+            ip_address="10.61.0.10",
+            tcp_port=102,
+            source="plc_conn",
+        ),
+        NetworkDevice(
+            project_id=project_id,
+            tag="316M1",
+            name="Servo Garra Principal",
+            category="servo",
+            vendor="Siemens",
+            model="SINAMICS S210",
+            ip_address="10.61.0.51",
+            source="drive",
+        ),
+        NetworkDevice(
+            project_id=project_id,
+            tag="181A1",
+            name="Variador Cinta Entrada",
+            category="vfd",
+            vendor="Siemens",
+            model="G120C PN",
+            ip_address="10.61.0.71",
+            source="drive",
+        ),
+        NetworkDevice(
+            project_id=project_id,
+            tag="ASI-GW1",
+            name="Pasarela ASi-5 / PROFINET",
+            category="gateway",
+            vendor="Bihl+Wiedemann",
+            model="BWU3846",
+            ip_address="10.61.0.21",
+            tcp_port=80,
+            source="resumen",
+        ),
+        NetworkDevice(
+            project_id=project_id,
+            tag="IOL-M1",
+            name="Master IO-Link 8 puertos",
+            category="iolink_master",
+            vendor="IFM",
+            model="AL1302",
+            ip_address="10.61.0.32",
+            tcp_port=80,
+            source="resumen",
+        ),
+        NetworkDevice(
+            project_id=project_id,
+            tag="ET200-01",
+            name="Módulo E/S Remota +A2",
+            category="io_module",
+            vendor="Siemens",
+            model="ET200SP IM 155-6 PN",
+            ip_address="10.61.0.17",
+            tcp_port=80,
+            source="resumen",
+        ),
+        NetworkDevice(
+            project_id=project_id,
+            tag="SW01",
+            name="Switch Industrial Armario +A1",
+            category="switch",
+            vendor="Siemens",
+            model="SCALANCE XB208",
+            ip_address="10.61.0.9",
+            tcp_port=80,
+            source="resumen",
+        ),
+    ]
+    for dev in demo_devices:
+        db.add(dev)
     await db.commit()
 
 

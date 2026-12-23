@@ -10,9 +10,12 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Search,
+  Server,
   ShieldAlert,
   ShieldCheck,
   Trash2,
+  Wifi,
   XCircle,
 } from 'lucide-react';
 import { api } from '../api/client';
@@ -22,21 +25,53 @@ import { useProjectStore, useUiStore } from '../store/stores';
 import type {
   ActuatorItem,
   ChatteringReport,
+  DeviceCategory,
+  DeviceConnStatus,
   FieldbusDiagnostics,
   InterlockEvalNode,
   InterlockEvalResult,
   InterlockTreeItem,
   NCRestReport,
+  NetworkDevice,
+  NetworkDevicesSummary,
 } from '../types';
 
-type DiagTab = 'nc' | 'fieldbus' | 'chatter' | 'actuators' | 'interlocks';
+type DiagTab = 'network' | 'nc' | 'fieldbus' | 'chatter' | 'actuators' | 'interlocks';
+
+const DEVICE_CATEGORY_LABELS: Record<DeviceCategory, string> = {
+  plc: 'PLC',
+  servo: 'Servo',
+  vfd: 'Variador',
+  gateway: 'Pasarela ASi/Bus',
+  iolink_master: 'Master IO-Link',
+  io_module: 'Módulo E/S',
+  conveylinx: 'ConveyLinx',
+  hmi: 'HMI',
+  switch: 'Switch',
+  robot: 'Robot',
+  other: 'Otro',
+};
+
+const DEVICE_CATEGORY_BADGE: Record<DeviceCategory, string> = {
+  plc: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
+  servo: 'border-violet-500/40 bg-violet-500/15 text-violet-300',
+  vfd: 'border-indigo-500/40 bg-indigo-500/15 text-indigo-300',
+  gateway: 'border-yellow-500/40 bg-yellow-500/15 text-yellow-300',
+  iolink_master: 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300',
+  io_module: 'border-teal-500/40 bg-teal-500/15 text-teal-300',
+  conveylinx: 'border-fuchsia-500/40 bg-fuchsia-500/15 text-fuchsia-300',
+  hmi: 'border-blue-500/40 bg-blue-500/15 text-blue-300',
+  switch: 'border-slate-500/40 bg-slate-500/15 text-slate-300',
+  robot: 'border-orange-500/40 bg-orange-500/15 text-orange-300',
+  other: 'border-slate-600 bg-slate-800 text-slate-300',
+};
 
 export function DiagnosticsPage() {
   const { activeProjectId, signals, schematics } = useProjectStore();
   const hasSchematics = schematics.length > 0;
   const { showToast, setMockDrawerOpen, openSchematicViewer } = useUiStore();
 
-  const [tab, setTab] = useState<DiagTab>('fieldbus');
+  const [tab, setTab] = useState<DiagTab>('network');
   const [ncReport, setNcReport] = useState<NCRestReport | null>(null);
   const [chatter, setChatter] = useState<ChatteringReport | null>(null);
   const [fieldbus, setFieldbus] = useState<FieldbusDiagnostics | null>(null);
@@ -45,6 +80,34 @@ export function DiagnosticsPage() {
   const [activeEval, setActiveEval] = useState<InterlockEvalResult | null>(null);
   const [selectedTreeId, setSelectedTreeId] = useState<number | null>(null);
   const [testingActId, setTestingActId] = useState<number | null>(null);
+
+  // Network devices checker state
+  const [netDevices, setNetDevices] = useState<NetworkDevice[]>([]);
+  const [netSummary, setNetSummary] = useState<NetworkDevicesSummary>({
+    total: 0,
+    online: 0,
+    degraded: 0,
+    offline: 0,
+    unknown: 0,
+  });
+  const [netChecking, setNetChecking] = useState(false);
+  const [netCheckingId, setNetCheckingId] = useState<number | null>(null);
+  const [netSyncing, setNetSyncing] = useState(false);
+  const [netSimulate, setNetSimulate] = useState(false);
+  const [netAutoCheck, setNetAutoCheck] = useState(false);
+  const [netElapsedMs, setNetElapsedMs] = useState<number | null>(null);
+  const [netStatusFilter, setNetStatusFilter] = useState<'ALL' | DeviceConnStatus>('ALL');
+  const [netCatFilter, setNetCatFilter] = useState<'ALL' | DeviceCategory>('ALL');
+  const [netSearch, setNetSearch] = useState('');
+  const [netAutoSyncedProjects, setNetAutoSyncedProjects] = useState<Record<number, boolean>>({});
+  const [showNetForm, setShowNetForm] = useState(false);
+  const [ndTag, setNdTag] = useState('');
+  const [ndName, setNdName] = useState('');
+  const [ndCategory, setNdCategory] = useState<DeviceCategory>('vfd');
+  const [ndVendor, setNdVendor] = useState('');
+  const [ndModel, setNdModel] = useState('');
+  const [ndIp, setNdIp] = useState('');
+  const [ndPort, setNdPort] = useState('');
 
   // Add actuator form
   const [showActForm, setShowActForm] = useState(false);
@@ -58,6 +121,21 @@ export function DiagnosticsPage() {
 
   const loadTabData = async (pid: number, activeT: DiagTab) => {
     try {
+      if (activeT === 'network') {
+        const res = await api.listNetworkDevices(pid);
+        if (res.devices.length === 0 && !netAutoSyncedProjects[pid]) {
+          setNetAutoSyncedProjects((prev) => ({ ...prev, [pid]: true }));
+          const synced = await api.syncNetworkDevices(pid);
+          setNetDevices(synced.devices);
+          setNetSummary(synced.summary);
+          if (synced.added > 0) {
+            showToast(`${synced.added} dispositivos sincronizados automáticamente del proyecto`, 'info');
+          }
+        } else {
+          setNetDevices(res.devices);
+          setNetSummary(res.summary);
+        }
+      }
       if (activeT === 'nc') setNcReport(await api.getNCRest(pid));
       if (activeT === 'chatter') setChatter(await api.getChattering(pid));
       if (activeT === 'fieldbus') setFieldbus(await api.getFieldbusDiag(pid));
@@ -83,6 +161,135 @@ export function DiagnosticsPage() {
       return () => window.clearInterval(id);
     }
   }, [activeProjectId, tab, selectedTreeId]);
+
+  const handleCheckAllDevices = async (silent = false) => {
+    if (!activeProjectId || netChecking) return;
+    setNetChecking(true);
+    try {
+      const res = await api.checkNetworkDevices(activeProjectId, {
+        timeout_ms: 1200,
+        simulate: netSimulate,
+      });
+      setNetDevices(res.devices);
+      setNetSummary(res.summary);
+      setNetElapsedMs(res.elapsed_ms);
+      if (!silent) {
+        showToast(
+          `Comprobados ${res.checked_count} dispositivos en ${Math.round(res.elapsed_ms)} ms (${res.summary.online} OK / ${res.summary.offline} offline)`,
+          res.summary.offline > 0 ? 'warn' : 'ok',
+        );
+      }
+    } catch (e) {
+      if (!silent) showToast(`Error comprobando red: ${(e as Error).message}`, 'error');
+    } finally {
+      setNetChecking(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!activeProjectId || tab !== 'network' || !netAutoCheck) return;
+    const id = window.setInterval(() => {
+      handleCheckAllDevices(true);
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [activeProjectId, tab, netAutoCheck, netSimulate]);
+
+  const handleSyncDevices = async () => {
+    if (!activeProjectId) return;
+    setNetSyncing(true);
+    try {
+      const res = await api.syncNetworkDevices(activeProjectId);
+      setNetDevices(res.devices);
+      setNetSummary(res.summary);
+      showToast(
+        res.added > 0
+          ? `${res.added} nuevos dispositivos detectados del proyecto`
+          : 'Lista ya sincronizada (sin nuevos dispositivos con IP)',
+        res.added > 0 ? 'ok' : 'info',
+      );
+    } catch (e) {
+      showToast(`Error sincronizando: ${(e as Error).message}`, 'error');
+    } finally {
+      setNetSyncing(false);
+    }
+  };
+
+  const handleCheckSingleDevice = async (dev: NetworkDevice) => {
+    if (!activeProjectId) return;
+    setNetCheckingId(dev.id);
+    try {
+      const updated = await api.checkSingleNetworkDevice(activeProjectId, dev.id, {
+        timeout_ms: 1200,
+        simulate: netSimulate,
+      });
+      setNetDevices((prev) => {
+        const next = prev.map((d) => (d.id === updated.id ? updated : d));
+        setNetSummary({
+          total: next.length,
+          online: next.filter((d) => d.last_status === 'ONLINE').length,
+          degraded: next.filter((d) => d.last_status === 'DEGRADED').length,
+          offline: next.filter((d) => d.last_status === 'OFFLINE').length,
+          unknown: next.filter((d) => d.last_status === 'UNKNOWN').length,
+        });
+        return next;
+      });
+      showToast(
+        `${updated.tag}: ${updated.last_status}${updated.last_latency_ms !== null ? ` (${updated.last_latency_ms} ms)` : ''}`,
+        updated.last_status === 'ONLINE' ? 'ok' : updated.last_status === 'DEGRADED' ? 'warn' : 'error',
+      );
+    } catch (e) {
+      showToast(`Error probando ${dev.tag}: ${(e as Error).message}`, 'error');
+    } finally {
+      setNetCheckingId(null);
+    }
+  };
+
+  const handleCreateDevice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeProjectId || !ndIp.trim()) return;
+    const portNum = ndPort.trim() ? Number(ndPort.trim()) : null;
+    if (portNum !== null && (Number.isNaN(portNum) || portNum < 1 || portNum > 65535)) {
+      showToast('Puerto TCP inválido (1–65535)', 'warn');
+      return;
+    }
+    try {
+      await api.createNetworkDevice(activeProjectId, {
+        tag: ndTag.trim(),
+        name: ndName.trim(),
+        category: ndCategory,
+        vendor: ndVendor.trim(),
+        model: ndModel.trim(),
+        ip_address: ndIp.trim(),
+        tcp_port: portNum,
+      });
+      const res = await api.listNetworkDevices(activeProjectId);
+      setNetDevices(res.devices);
+      setNetSummary(res.summary);
+      setNdTag('');
+      setNdName('');
+      setNdVendor('');
+      setNdModel('');
+      setNdIp('');
+      setNdPort('');
+      setShowNetForm(false);
+      showToast('Dispositivo añadido', 'ok');
+    } catch (err) {
+      showToast(`Error añadiendo dispositivo: ${(err as Error).message}`, 'error');
+    }
+  };
+
+  const handleDeleteDevice = async (dev: NetworkDevice) => {
+    if (!activeProjectId) return;
+    try {
+      await api.deleteNetworkDevice(activeProjectId, dev.id);
+      const res = await api.listNetworkDevices(activeProjectId);
+      setNetDevices(res.devices);
+      setNetSummary(res.summary);
+      showToast(`${dev.tag} eliminado`, 'info');
+    } catch (err) {
+      showToast(`Error eliminando: ${(err as Error).message}`, 'error');
+    }
+  };
 
   if (!activeProjectId) {
     return (
@@ -145,6 +352,7 @@ export function DiagnosticsPage() {
       {/* Tabs */}
       <div className="flex overflow-x-auto rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
         {[
+          { id: 'network' as DiagTab, label: 'Red / Dispositivos', icon: Wifi },
           { id: 'fieldbus' as DiagTab, label: 'ASi / IO-Link', icon: Network },
           { id: 'nc' as DiagTab, label: 'Chequeo NC', icon: ShieldCheck },
           { id: 'chatter' as DiagTab, label: 'Rebotes', icon: Activity },
@@ -167,6 +375,344 @@ export function DiagnosticsPage() {
           );
         })}
       </div>
+
+      {/* ================== NETWORK / DEVICES CONNECTIVITY CHECKER ================== */}
+      {tab === 'network' && (
+        <div className="space-y-4">
+          {/* KPI Filter Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            {(
+              [
+                { key: 'ALL' as const, label: 'Todos', count: netSummary.total, cls: 'text-slate-100 border-slate-700' },
+                { key: 'ONLINE' as const, label: 'Online', count: netSummary.online, cls: 'text-emerald-300 border-emerald-500/40' },
+                { key: 'DEGRADED' as const, label: 'Degradado', count: netSummary.degraded, cls: 'text-amber-300 border-amber-500/40' },
+                { key: 'OFFLINE' as const, label: 'Offline', count: netSummary.offline, cls: 'text-rose-300 border-rose-500/40' },
+                { key: 'UNKNOWN' as const, label: 'Sin comprobar', count: netSummary.unknown, cls: 'text-slate-400 border-slate-700' },
+              ]
+            ).map((kpi) => {
+              const active = netStatusFilter === kpi.key;
+              return (
+                <button
+                  key={kpi.key}
+                  type="button"
+                  onClick={() => setNetStatusFilter(kpi.key)}
+                  className={`rounded-xl border p-3 text-left transition ${
+                    active ? 'bg-amber-500/15 border-amber-400 shadow' : 'bg-slate-900 hover:bg-slate-800/50'
+                  } ${active ? '' : kpi.cls}`}
+                >
+                  <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{kpi.label}</div>
+                  <div className={`text-2xl font-black font-mono-ind mt-0.5 ${active ? 'text-amber-300' : kpi.cls.split(' ')[0]}`}>
+                    {kpi.count}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Toolbar */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={netChecking || netDevices.length === 0}
+                onClick={() => handleCheckAllDevices(false)}
+                className="min-h-[42px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-extrabold text-xs uppercase tracking-wide flex items-center gap-2"
+              >
+                <RefreshCw className={`h-4 w-4 ${netChecking ? 'animate-spin' : ''}`} />
+                {netChecking ? 'Comprobando...' : 'Comprobar todos'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setNetAutoCheck((v) => !v)}
+                className={`min-h-[42px] px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 ${
+                  netAutoCheck
+                    ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
+                    : 'border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                <Activity className={`h-4 w-4 ${netAutoCheck ? 'animate-pulse' : ''}`} />
+                Auto-check (5s)
+              </button>
+              <button
+                type="button"
+                disabled={netSyncing}
+                onClick={handleSyncDevices}
+                className="min-h-[42px] px-3 rounded-xl border border-slate-700 bg-slate-950 hover:bg-slate-800 text-xs font-bold text-slate-200 flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Server className="h-4 w-4 text-sky-400" />
+                {netSyncing ? 'Sincronizando...' : 'Sincronizar del proyecto'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowNetForm((v) => !v)}
+                className="min-h-[42px] px-3 rounded-xl border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-xs font-bold text-sky-300 flex items-center gap-1.5"
+              >
+                <Plus className="h-4 w-4" /> Añadir dispositivo
+              </button>
+              <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer px-2">
+                <input
+                  type="checkbox"
+                  checked={netSimulate}
+                  onChange={(e) => setNetSimulate(e.target.checked)}
+                  className="h-4 w-4 accent-amber-500"
+                />
+                Simular red
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 flex-1 justify-end min-w-[260px]">
+              <SearchableSelect
+                value={netCatFilter}
+                onChange={(val) => setNetCatFilter(val as 'ALL' | DeviceCategory)}
+                options={[
+                  { value: 'ALL', label: 'Todas las categorías' },
+                  ...(Object.entries(DEVICE_CATEGORY_LABELS) as Array<[DeviceCategory, string]>).map(
+                    ([k, label]) => ({ value: k, label }),
+                  ),
+                ]}
+                searchPlaceholder="Categoría..."
+                className="min-w-[175px]"
+                buttonClassName="min-h-[42px] px-3 text-xs font-bold"
+                menuAlign="right"
+                ariaLabel="Filtrar por categoría de dispositivo"
+              />
+              <div className="relative flex-1 min-w-[180px] max-w-xs">
+                <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  value={netSearch}
+                  onChange={(e) => setNetSearch(e.target.value)}
+                  placeholder="Buscar tag, IP, modelo..."
+                  className="w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 pl-9 pr-3 text-xs text-white focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          {netElapsedMs !== null && (
+            <div className="text-[11px] text-slate-400 px-1">
+              Último barrido completado en <b className="font-mono-ind text-slate-200">{Math.round(netElapsedMs)} ms</b>
+              {netSimulate ? ' · Modo simulación activo (sin red real)' : ' · Comprobación real ICMP / TCP'}
+            </div>
+          )}
+
+          {/* Add device collapsible form */}
+          {showNetForm && (
+            <form
+              onSubmit={handleCreateDevice}
+              className="rounded-2xl border border-slate-700 bg-slate-900 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+            >
+              <input
+                value={ndTag}
+                onChange={(e) => setNdTag(e.target.value)}
+                placeholder="Tag (ej. 316M1, GW-ASI1)"
+                className="min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-mono-ind text-white"
+              />
+              <input
+                value={ndName}
+                onChange={(e) => setNdName(e.target.value)}
+                placeholder="Nombre / Descripción"
+                className="min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white"
+              />
+              <SearchableSelect
+                value={ndCategory}
+                onChange={(val) => setNdCategory(val as DeviceCategory)}
+                options={(Object.entries(DEVICE_CATEGORY_LABELS) as Array<[DeviceCategory, string]>).map(
+                  ([k, label]) => ({ value: k, label }),
+                )}
+                searchPlaceholder="Buscar tipo..."
+                buttonClassName="min-h-[42px] px-2.5 text-xs"
+                ariaLabel="Categoría del nuevo dispositivo"
+              />
+              <input
+                required
+                value={ndIp}
+                onChange={(e) => setNdIp(e.target.value)}
+                placeholder="IP / Host (ej. 192.168.0.10) *"
+                className="min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-mono-ind text-white"
+              />
+              <input
+                value={ndPort}
+                onChange={(e) => setNdPort(e.target.value)}
+                placeholder="Puerto TCP opcional (ej. 80, 102, 4840)"
+                className="min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-mono-ind text-white"
+              />
+              <input
+                value={ndVendor}
+                onChange={(e) => setNdVendor(e.target.value)}
+                placeholder="Fabricante (ej. Siemens, Omron, Lenze)"
+                className="min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white"
+              />
+              <input
+                value={ndModel}
+                onChange={(e) => setNdModel(e.target.value)}
+                placeholder="Modelo / Referencia"
+                className="min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white"
+              />
+              <button
+                type="submit"
+                className="min-h-[42px] rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs uppercase tracking-wide"
+              >
+                Guardar dispositivo
+              </button>
+            </form>
+          )}
+
+          {/* Device List */}
+          {(() => {
+            const q = netSearch.trim().toLowerCase();
+            const filtered = netDevices.filter((d) => {
+              if (netStatusFilter !== 'ALL' && d.last_status !== netStatusFilter) return false;
+              if (netCatFilter !== 'ALL' && d.category !== netCatFilter) return false;
+              if (!q) return true;
+              return (
+                d.tag.toLowerCase().includes(q) ||
+                d.name.toLowerCase().includes(q) ||
+                d.ip_address.toLowerCase().includes(q) ||
+                d.vendor.toLowerCase().includes(q) ||
+                d.model.toLowerCase().includes(q)
+              );
+            });
+
+            if (netDevices.length === 0) {
+              return (
+                <div className="rounded-2xl border border-dashed border-slate-700 p-8 text-center text-sm text-slate-400 space-y-2">
+                  <div>No hay dispositivos de red registrados en este proyecto.</div>
+                  <div className="text-xs text-slate-500">
+                    Pulsa <b>Sincronizar del proyecto</b> para importar PLC, servos y variadores con IP, o <b>Añadir dispositivo</b> manualmente.
+                  </div>
+                </div>
+              );
+            }
+
+            if (filtered.length === 0) {
+              return (
+                <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 text-center text-xs text-slate-400">
+                  Ningún dispositivo coincide con los filtros actuales.
+                </div>
+              );
+            }
+
+            return (
+              <div className="space-y-2">
+                {filtered.map((d) => {
+                  const cat = (DEVICE_CATEGORY_LABELS[d.category] ? d.category : 'other') as DeviceCategory;
+                  const isBusy = netCheckingId === d.id;
+                  const statusCls =
+                    d.last_status === 'ONLINE'
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                      : d.last_status === 'DEGRADED'
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                        : d.last_status === 'OFFLINE'
+                          ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                          : 'bg-slate-800 text-slate-400 border-slate-700';
+                  const ledCls =
+                    d.last_status === 'ONLINE'
+                      ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                      : d.last_status === 'DEGRADED'
+                        ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
+                        : d.last_status === 'OFFLINE'
+                          ? 'bg-rose-500 shadow-[0_0_8px_#f43f5e]'
+                          : 'bg-slate-600';
+                  return (
+                    <div
+                      key={d.id}
+                      className={`rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3 ${
+                        d.last_status === 'OFFLINE'
+                          ? 'border-rose-500/50 bg-rose-950/15'
+                          : d.last_status === 'DEGRADED'
+                            ? 'border-amber-500/40 bg-amber-950/15'
+                            : 'border-slate-800 bg-slate-900'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
+                        <span className={`h-3.5 w-3.5 rounded-full shrink-0 mt-1 ${ledCls}`} />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono-ind font-extrabold text-sm text-white">{d.tag}</span>
+                            <span className={`rounded border px-2 py-0.5 text-[10px] font-bold uppercase ${DEVICE_CATEGORY_BADGE[cat]}`}>
+                              {DEVICE_CATEGORY_LABELS[cat]}
+                            </span>
+                            <span className="font-mono-ind text-xs font-semibold text-sky-300">
+                              {d.ip_address}
+                              {d.tcp_port ? `:${d.tcp_port}` : ''}
+                            </span>
+                            <span className={`rounded border px-2 py-0.5 text-[10px] font-extrabold uppercase ${statusCls}`}>
+                              {d.last_status === 'UNKNOWN' ? 'SIN PROBAR' : d.last_status}
+                            </span>
+                            {d.last_latency_ms !== null && (
+                              <span className="font-mono-ind text-[11px] font-bold text-slate-300">
+                                {d.last_latency_ms} ms
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400">
+                            <span className="text-slate-200">{d.name}</span>
+                            {(d.vendor || d.model) && (
+                              <span>· {[d.vendor, d.model].filter(Boolean).join(' ')}</span>
+                            )}
+                            {d.last_ping_ok !== null && (
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                  d.last_ping_ok ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'
+                                }`}
+                              >
+                                ICMP {d.last_ping_ok ? 'OK' : 'FAIL'}
+                              </span>
+                            )}
+                            {d.tcp_port && d.last_tcp_ok !== null && (
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                  d.last_tcp_ok ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'
+                                }`}
+                              >
+                                TCP:{d.tcp_port} {d.last_tcp_ok ? 'OK' : 'FAIL'}
+                              </span>
+                            )}
+                          </div>
+                          {d.last_error && (
+                            <div className="text-[11px] text-amber-300 font-medium">{d.last_error}</div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleCheckSingleDevice(d)}
+                          className="min-h-[36px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+                        >
+                          <RefreshCw className={`h-3.5 w-3.5 ${isBusy ? 'animate-spin' : ''}`} />
+                          Probar
+                        </button>
+                        {hasSchematics && (
+                          <button
+                            type="button"
+                            onClick={() => openSchematicViewer({ query: d.tag })}
+                            className="min-h-[36px] px-2.5 rounded-lg border border-slate-700 bg-slate-950 hover:bg-slate-800 text-amber-300 text-xs font-bold flex items-center gap-1"
+                            title="Buscar en esquema PDF"
+                          >
+                            <FileText className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">Esquema</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteDevice(d)}
+                          className="min-h-[36px] min-w-[36px] rounded-lg border border-slate-700 bg-slate-950 hover:bg-rose-500/20 hover:border-rose-500/40 text-slate-400 hover:text-rose-300 flex items-center justify-center"
+                          title="Eliminar dispositivo"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </div>
+      )}
 
       {/* ================== FIELDBUS: ASi & IO-Link ================== */}
       {tab === 'fieldbus' && fieldbus && (

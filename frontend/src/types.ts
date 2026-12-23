@@ -578,3 +578,51 @@ export interface UpdateStatus {
   message: string;
   checked_at: string | null;
 }
+
+export type DeviceCategory =
+  | 'plc'
+  | 'servo'
+  | 'vfd'
+  | 'gateway'
+  | 'iolink_master'
+  | 'io_module'
+  | 'conveylinx'
+  | 'hmi'
+  | 'switch'
+  | 'robot'
+  | 'other';
+
+export type DeviceConnStatus = 'UNKNOWN' | 'ONLINE' | 'DEGRADED' | 'OFFLINE';
+
+export interface NetworkDevice {
+  id: number;
+  project_id: number;
+  tag: string;
+  name: string;
+  category: DeviceCategory;
+  vendor: string;
+  model: string;
+  ip_address: string;
+  tcp_port: number | null;
+  source: string;
+  notes: string;
+  last_status: DeviceConnStatus;
+  last_latency_ms: number | null;
+  last_ping_ok: boolean | null;
+  last_tcp_ok: boolean | null;
+  last_error: string;
+  last_checked_at: string | null;
+}
+
+export interface NetworkDevicesSummary {
+  total: number;
+  online: number;
+  degraded: number;
+  offline: number;
+  unknown: number;
+}
+
+export interface NetworkDevicesResponse {
+  devices: NetworkDevice[];
+  summary: NetworkDevicesSummary;
+}

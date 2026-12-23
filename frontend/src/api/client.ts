@@ -4,6 +4,7 @@ import type {
   ChatteringReport,
   CheckStatus,
   ConnectionTestResult,
+  DeviceCategory,
   DriveAsset,
   DriveCategory,
   DriveFaultEntry,
@@ -18,6 +19,8 @@ import type {
   InterlockTreeItem,
   MockSimState,
   NCRestReport,
+  NetworkDevice,
+  NetworkDevicesResponse,
   NetworkInfo,
   Project,
   ProjectSummary,
@@ -531,4 +534,80 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode }),
     }),
+
+  // Network Device Connectivity Checker
+  listNetworkDevices: (projectId: number) =>
+    request<NetworkDevicesResponse>(`/api/projects/${projectId}/network/devices`),
+  createNetworkDevice: (
+    projectId: number,
+    payload: {
+      tag?: string;
+      name?: string;
+      category: DeviceCategory;
+      vendor?: string;
+      model?: string;
+      ip_address: string;
+      tcp_port?: number | null;
+      notes?: string;
+    },
+  ) =>
+    request<NetworkDevice>(`/api/projects/${projectId}/network/devices`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  updateNetworkDevice: (
+    projectId: number,
+    deviceId: number,
+    payload: Partial<{
+      tag: string;
+      name: string;
+      category: DeviceCategory;
+      vendor: string;
+      model: string;
+      ip_address: string;
+      tcp_port: number | null;
+      notes: string;
+    }>,
+  ) =>
+    request<NetworkDevice>(`/api/projects/${projectId}/network/devices/${deviceId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteNetworkDevice: (projectId: number, deviceId: number) =>
+    request<void>(`/api/projects/${projectId}/network/devices/${deviceId}`, {
+      method: 'DELETE',
+    }),
+  syncNetworkDevices: (projectId: number) =>
+    request<NetworkDevicesResponse & { added: number; total: number }>(
+      `/api/projects/${projectId}/network/sync`,
+      { method: 'POST' },
+    ),
+  checkNetworkDevices: (
+    projectId: number,
+    payload: { device_ids?: number[]; timeout_ms?: number; simulate?: boolean } = {},
+  ) =>
+    request<NetworkDevicesResponse & { elapsed_ms: number; checked_count: number }>(
+      `/api/projects/${projectId}/network/check`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      },
+    ),
+  checkSingleNetworkDevice: (
+    projectId: number,
+    deviceId: number,
+    opts: { timeout_ms?: number; simulate?: boolean } = {},
+  ) => {
+    const params = new URLSearchParams();
+    if (opts.timeout_ms) params.set('timeout_ms', String(opts.timeout_ms));
+    if (opts.simulate) params.set('simulate', 'true');
+    const qs = params.toString();
+    return request<NetworkDevice>(
+      `/api/projects/${projectId}/network/devices/${deviceId}/check${qs ? `?${qs}` : ''}`,
+      { method: 'POST' },
+    );
+  },
 };

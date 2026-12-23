@@ -214,3 +214,30 @@ class SchematicDocument(Base):
     bookmark_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     bookmarks_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class NetworkDevice(Base):
+    __tablename__ = "network_devices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    tag: Mapped[str] = mapped_column(String(120), default="", nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    category: Mapped[str] = mapped_column(String(32), default="other", nullable=False)
+    # plc|servo|vfd|gateway|iolink_master|io_module|conveylinx|hmi|switch|robot|other
+    vendor: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    model: Mapped[str] = mapped_column(String(160), default="", nullable=False)
+    ip_address: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    tcp_port: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source: Mapped[str] = mapped_column(String(32), default="manual", nullable=False)
+    # manual|resumen|plc_conn|drive|signal
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+    last_status: Mapped[str] = mapped_column(String(16), default="UNKNOWN", nullable=False)
+    # UNKNOWN|ONLINE|DEGRADED|OFFLINE
+    last_latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    last_ping_ok: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    last_tcp_ok: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    last_error: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
