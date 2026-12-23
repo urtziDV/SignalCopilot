@@ -154,6 +154,7 @@ interface LiveState {
   }) => void;
   applyValues: (values: Record<string, LiveReading>) => void;
   applyEdge: (edge: DIEdgeEvent) => void;
+  clearLastEdge: () => void;
   setLeases: (leases: WatchdogLease[]) => void;
   resetLive: () => void;
 }
@@ -228,6 +229,8 @@ export const useLiveStore = create<LiveState>((set) => ({
       lastEdge: edge,
       recentEdges: [edge, ...state.recentEdges].slice(0, 20),
     })),
+
+  clearLastEdge: () => set({ lastEdge: null }),
 
   setLeases: (leases) => set({ leases }),
 

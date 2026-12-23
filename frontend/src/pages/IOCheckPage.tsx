@@ -27,9 +27,14 @@ type SubTab = 'DI' | 'DO' | 'ANALOG';
 export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unknown>) => boolean }) {
   const { activeProjectId, signals, schematics, upsertLocalSignal } = useProjectStore();
   const hasSchematics = schematics.length > 0;
-  const { readings, lastEdge, analogHistory, leases, clientId, driverType, connectionMode } =
+  const { readings, lastEdge, clearLastEdge, analogHistory, leases, clientId, driverType, connectionMode } =
     useLiveStore();
   const { expectedDiId, setExpectedDiId, showToast, setMockDrawerOpen, openSchematicViewer } = useUiStore();
+
+  const selectExpectedDi = (id: number | null) => {
+    setExpectedDiId(id);
+    clearLastEdge();
+  };
 
   const [subTab, setSubTab] = useState<SubTab>('DI');
   const [busFilter, setBusFilter] = useState<'ALL' | BusType>('ALL');
@@ -322,7 +327,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             <ExpectedSignalPicker
               signals={diSignals}
               value={expectedDiId}
-              onChange={setExpectedDiId}
+              onChange={selectExpectedDi}
             />
             <button
               onClick={async () => {
@@ -391,17 +396,74 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                   : lastEdge?.edge === 'RISING'
                     ? 'border-emerald-400 bg-emerald-950/20'
                     : 'border-sky-500/70 bg-slate-900'
-                : 'border-slate-800 bg-slate-900/70'
+                : expectedSig
+                  ? 'border-sky-500/70 bg-sky-950/20'
+                  : 'border-slate-800 bg-slate-900/70'
             }`}
           >
             {!huntedSig || !lastEdge ? (
-              <div className="py-8 text-center space-y-2">
-                <Radar className="mx-auto h-12 w-12 text-slate-600 animate-pulse" />
-                <div className="text-lg font-bold text-slate-300">Esperando flanco en entradas digitales...</div>
-                <p className="text-sm text-slate-500">
-                  Activa un sensor en campo o usa el botón <b>Simulador</b> para inyectar un pulso DI.
-                </p>
-              </div>
+              expectedSig ? (
+                <div className="py-4 flex flex-wrap items-center justify-between gap-4">
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-md bg-sky-500/20 border border-sky-400/50 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-sky-300">
+                        <Radar className="h-3.5 w-3.5 animate-pulse" /> Esperando flanco en esta señal
+                      </span>
+                      <NormalStateBadge state={expectedSig.normal_state} />
+                      {expectedSig.is_safety && <SafetyBadge ioType={expectedSig.io_type} />}
+                      <BusBadge busType={expectedSig.bus_type} node={expectedSig.bus_node_address} />
+                      <StatusBadge status={expectedSig.check_status} />
+                    </div>
+                    <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                      {expectedSig.tag}{' '}
+                      <span className="font-mono-ind text-xl sm:text-2xl font-black text-amber-300">
+                        {expectedSig.address || '-'}
+                      </span>
+                    </div>
+                    <div className="text-sm text-slate-300">
+                      {expectedSig.description || 'Sin descripción'}
+                      <span className="ml-2 text-xs text-slate-400">
+                        · Actívala en campo; si conmuta otra distinta se alertará de posible cruce.
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {hasSchematics && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openSchematicViewer({
+                            query: expectedSig.tag,
+                            wireNumber: expectedSig.wire_number,
+                            busType: expectedSig.bus_type,
+                            busNode: expectedSig.bus_node_address,
+                          })
+                        }
+                        className="min-h-[38px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/30 text-amber-200 text-xs font-bold inline-flex items-center gap-1.5"
+                      >
+                        <FileText className="h-3.5 w-3.5" /> Esquema
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => selectExpectedDi(null)}
+                      className="min-h-[38px] px-3 rounded-lg border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold inline-flex items-center gap-1.5"
+                    >
+                      <X className="h-3.5 w-3.5" /> Volver a modo libre
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="py-8 text-center space-y-2">
+                  <Radar className="mx-auto h-12 w-12 text-slate-600 animate-pulse" />
+                  <div className="text-lg font-bold text-slate-300">
+                    Esperando flanco en entradas digitales (Modo libre)...
+                  </div>
+                  <p className="text-sm text-slate-500">
+                    Pulsa en cualquier señal de la lista inferior (o botón <b>Esperar</b>) para fijarla, o activa un sensor en campo.
+                  </p>
+                </div>
+              )
             ) : (
               <div className="space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -440,22 +502,33 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       <b className="text-slate-200">{huntedSig.channel || '-'}</b> · Hilo:{' '}
                       <b className="text-slate-200">{huntedSig.wire_number || '-'}</b>
                     </div>
-                    {hasSchematics && (
+                    <div className="mt-2 flex flex-wrap items-center sm:justify-end gap-2">
+                      {hasSchematics && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openSchematicViewer({
+                              query: huntedSig.tag,
+                              wireNumber: huntedSig.wire_number,
+                              busType: huntedSig.bus_type,
+                              busNode: huntedSig.bus_node_address,
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/30 text-amber-200 text-xs font-bold"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          Ver en esquema PDF
+                        </button>
+                      )}
                       <button
-                        onClick={() =>
-                          openSchematicViewer({
-                            query: huntedSig.tag,
-                            wireNumber: huntedSig.wire_number,
-                            busType: huntedSig.bus_type,
-                            busNode: huntedSig.bus_node_address,
-                          })
-                        }
-                        className="mt-2 inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/30 text-amber-200 text-xs font-bold"
+                        type="button"
+                        onClick={clearLastEdge}
+                        title="Ocultar último flanco capturado"
+                        className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold"
                       >
-                        <FileText className="h-3.5 w-3.5" />
-                        Ver en esquema PDF
+                        <X className="h-3.5 w-3.5" /> Limpiar
                       </button>
-                    )}
+                    </div>
                   </div>
                 </div>
 
@@ -513,34 +586,67 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             <div className="divide-y divide-slate-800">
               {filterList(diSignals).map((sig) => {
                 const live = readings[sig.id]?.bool_value ?? false;
+                const isExpected = expectedDiId === sig.id;
                 return (
                   <div
                     key={sig.id}
-                    className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-slate-800/40"
+                    className={`flex flex-wrap items-center gap-3 px-4 py-3 transition ${
+                      isExpected
+                        ? 'bg-sky-500/15 border-l-4 border-sky-400'
+                        : 'hover:bg-slate-800/40'
+                    }`}
                   >
-                    <div
-                      className={`h-4 w-4 shrink-0 rounded-full border ${
-                        live
-                          ? 'border-emerald-300 bg-emerald-400 shadow-[0_0_10px_#34d399]'
-                          : 'border-slate-600 bg-slate-800'
+                    <button
+                      type="button"
+                      onClick={() => selectExpectedDi(isExpected ? null : sig.id)}
+                      title={
+                        isExpected
+                          ? 'Dejar de esperar esta señal (volver a modo libre)'
+                          : 'Marcar como señal esperada en Signal Hunter'
+                      }
+                      className="flex flex-1 min-w-[180px] items-center gap-3 text-left cursor-pointer"
+                    >
+                      <div
+                        className={`h-4 w-4 shrink-0 rounded-full border ${
+                          live
+                            ? 'border-emerald-300 bg-emerald-400 shadow-[0_0_10px_#34d399]'
+                            : 'border-slate-600 bg-slate-800'
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-slate-100 text-sm">{sig.tag}</span>
+                          <span className="font-mono-ind text-xs text-sky-300">{sig.address}</span>
+                          <NormalStateBadge state={sig.normal_state} />
+                          {sig.is_safety && <SafetyBadge ioType={sig.io_type} />}
+                          <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
+                          {sig.crossed_with_tag && (
+                            <span className="text-[11px] font-bold text-amber-300">↔ {sig.crossed_with_tag}</span>
+                          )}
+                        </div>
+                        <div className="text-xs text-slate-400">
+                          {sig.description} · {[sig.cabinet, sig.module, sig.channel].filter(Boolean).join('/')}
+                          {sig.wire_number ? ` · Hilo ${sig.wire_number}` : ''}
+                        </div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => selectExpectedDi(isExpected ? null : sig.id)}
+                      className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 transition ${
+                        isExpected
+                          ? 'border-sky-400 bg-sky-500 text-slate-950'
+                          : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
                       }`}
-                    />
-                    <div className="min-w-[180px] flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-slate-100 text-sm">{sig.tag}</span>
-                        <span className="font-mono-ind text-xs text-sky-300">{sig.address}</span>
-                        <NormalStateBadge state={sig.normal_state} />
-                        {sig.is_safety && <SafetyBadge ioType={sig.io_type} />}
-                        <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
-                        {sig.crossed_with_tag && (
-                          <span className="text-[11px] font-bold text-amber-300">↔ {sig.crossed_with_tag}</span>
-                        )}
-                      </div>
-                      <div className="text-xs text-slate-400">
-                        {sig.description} · {[sig.cabinet, sig.module, sig.channel].filter(Boolean).join('/')}
-                        {sig.wire_number ? ` · Hilo ${sig.wire_number}` : ''}
-                      </div>
-                    </div>
+                      title={
+                        isExpected
+                          ? 'Señal fijada como esperada — clic para quitar'
+                          : 'Fijar esta señal como esperada en el detector de cruces'
+                      }
+                    >
+                      <Radar className="h-3.5 w-3.5" />
+                      {isExpected ? 'Esperando' : 'Esperar'}
+                    </button>
                     <StatusBadge status={sig.check_status} />
                     <div className="flex items-center gap-1.5">
                       <button
