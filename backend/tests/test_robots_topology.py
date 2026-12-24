@@ -496,6 +496,6 @@ def test_hardware_module_designation_persists_and_exports():
                 for m in rack["modules"]
                 if m["module_key"] == key
             )
-            assert mod3["designation"] == ""
+            assert mod3["designation"] == mod3["label"]
     finally:
         asyncio.run(registry.shutdown_all())
