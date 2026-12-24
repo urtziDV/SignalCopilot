@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
+import { useShowSimulatorControls } from '../utils/simulatorAccess';
 import type { LayoutNode } from '../types';
 
 type KindFilter = 'all' | 'DI' | 'DO' | 'ANALOG' | 'ELEMENTS' | 'DRIVES' | 'ROBOTS';
@@ -115,6 +116,7 @@ export function LayoutPage() {
   const { activeProjectId } = useProjectStore();
   const readings = useLiveStore((s) => s.readings);
   const canSimulate = useLiveStore((s) => s.canSimulate);
+  const showSimulatorControls = useShowSimulatorControls();
   const {
     showToast,
     setActiveTab,
@@ -312,7 +314,7 @@ export function LayoutPage() {
                   <Power className="h-3.5 w-3.5" /> Pulso 1 s
                 </button>
               )}
-              {node.io_type === 'DI' && canSimulate && (
+              {node.io_type === 'DI' && canSimulate && showSimulatorControls && (
                 <button
                   type="button"
                   onClick={async () => {

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { useUiStore } from '../../store/stores';
+import { useShowSimulatorControls } from '../../utils/simulatorAccess';
 import type {
   DeviceCategory,
   EthercatScanResponse,
@@ -150,6 +151,7 @@ function subnetFromIp(ip: string): string {
 
 export function NetworkScannerPanel({ projectId, onDeviceAdded }: NetworkScannerPanelProps) {
   const { showToast, selectedSourceIp } = useUiStore();
+  const showSimulatorControls = useShowSimulatorControls();
 
   const [mode, setMode] = useState<ScannerMode>('ip');
   const [caps, setCaps] = useState<NetworkCapabilities | null>(null);
@@ -513,15 +515,17 @@ export function NetworkScannerPanel({ projectId, onDeviceAdded }: NetworkScanner
                 {caps.npcap_available ? 'Npcap OK' : 'Npcap no detectado'}
               </span>
             )}
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 cursor-pointer px-1">
-              <input
-                type="checkbox"
-                checked={simulate}
-                onChange={(e) => setSimulate(e.target.checked)}
-                className="h-4 w-4 accent-amber-500"
-              />
-              Simular
-            </label>
+            {showSimulatorControls && (
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 cursor-pointer px-1">
+                <input
+                  type="checkbox"
+                  checked={simulate}
+                  onChange={(e) => setSimulate(e.target.checked)}
+                  className="h-4 w-4 accent-amber-500"
+                />
+                Simular
+              </label>
+            )}
           </div>
         </div>
       </div>
@@ -530,8 +534,13 @@ export function NetworkScannerPanel({ projectId, onDeviceAdded }: NetworkScanner
         <div className="rounded-xl border border-sky-500/35 bg-sky-500/10 px-3.5 py-2.5 text-xs text-slate-200 flex items-start gap-2.5">
           <Info className="h-4 w-4 text-sky-400 shrink-0 mt-0.5" />
           <div>
-            <b>Uso real en planta (Layer-2):</b> para escaneos reales de <b>PROFINET DCP</b> y <b>EtherCAT</b>, desactiva la casilla{' '}
-            <b>Simular</b>, selecciona la <b>tarjeta Ethernet</b> conectada a la red de máquina y asegúrate de ejecutar{' '}
+            <b>Uso real en planta (Layer-2):</b> para escaneos reales de <b>PROFINET DCP</b> y <b>EtherCAT</b>,{' '}
+            {showSimulatorControls && (
+              <>
+                desactiva la casilla <b>Simular</b>,{' '}
+              </>
+            )}
+            selecciona la <b>tarjeta Ethernet</b> conectada a la red de máquina y asegúrate de ejecutar{' '}
             <b>SignalCopilot</b> con permisos suficientes para abrir la interfaz en <b>Npcap</b> (normalmente como{' '}
             <b>Administrador</b> en Windows si Npcap está en modo <i>Admin-only</i>).
           </div>

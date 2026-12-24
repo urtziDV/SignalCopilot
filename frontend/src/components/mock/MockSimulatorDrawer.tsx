@@ -14,11 +14,13 @@ import { api } from '../../api/client';
 import { useLiveStore, useProjectStore, useUiStore } from '../../store/stores';
 import type { MockSimState } from '../../types';
 import { SearchableSelect } from '../common/SearchableSelect';
+import { useShowSimulatorControls } from '../../utils/simulatorAccess';
 
 export function MockSimulatorDrawer() {
   const { activeProjectId, signals } = useProjectStore();
   const { readings, driverType, connectionMode } = useLiveStore();
   const { mockDrawerOpen, setMockDrawerOpen, showToast } = useUiStore();
+  const showSimulatorControls = useShowSimulatorControls();
 
   const [simState, setSimState] = useState<MockSimState | null>(null);
   const [activating, setActivating] = useState(false);
@@ -74,7 +76,7 @@ export function MockSimulatorDrawer() {
     }
   }, [diSignals.length]);
 
-  if (!mockDrawerOpen || !activeProjectId) return null;
+  if (!mockDrawerOpen || !activeProjectId || !showSimulatorControls) return null;
 
   const handleActivateSimulator = async () => {
     setActivating(true);

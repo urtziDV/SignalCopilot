@@ -45,6 +45,7 @@ import { RobotsPanel } from '../components/robots/RobotsPanel';
 import { MotorCheckPanel } from '../components/drives/MotorCheckPanel';
 import { DrivesPage } from './DrivesPage';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
+import { useShowSimulatorControls } from '../utils/simulatorAccess';
 import type {
   ActuatorItem,
   ChatteringReport,
@@ -155,6 +156,7 @@ const DEVICE_CATEGORY_BADGE: Record<DeviceCategory, string> = {
 export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection }) {
   const { t } = useI18n();
   const { activeProjectId, signals, schematics } = useProjectStore();
+  const showSimulatorControls = useShowSimulatorControls();
   const { driverType } = useLiveStore();
   const hasSchematics = schematics.length > 0;
   const {
@@ -877,12 +879,14 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
           <h1 className="text-2xl font-extrabold tracking-tight text-white">{sectionHeader.title}</h1>
           <p className="text-sm text-slate-400">{sectionHeader.desc}</p>
         </div>
-        <button
-          onClick={() => setMockDrawerOpen(true)}
-          className="min-h-[42px] px-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-bold hover:bg-amber-500/20"
-        >
-          Abrir Simulador (Inyectar fallos)
-        </button>
+        {showSimulatorControls && (
+          <button
+            onClick={() => setMockDrawerOpen(true)}
+            className="min-h-[42px] px-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-bold hover:bg-amber-500/20"
+          >
+            Abrir Simulador (Inyectar fallos)
+          </button>
+        )}
       </div>
 
       {/* Section Sub-Tabs */}
@@ -1276,7 +1280,7 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
                             <FileText className="h-3.5 w-3.5" /> Ver en esquema PDF
                           </button>
                         )}
-                        {driverType === 'mock' && (
+                        {driverType === 'mock' && showSimulatorControls && (
                           <button
                             type="button"
                             disabled={hwFaultBusy}
@@ -1506,15 +1510,17 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
               >
                 <Plus className="h-4 w-4" /> Añadir dispositivo
               </button>
-              <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer px-2">
-                <input
-                  type="checkbox"
-                  checked={netSimulate}
-                  onChange={(e) => setNetSimulate(e.target.checked)}
-                  className="h-4 w-4 accent-amber-500"
-                />
-                Simular red
-              </label>
+              {showSimulatorControls && (
+                <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer px-2">
+                  <input
+                    type="checkbox"
+                    checked={netSimulate}
+                    onChange={(e) => setNetSimulate(e.target.checked)}
+                    className="h-4 w-4 accent-amber-500"
+                  />
+                  Simular red
+                </label>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

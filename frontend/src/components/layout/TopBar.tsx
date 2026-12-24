@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { type AppTab, useLiveStore, useProjectStore, useUiStore } from '../../store/stores';
+import { useShowSimulatorControls } from '../../utils/simulatorAccess';
 import type { NetworkAdapter, UpdateStatus } from '../../types';
 import { sound } from '../../utils/sound';
 import { UpdateModal } from '../common/UpdateModal';
@@ -46,6 +47,7 @@ const NAV_ITEMS: Array<{ id: AppTab; labelKey: string; icon: typeof FolderKanban
 export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) => boolean }) {
   const { language, t } = useI18n();
   const { projects, activeProjectId, setActiveProject } = useProjectStore();
+  const showSimulatorControls = useShowSimulatorControls();
   const { connected, canSimulate, leases, peers, clientId, driverType, plcConnected, plcError, connectionMode } =
     useLiveStore();
   const [connMenuOpen, setConnMenuOpen] = useState(false);
@@ -317,15 +319,17 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
                 Conectar al PLC real
               </button>
 
-              <button
-                type="button"
-                disabled={connBusy}
-                onClick={() => handleModeSwitch('simulator')}
-                className="w-full min-h-[38px] px-3 rounded-lg flex items-center gap-2 text-xs font-bold text-amber-300 hover:bg-amber-500/15 border border-amber-500/30 disabled:opacity-40"
-              >
-                <Sliders className="h-4 w-4" />
-                Usar Simulador interno
-              </button>
+              {showSimulatorControls && (
+                <button
+                  type="button"
+                  disabled={connBusy}
+                  onClick={() => handleModeSwitch('simulator')}
+                  className="w-full min-h-[38px] px-3 rounded-lg flex items-center gap-2 text-xs font-bold text-amber-300 hover:bg-amber-500/15 border border-amber-500/30 disabled:opacity-40"
+                >
+                  <Sliders className="h-4 w-4" />
+                  Usar Simulador interno
+                </button>
+              )}
 
               <button
                 type="button"
@@ -545,7 +549,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
           <span className="hidden xl:inline">{t('top.qrMobile')}</span>
         </button>
 
-        {canSimulate && activeProjectId && (
+        {canSimulate && activeProjectId && showSimulatorControls && (
           <button
             onClick={() => setMockDrawerOpen(!mockDrawerOpen)}
             className={`hidden sm:flex min-h-[44px] px-3 items-center gap-1.5 rounded-lg border text-sm font-bold transition ${

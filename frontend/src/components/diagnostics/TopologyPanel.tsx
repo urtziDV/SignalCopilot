@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, GitBranch, Info, RefreshCw, Save, ShieldAlert, Wifi } from 'lucide-react';
 import { api } from '../../api/client';
 import { useProjectStore, useUiStore } from '../../store/stores';
+import { useShowSimulatorControls } from '../../utils/simulatorAccess';
 import { useI18n } from '../../i18n';
 import type {
   NetworkDiagnosticIssue,
@@ -161,6 +162,7 @@ export function TopologyPanel() {
   const { t } = useI18n();
   const { activeProjectId } = useProjectStore();
   const { showToast, selectedSourceIp } = useUiStore();
+  const showSimulatorControls = useShowSimulatorControls();
   const [community, setCommunity] = useState('public');
   const [snmpVersion, setSnmpVersion] = useState('2c');
   const [snmpUser, setSnmpUser] = useState('');
@@ -341,10 +343,12 @@ export function TopologyPanel() {
             placeholder="IPs SNMP de switches (coma o espacio)"
             className="min-h-[40px] flex-1 min-w-[240px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-mono-ind text-white"
           />
-          <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
-            <input type="checkbox" checked={simulate} onChange={(e) => setSimulate(e.target.checked)} className="h-4 w-4 accent-amber-500" />
-            Simular
-          </label>
+          {showSimulatorControls && (
+            <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+              <input type="checkbox" checked={simulate} onChange={(e) => setSimulate(e.target.checked)} className="h-4 w-4 accent-amber-500" />
+              Simular
+            </label>
+          )}
           <button
             type="button"
             onClick={() => void scan()}

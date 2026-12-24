@@ -30,6 +30,7 @@ import { ExpectedSignalPicker } from '../components/common/ExpectedSignalPicker'
 import { SearchableSelect } from '../components/common/SearchableSelect';
 import { BusBadge, NormalStateBadge, SafetyBadge, StatusBadge } from '../components/common/StatusBadge';
 import { PhotoEvidenceModal } from '../components/common/PhotoEvidenceModal';
+import { useShowSimulatorControls } from '../utils/simulatorAccess';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
 import type { BusType, ChatteringReport, CheckStatus, NCRestReport, Signal } from '../types';
 import { sound } from '../utils/sound';
@@ -162,6 +163,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
   const { readings, lastEdge, clearLastEdge, analogHistory, leases, peers, clientId, driverType, connectionMode } =
     useLiveStore();
   const { expectedDiId, setExpectedDiId, showToast, setMockDrawerOpen, openSchematicViewer, technicianName } = useUiStore();
+  const showSimulatorControls = useShowSimulatorControls();
 
   const selectExpectedDi = (id: number | null) => {
     setExpectedDiId(id);
@@ -843,32 +845,34 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
               <Layers className="h-3.5 w-3.5" />
               Agrupar por zona
             </button>
-            <button
-              onClick={async () => {
-                if (driverType !== 'mock' || connectionMode === 'disconnected') {
-                  try {
-                    const res = await api.setConnectionMode(activeProjectId, 'simulator');
-                    useLiveStore.getState().applyDriverStatus({
-                      driver_type: res.driver_type,
-                      plc_connected: res.plc_connected,
-                      plc_error: res.plc_error,
-                      can_simulate: res.can_simulate,
-                      connection_mode: res.mode,
-                    });
-                    showToast(
-                      'Simulador interno activado (tu configuración PLC se mantiene guardada)',
-                      'info',
-                    );
-                  } catch (e) {
-                    showToast(`Error activando simulador: ${(e as Error).message}`, 'error');
+            {showSimulatorControls && (
+              <button
+                onClick={async () => {
+                  if (driverType !== 'mock' || connectionMode === 'disconnected') {
+                    try {
+                      const res = await api.setConnectionMode(activeProjectId, 'simulator');
+                      useLiveStore.getState().applyDriverStatus({
+                        driver_type: res.driver_type,
+                        plc_connected: res.plc_connected,
+                        plc_error: res.plc_error,
+                        can_simulate: res.can_simulate,
+                        connection_mode: res.mode,
+                      });
+                      showToast(
+                        'Simulador interno activado (tu configuración PLC se mantiene guardada)',
+                        'info',
+                      );
+                    } catch (e) {
+                      showToast(`Error activando simulador: ${(e as Error).message}`, 'error');
+                    }
                   }
-                }
-                setMockDrawerOpen(true);
-              }}
-              className="min-h-[42px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-bold hover:bg-amber-500/20"
-            >
-              Abrir Simulador
-            </button>
+                  setMockDrawerOpen(true);
+                }}
+                className="min-h-[42px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-bold hover:bg-amber-500/20"
+              >
+                Abrir Simulador
+              </button>
+            )}
           </div>
 
           {/* Cross-wire Alert Banner */}
