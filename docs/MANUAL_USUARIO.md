@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.7
+> **Versión de referencia:** 0.8.8
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -507,9 +507,9 @@ La pestaña **Ayuda 3D** es una guía visual para quien empieza: explica criteri
 ### 16.1. Barreras y resguardos
 
 - Mueve la altura del hueco inferior con el deslizador y cambia la referencia entre **Suelo** y **Rodillos**.
-- La escena muestra una **barrera a cada lado del conveyor**, el hueco inferior y una **cota dinámica** que se mueve con el deslizador; se pone en verde cuando el hueco es de **200 mm o menos** y en rojo si queda más alto. La acotación indica el punto de referencia (suelo/rodillos) y el borde inferior del resguardo.
-- **Regla práctica:** el hueco inferior de cada barrera lateral no debe superar **200 mm** desde el suelo o desde los rodillos. Si queda más alto, no cumple y una persona podría acceder por debajo.
-- Prueba los botones `0`, `200` y `300 mm` para ver la diferencia.
+- La escena muestra una **barrera a cada lado del conveyor**, el hueco inferior y una **cota dinámica** que se mueve con el deslizador; se pone en verde cuando el hueco está entre **165 y 200 mm** y en rojo si queda por debajo o por encima. La acotación indica el punto de referencia (suelo/rodillos) y el borde inferior del resguardo.
+- **Regla práctica:** el hueco inferior de cada barrera lateral debe quedar entre **165 y 200 mm** desde el suelo o desde los rodillos. Por debajo de 165 mm, el pallet vacío (130–165 mm) puede cortar o golpear la barrera; por encima de 200 mm queda un acceso inseguro.
+- Prueba los botones `150`, `200` y `300 mm` para ver la diferencia.
 
 ### 16.2. Fotocélulas de muting
 

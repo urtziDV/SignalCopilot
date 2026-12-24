@@ -23,10 +23,12 @@ const FLOOR_H = 800;
 const CONVEYOR_TOP = 150;
 const PALLET_TOP = 280;
 const LOAD_TOP = 600;
+const BARRIER_MIN_GAP = 165;
+const BARRIER_MAX_GAP = 200;
 const DEFAULT_VIEW: View = { yaw: -0.65, pitch: 0.9, zoom: 0.95 };
 
 const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
-  { id: 'barriers', label: 'Barreras y resguardos', subtitle: 'Hueco inferior de 200 mm' },
+  { id: 'barriers', label: 'Barreras y resguardos', subtitle: 'Hueco válido: 165–200 mm' },
   { id: 'muting', label: 'Fotocélulas de muting', subtitle: 'Haces cruzados + espejos · detectar la carga' },
   { id: 'mirror', label: 'Fotocélula con espejo', subtitle: 'Montaje en diagonal para pallets' },
 ];
@@ -417,7 +419,8 @@ export function HelpPage() {
     if (topic === 'barriers') {
       const referenceZ = barrierRef === 'rollers' ? CONVEYOR_TOP : 0;
       const barrierZ = Math.min(900, referenceZ + barrierHeight);
-      const ok = barrierHeight <= 200;
+      const tooLow = barrierHeight < BARRIER_MIN_GAP;
+      const ok = !tooLow && barrierHeight <= BARRIER_MAX_GAP;
       const color = ok ? '#34d399' : '#fb7185';
       // Un resguardo lateral a cada lado del conveyor, no uno cruzado delante.
       drawSideBarriers(ctx, project, {
@@ -433,7 +436,14 @@ export function HelpPage() {
       drawCanvasLabel(ctx, lowPoint.x - 12, lowPoint.y, barrierRef === 'rollers' ? 'RODILLOS' : 'SUELO', '#94a3b8', { align: 'right', size: 9 });
       drawCanvasLabel(ctx, highPoint.x - 12, highPoint.y, 'BORDE INFERIOR', '#94a3b8', { align: 'right', size: 9 });
       const panelLabel = project(600, 168, Math.min(870, barrierZ + 75));
-      drawCanvasLabel(ctx, panelLabel.x, panelLabel.y, ok ? 'BARRERAS LATERALES CORRECTAS' : 'HUECO EXCESIVO', ok ? '#a7f3d0' : '#fecdd3', { align: 'center', size: 11, weight: 800 });
+      drawCanvasLabel(
+        ctx,
+        panelLabel.x,
+        panelLabel.y,
+        tooLow ? 'PALLET VACÍO CORTA LA BARRERA' : ok ? 'BARRERAS LATERALES CORRECTAS' : 'HUECO EXCESIVO',
+        ok ? '#a7f3d0' : '#fecdd3',
+        { align: 'center', size: 11, weight: 800 },
+      );
     }
 
     if (topic === 'muting') {
@@ -521,7 +531,8 @@ export function HelpPage() {
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   };
 
-  const barrierOk = barrierHeight <= 200;
+  const barrierLow = barrierHeight < BARRIER_MIN_GAP;
+  const barrierOk = !barrierLow && barrierHeight <= BARRIER_MAX_GAP;
   const mutingLow = mutingHeight <= PALLET_TOP;
   const mutingHigh = mutingHeight > LOAD_TOP;
   const mutingOk = !mutingLow && !mutingHigh;
@@ -685,9 +696,12 @@ export function HelpPage() {
                   className="w-full accent-amber-400"
                 />
                 <div className="flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => setBarrierHeight(0)} className="min-h-[32px] rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-[10px] font-bold text-slate-300 hover:bg-slate-800">0 mm</button>
+                  <button type="button" onClick={() => setBarrierHeight(150)} className="min-h-[32px] rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 text-[10px] font-bold text-rose-300 hover:bg-rose-500/20">150 mm</button>
                   <button type="button" onClick={() => setBarrierHeight(200)} className="min-h-[32px] rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20">200 mm</button>
                   <button type="button" onClick={() => setBarrierHeight(300)} className="min-h-[32px] rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 text-[10px] font-bold text-rose-300 hover:bg-rose-500/20">300 mm</button>
+                </div>
+                <div className="text-[10px] leading-snug text-slate-500">
+                  Válido: <b className="text-slate-300">165–200 mm</b>. Pallet vacío: 130–165 mm.
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Referencia</span>
@@ -703,14 +717,16 @@ export function HelpPage() {
                   {barrierOk ? `Correcto: hueco de ${barrierHeight} mm` : `No cumple: hueco de ${barrierHeight} mm`}
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed opacity-90">
-                  {barrierOk
-                    ? 'Las barreras laterales no dejan un hueco mayor de 200 mm. Comprueba ambas y también los extremos.'
-                    : 'El hueco inferior supera los 200 mm. Una persona podría acceder por debajo y la barrera no protege.'}
+                  {barrierLow
+                    ? 'Hueco inferior a 165 mm: el pallet vacío (130–165 mm) puede cortar o golpear la barrera.'
+                    : barrierOk
+                      ? 'Las barreras laterales dejan un hueco válido entre 165 y 200 mm. Comprueba ambas y también los extremos.'
+                      : 'El hueco inferior supera los 200 mm. Una persona podría acceder por debajo y la barrera no protege.'}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cómo comprobarlo</div>
-                Mide con cinta desde el suelo o desde la generatriz superior del rodillo hasta el borde inferior de cada barrera lateral. La referencia habitual es <b className="text-slate-200">200 mm</b>; si queda más alto, no cumple.
+                Mide con cinta desde el suelo o desde la generatriz superior del rodillo hasta el borde inferior de cada barrera lateral. El hueco debe quedar entre <b className="text-slate-200">165 y 200 mm</b>: por debajo de 165 mm el pallet vacío (130–165 mm) golpea la barrera; por encima de 200 mm queda un acceso inseguro.
               </div>
             </>
           )}
