@@ -11,6 +11,7 @@ import type {
   DeviceCategory,
   DriveAsset,
   DriveDetectionResponse,
+  PlcIn2ValuesResponse,
   DriveCategory,
   DriveFaultEntry,
   DrivePlaybook,
@@ -362,6 +363,16 @@ export const api = {
   browseOpcUa: (projectId: number, nodeId = 'i=85', simulate = false) =>
     request<OpcUaBrowseResponse>(
       `/api/projects/${projectId}/opcua/browse?node_id=${encodeURIComponent(nodeId)}&simulate=${simulate ? 'true' : 'false'}`,
+    ),
+  browsePlcDb: (projectId: number, nodeId = 'ns=3;s="PLC"', simulate = false) =>
+    request<OpcUaBrowseResponse>(
+      `/api/projects/${projectId}/opcua/browse?node_id=${encodeURIComponent(nodeId)}&simulate=${simulate ? 'true' : 'false'}&allow_shadow=true`,
+    ),
+
+  // PLC.IN2 viewer
+  getPlcIn2Values: (projectId: number, start = 1, end = 248) =>
+    request<PlcIn2ValuesResponse>(
+      `/api/projects/${projectId}/plc-in2/values?start=${start}&end=${end}`,
     ),
 
   // Phase 2: Connection test & reconnect

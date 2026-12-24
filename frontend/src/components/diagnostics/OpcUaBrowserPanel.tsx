@@ -18,11 +18,14 @@ interface Crumb {
   label: string;
 }
 
-export function OpcUaBrowserPanel() {
+export function OpcUaBrowserPanel({ dbMode = false }: { dbMode?: boolean } = {}) {
   const { activeProjectId } = useProjectStore();
   const { showToast } = useUiStore();
 
-  const [crumbs, setCrumbs] = useState<Crumb[]>([{ nodeId: 'i=85', label: 'Objects' }]);
+  const defaultRoot: Crumb = dbMode
+    ? { nodeId: 'ns=3;s="PLC"', label: 'DB.PLC' }
+    : { nodeId: 'i=85', label: 'Objects' };
+  const [crumbs, setCrumbs] = useState<Crumb[]>([defaultRoot]);
   const [nodes, setNodes] = useState<OpcUaBrowseNode[]>([]);
   const [simulated, setSimulated] = useState(true);
   const [forceSim, setForceSim] = useState(false);
@@ -36,10 +39,13 @@ export function OpcUaBrowserPanel() {
     if (!activeProjectId) return;
     setLoading(true);
     try {
-      const res = await api.browseOpcUa(activeProjectId, nodeId, simFlag);
+      const res = dbMode
+        ? await api.browsePlcDb(activeProjectId, nodeId, false)
+        : await api.browseOpcUa(activeProjectId, nodeId, simFlag);
       setNodes(res.nodes);
       setSimulated(res.simulated);
     } catch (e) {
+      setNodes([]);
       showToast(`Error navegando OPC UA: ${(e as Error).message}`, 'error');
     } finally {
       setLoading(false);
@@ -48,9 +54,18 @@ export function OpcUaBrowserPanel() {
 
   useEffect(() => {
     if (!activeProjectId) return;
-    setCrumbs([{ nodeId: 'i=85', label: 'Objects' }]);
-    loadNode('i=85', forceSim);
-  }, [activeProjectId, forceSim]);
+    const root: Crumb = dbMode
+      ? { nodeId: 'ns=3;s="PLC"', label: 'DB.PLC' }
+      : { nodeId: 'i=85', label: 'Objects' };
+    setCrumbs([root]);
+    loadNode(root.nodeId, forceSim);
+  }, [activeProjectId, forceSim, dbMode]);
+
+  const jumpToDbRoot = (nodeId: string, label: string) => {
+    setCrumbs([{ nodeId, label }]);
+    setSearch('');
+    loadNode(nodeId, false);
+  };
 
   const enterFolder = (n: OpcUaBrowseNode) => {
     if (!n.has_children) return;
@@ -118,31 +133,45 @@ export function OpcUaBrowserPanel() {
           <div>
             <div className="text-sm font-extrabold text-white flex items-center gap-2">
               <Database className="h-4 w-4 text-sky-400" />
-              Explorador de Nodos OPC UA (UaExpert ligero)
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
-                  simulated
-                    ? 'border border-amber-500/40 bg-amber-500/15 text-amber-300'
-                    : 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                }`}
-              >
-                {simulated ? 'Árbol virtual del proyecto' : 'OPC UA en vivo'}
-              </span>
+              {dbMode ? 'Visor de estructura DB.PLC / DB.SISTEMA / DB.PROYECTO' : 'Explorador de Nodos OPC UA (UaExpert ligero)'}
+              {!dbMode && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                    simulated
+                      ? 'border border-amber-500/40 bg-amber-500/15 text-amber-300'
+                      : 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                  }`}
+                >
+                  {simulated ? 'Árbol virtual del proyecto' : 'OPC UA en vivo'}
+                </span>
+              )}
             </div>
             <div className="text-xs text-slate-400">
-              Navega carpetas y variables del PLC (<span className="font-mono-ind">ns=3;s=&quot;PLC&quot;.&quot;IN&quot;</span>), copia el <span className="font-mono-ind">NodeId</span> exacto y añádelo en un clic a la <b>Watchtable</b>.
+              {dbMode ? (
+                <>
+                  Navega las estructuras y lee sus valores en vivo por OPC UA. Usa las pestañas para entrar directamente en
+                  <b> PLC</b>, <b>SISTEMA</b> o <b>PROYECTO</b>; si el driver principal es S7 se abre una conexión OPC UA
+                  independiente al PLC.
+                </>
+              ) : (
+                <>
+                  Navega carpetas y variables del PLC (<span className="font-mono-ind">ns=3;s=&quot;PLC&quot;.&quot;IN&quot;</span>), copia el <span className="font-mono-ind">NodeId</span> exacto y añádelo en un clic a la <b>Watchtable</b>.
+                </>
+              )}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 cursor-pointer px-1">
-              <input
-                type="checkbox"
-                checked={forceSim}
-                onChange={(e) => setForceSim(e.target.checked)}
-                className="h-4 w-4 accent-amber-500"
-              />
-              Modo virtual
-            </label>
+            {!dbMode && (
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 cursor-pointer px-1">
+                <input
+                  type="checkbox"
+                  checked={forceSim}
+                  onChange={(e) => setForceSim(e.target.checked)}
+                  className="h-4 w-4 accent-amber-500"
+                />
+                Modo virtual
+              </label>
+            )}
             <button
               type="button"
               onClick={() => loadNode(currentNodeId, forceSim)}
@@ -153,6 +182,30 @@ export function OpcUaBrowserPanel() {
             </button>
           </div>
         </div>
+
+        {dbMode && (
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { nodeId: 'ns=3;s="PLC"', label: 'DB.PLC' },
+              { nodeId: 'ns=3;s="SISTEMA"', label: 'DB.SISTEMA' },
+              { nodeId: 'ns=3;s="PROYECTO"', label: 'DB.PROYECTO' },
+              { nodeId: 'i=85', label: 'Objects' },
+            ].map((root) => (
+              <button
+                key={root.nodeId}
+                type="button"
+                onClick={() => jumpToDbRoot(root.nodeId, root.label)}
+                className={`min-h-[34px] px-3 rounded-lg border text-xs font-bold transition ${
+                  currentNodeId === root.nodeId
+                    ? 'border-amber-400 bg-amber-500/15 text-amber-200'
+                    : 'border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                {root.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Breadcrumb + Search */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">

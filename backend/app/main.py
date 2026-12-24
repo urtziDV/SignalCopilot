@@ -15,6 +15,7 @@ from app.api import (
     routes_mock,
     routes_network,
     routes_opcua,
+    routes_plc_in2,
     routes_projects,
     routes_reports,
     routes_robots,
@@ -43,8 +44,10 @@ async def lifespan(_app: FastAPI):
         if update_task and not update_task.done():
             update_task.cancel()
         try:
+            from app.services.opcua_access import close_all_opcua_clients
             from app.services.robot_reader import close_all_robot_sessions
 
+            await close_all_opcua_clients()
             await close_all_robot_sessions()
         except Exception:
             pass
@@ -81,6 +84,7 @@ app.include_router(routes_io_control.router)
 app.include_router(routes_mock.router)
 app.include_router(routes_network.router)
 app.include_router(routes_opcua.router)
+app.include_router(routes_plc_in2.router)
 app.include_router(routes_diagnostics.router)
 app.include_router(routes_drives.router)
 app.include_router(routes_audit.router)

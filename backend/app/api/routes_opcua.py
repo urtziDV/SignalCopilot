@@ -8,6 +8,7 @@ from app.db.database import get_db
 from app.db.models import Actuator, DriveAsset, Project, Signal
 from app.drivers.opcua_driver import OpcUaDriver, build_opcua_node_id, to_node_id
 from app.drivers.registry import registry
+from app.services.opcua_access import get_opcua_client
 from app.services.plc_refs import infer_signal_plc_ref
 
 router = APIRouter(prefix="/api/projects/{project_id}/opcua", tags=["opcua"])
@@ -148,61 +149,76 @@ def _build_virtual_tree(
     return {"node_id": root_id, "simulated": True, "nodes": []}
 
 
+async def _browse_live_nodes(client: Any, node_id: str, limit: int = 200) -> list[dict[str, Any]]:
+    target_id = (node_id or "i=85").strip()
+    parent = client.get_node(to_node_id(target_id))
+    children = await parent.get_children()
+    nodes: list[dict[str, Any]] = []
+    for ch in children[:limit]:
+        try:
+            bname = await ch.read_browse_name()
+            dname = await ch.read_display_name()
+            nclass = await ch.read_node_class()
+            nid_str = ch.nodeid.to_string()
+            is_var = str(nclass).endswith("Variable")
+            val: Any = None
+            dtype = "Folder"
+            has_children = not is_var
+            if is_var:
+                try:
+                    raw_val = await ch.read_value()
+                    val = raw_val if isinstance(raw_val, (bool, int, float, str)) else str(raw_val)
+                except Exception:
+                    val = None
+                try:
+                    dt = await ch.read_data_type_as_variant_type()
+                    dtype = str(dt).split(".")[-1]
+                except Exception:
+                    dtype = "Variant"
+            nodes.append(
+                {
+                    "node_id": nid_str,
+                    "browse_name": bname.Name if bname else nid_str,
+                    "display_name": dname.Text if dname and dname.Text else (bname.Name if bname else nid_str),
+                    "node_class": "Variable" if is_var else "Object",
+                    "data_type": dtype,
+                    "has_children": has_children,
+                    "value": val,
+                }
+            )
+        except Exception:
+            continue
+    return nodes
+
+
 @router.get("/browse")
 async def browse_opcua_nodes(
     project_id: int,
     node_id: str = Query(default="i=85"),
     simulate: bool = Query(default=False),
+    allow_shadow: bool = Query(default=False),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     await _ensure_project(db, project_id)
     rt = await registry.ensure_runtime(project_id, db)
+    target_id = (node_id or "i=85").strip()
 
-    # Real live OPC UA browse when connected to an OpcUaDriver
-    if not simulate and isinstance(rt.driver, OpcUaDriver) and rt.driver.is_connected() and rt.driver._client is not None:
-        client = rt.driver._client
-        target_id = (node_id or "i=85").strip()
-        try:
-            parent = client.get_node(to_node_id(target_id))
-            children = await parent.get_children()
-            nodes: list[dict[str, Any]] = []
-            for ch in children[:200]:
-                try:
-                    bname = await ch.read_browse_name()
-                    dname = await ch.read_display_name()
-                    nclass = await ch.read_node_class()
-                    nid_str = ch.nodeid.to_string()
-                    is_var = str(nclass).endswith("Variable")
-                    val: Any = None
-                    dtype = "Folder"
-                    has_children = not is_var
-                    if is_var:
-                        try:
-                            raw_val = await ch.read_value()
-                            val = raw_val if isinstance(raw_val, (bool, int, float, str)) else str(raw_val)
-                        except Exception:
-                            val = None
-                        try:
-                            dt = await ch.read_data_type_as_variant_type()
-                            dtype = str(dt).split(".")[-1]
-                        except Exception:
-                            dtype = "Variant"
-                    nodes.append(
-                        {
-                            "node_id": nid_str,
-                            "browse_name": bname.Name if bname else nid_str,
-                            "display_name": dname.Text if dname and dname.Text else (bname.Name if bname else nid_str),
-                            "node_class": "Variable" if is_var else "Object",
-                            "data_type": dtype,
-                            "has_children": has_children,
-                            "value": val,
-                        }
-                    )
-                except Exception:
-                    continue
-            return {"node_id": target_id, "simulated": False, "nodes": nodes}
-        except Exception as exc:
-            raise HTTPException(status_code=502, detail=f"Error navegando OPC UA ({target_id}): {exc}") from exc
+    # Real live OPC UA browse when connected to an OpcUaDriver, or through the
+    # dedicated OPC UA connection (e.g. when the main driver is Siemens S7).
+    if not simulate:
+        client = None
+        if isinstance(rt.driver, OpcUaDriver) and rt.driver.is_connected() and rt.driver._client is not None:
+            client = rt.driver._client
+        elif allow_shadow:
+            client, _dedicated, error = await get_opcua_client(db, project_id)
+            if client is None:
+                raise HTTPException(status_code=502, detail=error or "OPC UA no disponible.")
+        if client is not None:
+            try:
+                nodes = await _browse_live_nodes(client, target_id)
+                return {"node_id": target_id, "simulated": False, "nodes": nodes}
+            except Exception as exc:
+                raise HTTPException(status_code=502, detail=f"Error navegando OPC UA ({target_id}): {exc}") from exc
 
     # Simulated / offline virtual OPC UA tree backed by project signals
     signals = list(

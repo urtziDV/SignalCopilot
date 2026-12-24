@@ -76,7 +76,6 @@ async def export_project_zip(db: AsyncSession, project_id: int) -> tuple[str, by
         .scalars()
         .all()
     )
-
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         sig_payload: list[dict[str, Any]] = []

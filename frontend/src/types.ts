@@ -565,6 +565,19 @@ export interface NetworkInfo {
   urls: string[];
 }
 
+export interface PlcIn2Value {
+  index: number;
+  value: boolean | null;
+}
+
+export interface PlcIn2ValuesResponse {
+  start: number;
+  end: number;
+  opcua_connected: boolean;
+  error: string | null;
+  values: PlcIn2Value[];
+}
+
 export interface DriveDetectionSource {
   type: 'schematic' | 'signal';
   doc_id?: number;
