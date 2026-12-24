@@ -7,6 +7,7 @@ import { SchematicViewerModal } from './components/common/SchematicViewerModal';
 import { MockSimulatorDrawer } from './components/mock/MockSimulatorDrawer';
 import { IOCheckPage } from './pages/IOCheckPage';
 import { LayoutPage } from './pages/LayoutPage';
+import { HelpPage } from './pages/HelpPage';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { ReportsPage } from './pages/ReportsPage';
@@ -50,6 +51,7 @@ export function App() {
         {activeTab === 'motion' && <DiagnosticsPage section="motion" />}
         {activeTab === 'diagnostics' && <DiagnosticsPage section="online" />}
         {activeTab === 'reports' && <ReportsPage />}
+        {activeTab === 'help' && <HelpPage />}
       </main>
 
       <MockSimulatorDrawer />

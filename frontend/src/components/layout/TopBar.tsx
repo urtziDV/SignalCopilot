@@ -40,6 +40,7 @@ const NAV_ITEMS: Array<{ id: AppTab; labelKey: string; icon: typeof FolderKanban
   { id: 'motion', labelKey: 'nav.motion', icon: Cog },
   { id: 'diagnostics', labelKey: 'nav.diagnostics', icon: Wrench },
   { id: 'reports', labelKey: 'nav.reports', icon: FileText },
+  { id: 'help', labelKey: 'nav.help', icon: HelpCircle },
 ];
 
 export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) => boolean }) {

@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.6.0
+> **Versión de referencia:** 0.7.0
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -27,7 +27,8 @@ No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React
 13. [Instalador, actualización y copia de seguridad](#s13)
 14. [Puesta en marcha paso a paso](#s14)
 15. [Layout 3D](#s15)
-16. [Problemas frecuentes](#s16)
+16. [Ayuda 3D para nuevos](#s16)
+17. [Problemas frecuentes](#s17)
 
 ---
 
@@ -58,7 +59,7 @@ El lanzador intenta primero `127.0.0.1`; si ya hay una instancia de SignalCopilo
 En pantallas pequeñas (menos de 768 px) la app se comporta como **herramienta remota de pruebas**:
 
 - Entra directamente en **I/O Check** y muestra una barra superior reducida: proyecto, conexión, tarjeta de red global y **STOP ALL DO**.
-- Las pestañas de navegación quedan como iconos: **Layout 3D, Redes & Hardware, I/O Check, Actuadores & Motion y Diagnóstico Online**.
+- Las pestañas de navegación quedan como iconos: **Layout 3D, Redes & Hardware, I/O Check, Actuadores & Motion, Diagnóstico Online y Ayuda 3D**.
 - Se ocultan **Proyecto** e **Informe PEM**, y todos los controles de **importar, exportar, subir PDF, importar backups y exportar CSV**.
 - Las **fotos de evidencia** del I/O Check siguen disponibles desde el móvil.
 - En las filas de I/O Check se ocultan los chips secundarios (`PLC.IN`, `NC`, `F-DI`, bus) y la leyenda para dejar solo tag, dirección, descripción y las acciones OK/NOK/esquema/foto. Tocar la fila fija la señal esperada.
@@ -461,7 +462,39 @@ La detección es orientativa: se basa en que el PDF tenga capa de texto y en que
 ---
 
 <a id="s16"></a>
-## 16. Problemas frecuentes
+## 16. Ayuda 3D para nuevos
+
+La pestaña **Ayuda 3D** es una guía visual para quien empieza: explica criterios de montaje con escenas tridimensionales que se pueden girar, ampliar y modificar.
+
+### 16.1. Barreras y resguardos
+
+- Mueve la altura del hueco inferior con el deslizador y cambia la referencia entre **Suelo** y **Rodillos**.
+- La escena muestra el resguardo, el hueco y una cota; se pone en verde cuando el hueco es de **200 mm o menos** y en rojo si queda más alto.
+- **Regla práctica:** el hueco inferior no debe superar **200 mm** desde el suelo o desde los rodillos. Si queda más alto, no cumple y una persona podría acceder por debajo.
+- Prueba los botones `0`, `200` y `300 mm` para ver la diferencia.
+
+### 16.2. Fotocélulas de muting
+
+- Elige **Vacío** o **Con carga** y mueve la altura de las fotocélulas.
+- La escena muestra el haz y su estado; el panel indica si la altura es correcta.
+- **Regla práctica:** las fotocélulas deben quedar **justo por encima del pallet vacío**, de modo que:
+  - el pallet vacío pase sin cortar el haz (el muting no se activa);
+  - un pallet con carga sí corte el haz (el muting se activa).
+- Si están demasiado bajas, el pallet vacío activa el muting indebidamente; si están demasiado altas, la carga no lo activa.
+
+### 16.3. Fotocélula con espejo
+
+- Cambia entre **Diagonal (correcta)** y **Enfrentadas**.
+- En diagonal, la fotocélula va **por encima del pallet** en un lado y el espejo **por debajo** en el lado opuesto; el haz cruza las tablas superiores y detecta el pallet.
+- Enfrentadas a media altura, el haz puede pasar entre los tacos y no detectar el pallet.
+- Gira la escena para ver la diagonal y el punto donde corta la tabla superior.
+
+> La ayuda es interactiva: usa los deslizadores y botones del panel derecho y arrastra la escena para verla desde otros ángulos.
+
+---
+
+<a id="s17"></a>
+## 17. Problemas frecuentes
 
 **No conecta con el PLC.** Revisa IP, puerto, driver, firewall y que el PLC permita conexiones. Usa **Probar TCP / Driver** y la consola del backend.
 

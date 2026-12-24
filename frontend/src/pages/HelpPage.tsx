@@ -1,0 +1,660 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Crosshair,
+  Eye,
+  HelpCircle,
+  Info,
+  RotateCcw,
+  ShieldCheck,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+
+type TopicId = 'barriers' | 'muting' | 'mirror';
+type BarrierRef = 'floor' | 'rollers';
+type MirrorMode = 'diagonal' | 'opposed';
+type View = { yaw: number; pitch: number; zoom: number };
+type Projector = (x: number, y: number, z: number) => { x: number; y: number; depth: number };
+
+const FLOOR_W = 1200;
+const FLOOR_H = 800;
+const CONVEYOR_TOP = 150;
+const PALLET_TOP = 300;
+const LOAD_TOP = 600;
+const DEFAULT_VIEW: View = { yaw: -0.65, pitch: 0.9, zoom: 0.95 };
+
+const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
+  { id: 'barriers', label: 'Barreras y resguardos', subtitle: 'Hueco inferior de 200 mm' },
+  { id: 'muting', label: 'Fotocélulas de muting', subtitle: 'Detectar la carga, no el pallet vacío' },
+  { id: 'mirror', label: 'Fotocélula con espejo', subtitle: 'Montaje en diagonal para pallets' },
+];
+
+function projectFactory(w: number, h: number, view: View): Projector {
+  const sinY = Math.sin(view.yaw);
+  const cosY = Math.cos(view.yaw);
+  const sinP = Math.sin(view.pitch);
+  const cosP = Math.cos(view.pitch);
+  const scale =
+    Math.min((w * 0.84) / 1350, (h * 0.84) / (FLOOR_H * sinP + 900 * cosP)) * view.zoom;
+  const cx = w / 2;
+  const cy = h * 0.53;
+  return (x, y, z) => {
+    const x1 = x * cosY - y * sinY;
+    const y1 = x * sinY + y * cosY;
+    return {
+      x: cx + x1 * scale,
+      y: cy + (y1 * sinP - z * cosP) * scale,
+      depth: y1 * cosP + z * sinP,
+    };
+  };
+}
+
+function shade(hex: string, factor: number, alpha = 1): string {
+  const clean = hex.replace('#', '');
+  const value = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  const r = Math.round(Math.min(255, Math.max(0, parseInt(value.slice(0, 2), 16) * factor)));
+  const g = Math.round(Math.min(255, Math.max(0, parseInt(value.slice(2, 4), 16) * factor)));
+  const b = Math.round(Math.min(255, Math.max(0, parseInt(value.slice(4, 6), 16) * factor)));
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function drawBox(
+  ctx: CanvasRenderingContext2D,
+  project: Projector,
+  x: number,
+  y: number,
+  z: number,
+  dx: number,
+  dy: number,
+  dz: number,
+  color: string,
+  alpha = 1,
+) {
+  const p = (ax: number, ay: number, az: number) => project(ax, ay, az);
+  const b00 = p(x, y, z); const b10 = p(x + dx, y, z); const b11 = p(x + dx, y + dy, z); const b01 = p(x, y + dy, z);
+  const t00 = p(x, y, z + dz); const t10 = p(x + dx, y, z + dz); const t11 = p(x + dx, y + dy, z + dz); const t01 = p(x, y + dy, z + dz);
+  const faces: Array<{ pts: Array<{ x: number; y: number; depth: number }>; factor: number }> = [
+    { pts: [t00, t10, t11, t01], factor: 1.12 },
+    { pts: [b00, b10, t10, t00], factor: 0.8 },
+    { pts: [b01, b11, t11, t01], factor: 0.92 },
+    { pts: [b00, b01, t01, t00], factor: 0.7 },
+    { pts: [b10, b11, t11, t10], factor: 1.0 },
+  ];
+  faces.sort(
+    (a, b) => a.pts.reduce((s, q) => s + q.depth, 0) / a.pts.length - b.pts.reduce((s, q) => s + q.depth, 0) / b.pts.length,
+  );
+  for (const face of faces) {
+    ctx.beginPath();
+    ctx.moveTo(face.pts[0].x, face.pts[0].y);
+    face.pts.slice(1).forEach((q) => ctx.lineTo(q.x, q.y));
+    ctx.closePath();
+    ctx.fillStyle = shade(color, face.factor, alpha);
+    ctx.fill();
+    ctx.strokeStyle = shade(color, 1.35, Math.min(1, alpha + 0.2));
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  }
+}
+
+function drawFloor(ctx: CanvasRenderingContext2D, project: Projector, w: number, h: number) {
+  const bg = ctx.createRadialGradient(w * 0.5, h * 0.35, 20, w * 0.5, h * 0.55, Math.max(w, h) * 0.85);
+  bg.addColorStop(0, '#0b1730');
+  bg.addColorStop(0.55, '#050b18');
+  bg.addColorStop(1, '#020617');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  const corners = [project(0, 0, 0), project(FLOOR_W, 0, 0), project(FLOOR_W, FLOOR_H, 0), project(0, FLOOR_H, 0)];
+  ctx.beginPath();
+  ctx.moveTo(corners[0].x, corners[0].y);
+  corners.slice(1).forEach((q) => ctx.lineTo(q.x, q.y));
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(15,23,42,0.78)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56,189,248,0.35)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= FLOOR_W; i += 100) {
+    const a = project(i, 0, 0);
+    const b = project(i, FLOOR_H, 0);
+    ctx.strokeStyle = i % 500 === 0 ? 'rgba(56,189,248,0.18)' : 'rgba(148,163,184,0.09)';
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+  for (let i = 0; i <= FLOOR_H; i += 100) {
+    const a = project(0, i, 0);
+    const b = project(FLOOR_W, i, 0);
+    ctx.strokeStyle = i % 400 === 0 ? 'rgba(56,189,248,0.18)' : 'rgba(148,163,184,0.09)';
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+}
+
+function drawConveyor(ctx: CanvasRenderingContext2D, project: Projector) {
+  drawBox(ctx, project, 120, 220, 40, 960, 360, 80, '#334155', 0.96);
+  drawBox(ctx, project, 120, 230, 120, 960, 24, 42, '#475569', 0.95);
+  drawBox(ctx, project, 120, 546, 120, 960, 24, 42, '#475569', 0.95);
+  for (let x = 170; x <= 1010; x += 70) {
+    drawBox(ctx, project, x, 254, 132, 24, 292, 18, '#94a3b8', 0.92);
+  }
+}
+
+function drawPallet(ctx: CanvasRenderingContext2D, project: Projector) {
+  // Bottom boards
+  for (const y of [312, 405, 498]) {
+    drawBox(ctx, project, 480, y, CONVEYOR_TOP, 280, 34, 16, '#92400e', 0.96);
+  }
+  // Blocks (tacos)
+  for (const x of [486, 606, 726]) {
+    drawBox(ctx, project, x, 312, CONVEYOR_TOP + 16, 28, 228, 114, '#78350f', 0.98);
+  }
+  // Top deck boards. The beam at PALLET_TOP crosses one of these boards.
+  for (const y of [312, 390, 468, 546 - 34]) {
+    drawBox(ctx, project, 480, y, 280, 280, 34, 20, '#b45309', 0.98);
+  }
+}
+
+function drawLoad(ctx: CanvasRenderingContext2D, project: Projector) {
+  drawBox(ctx, project, 500, 322, PALLET_TOP, 240, 188, 300, '#d97706', 0.96);
+  drawBox(ctx, project, 516, 338, PALLET_TOP + 300, 208, 156, 24, '#fbbf24', 0.9);
+  drawBox(ctx, project, 516, 338, PALLET_TOP + 170, 208, 156, 8, '#92400e', 1);
+  drawBox(ctx, project, 516, 338, PALLET_TOP + 320, 208, 156, 8, '#92400e', 1);
+}
+
+function drawBeam(
+  ctx: CanvasRenderingContext2D,
+  project: Projector,
+  a: { x: number; y: number; z: number },
+  b: { x: number; y: number; z: number },
+  color: string,
+  blocked: boolean,
+) {
+  const pa = project(a.x, a.y, a.z);
+  const pb = project(b.x, b.y, b.z);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(pa.x, pa.y);
+  ctx.lineTo(pb.x, pb.y);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = blocked ? 4 : 2.2;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = blocked ? 18 : 10;
+  ctx.setLineDash(blocked ? [] : [10, 6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = color;
+  for (const p of [pa, pb]) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, blocked ? 5 : 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawMeasure(
+  ctx: CanvasRenderingContext2D,
+  project: Projector,
+  x: number,
+  y: number,
+  z0: number,
+  z1: number,
+  label: string,
+  color: string,
+) {
+  const a = project(x, y, z0);
+  const b = project(x, y, z1);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  ctx.setLineDash([]);
+  for (const p of [a, b]) {
+    ctx.beginPath(); ctx.moveTo(p.x - 8, p.y); ctx.lineTo(p.x + 8, p.y); ctx.stroke();
+  }
+  const mid = project(x, y, (z0 + z1) / 2);
+  ctx.font = '700 11px Inter, system-ui, sans-serif';
+  ctx.fillStyle = color;
+  ctx.textAlign = 'left';
+  ctx.fillText(label, mid.x + 12, mid.y + 3);
+  ctx.restore();
+}
+
+function drawSensor(
+  ctx: CanvasRenderingContext2D,
+  project: Projector,
+  x: number,
+  y: number,
+  z: number,
+  color: string,
+  label: string,
+) {
+  const base = project(x, y, 0);
+  const top = project(x, y, z);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(148,163,184,0.6)';
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
+  drawBox(ctx, project, x - 16, y - 16, z - 14, 32, 32, 28, color, 1);
+  const labelPos = project(x, y, z + 55);
+  ctx.font = '700 10px Inter, system-ui, sans-serif';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, labelPos.x, labelPos.y);
+  ctx.restore();
+}
+
+export function HelpPage() {
+  const [topic, setTopic] = useState<TopicId>('barriers');
+  const [view, setView] = useState<View>(DEFAULT_VIEW);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [barrierHeight, setBarrierHeight] = useState(200);
+  const [barrierRef, setBarrierRef] = useState<BarrierRef>('floor');
+  const [mutingHeight, setMutingHeight] = useState(450);
+  const [loaded, setLoaded] = useState(true);
+  const [mirrorMode, setMirrorMode] = useState<MirrorMode>('diagonal');
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const update = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !size.w || !size.h) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(size.w * dpr);
+    canvas.height = Math.round(size.h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size.w, size.h);
+
+    const project = projectFactory(size.w, size.h, view);
+    drawFloor(ctx, project, size.w, size.h);
+    drawConveyor(ctx, project);
+    drawPallet(ctx, project);
+
+    if (topic === 'barriers') {
+      const referenceZ = barrierRef === 'rollers' ? CONVEYOR_TOP : 0;
+      const barrierZ = Math.min(900, referenceZ + barrierHeight);
+      const ok = barrierHeight <= 200;
+      const color = ok ? '#34d399' : '#fb7185';
+      // Hueco/volumen bajo el resguardo.
+      drawBox(ctx, project, 250, 625, referenceZ, 700, 18, Math.max(1, barrierZ - referenceZ), color, 0.09);
+      // Panel del resguardo.
+      drawBox(ctx, project, 250, 636, barrierZ, 700, 22, 900 - barrierZ, ok ? '#10b981' : '#f43f5e', 0.34);
+      drawBox(ctx, project, 236, 616, referenceZ, 26, 60, 900 - referenceZ, '#f59e0b', 0.9);
+      drawBox(ctx, project, 938, 616, referenceZ, 26, 60, 900 - referenceZ, '#f59e0b', 0.9);
+      drawMeasure(ctx, project, 985, 650, referenceZ, barrierZ, `${barrierHeight} mm`, color);
+      const refPos = project(250, 650, referenceZ);
+      ctx.font = '700 10px Inter, system-ui, sans-serif';
+      ctx.fillStyle = '#94a3b8';
+      ctx.textAlign = 'left';
+      ctx.fillText(barrierRef === 'rollers' ? 'REFERENCIA: RODILLOS' : 'REFERENCIA: SUELO', refPos.x - 25, refPos.y + 28);
+      const panelLabel = project(600, 640, Math.min(870, barrierZ + 55));
+      ctx.fillStyle = ok ? '#a7f3d0' : '#fecdd3';
+      ctx.textAlign = 'center';
+      ctx.font = '800 11px Inter, system-ui, sans-serif';
+      ctx.fillText(ok ? 'RESGUARDO CORRECTO' : 'HUECO EXCESIVO', panelLabel.x, panelLabel.y);
+    }
+
+    if (topic === 'muting') {
+      if (loaded) drawLoad(ctx, project);
+      const blocked = mutingHeight >= 130 && mutingHeight <= (loaded ? LOAD_TOP : PALLET_TOP);
+      const beamColor = blocked ? '#fb7185' : '#34d399';
+      drawSensor(ctx, project, 660, 180, mutingHeight, '#38bdf8', 'Muting');
+      drawSensor(ctx, project, 660, 670, mutingHeight, '#38bdf8', 'Muting');
+      drawBeam(ctx, project, { x: 660, y: 180, z: mutingHeight }, { x: 660, y: 670, z: mutingHeight }, beamColor, blocked);
+      const b = project(660, 420, mutingHeight);
+      ctx.save();
+      ctx.font = '800 11px Inter, system-ui, sans-serif';
+      ctx.fillStyle = blocked ? '#fda4af' : '#a7f3d0';
+      ctx.textAlign = 'left';
+      ctx.fillText(blocked ? (loaded ? 'CARGA DETECTADA · MUTING ACTIVO' : 'PALLET VACÍO DETECTADO') : 'HAZ LIBRE', b.x + 12, b.y - 12);
+      ctx.restore();
+    }
+
+    if (topic === 'mirror') {
+      const highZ = mirrorMode === 'diagonal' ? 600 : 220;
+      const lowZ = mirrorMode === 'diagonal' ? 100 : 220;
+      const diagonal = mirrorMode === 'diagonal';
+      drawSensor(ctx, project, 660, 180, highZ, '#38bdf8', 'Fotocélula');
+      drawSensor(ctx, project, 660, 670, lowZ, '#a78bfa', 'Espejo');
+      drawBeam(ctx, project, { x: 660, y: 180, z: highZ }, { x: 660, y: 670, z: lowZ }, diagonal ? '#34d399' : '#fb7185', false);
+      if (diagonal) {
+        // Intersection of the diagonal beam with the top deck (z≈PALLET_TOP).
+        const t = (highZ - PALLET_TOP) / Math.max(highZ - lowZ, 1);
+        const hitY = 180 + (670 - 180) * t;
+        const hit = project(660, hitY, PALLET_TOP);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(hit.x, hit.y, 8, 0, Math.PI * 2);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fill();
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.font = '800 11px Inter, system-ui, sans-serif';
+        ctx.fillStyle = '#fde68a';
+        ctx.textAlign = 'left';
+        ctx.fillText('CORTA LA TABLA SUPERIOR', hit.x + 12, hit.y - 10);
+        ctx.restore();
+      } else {
+        const hit = project(660, 430, 220);
+        ctx.save();
+        ctx.font = '800 11px Inter, system-ui, sans-serif';
+        ctx.fillStyle = '#fda4af';
+        ctx.textAlign = 'left';
+        ctx.fillText('PASA ENTRE LOS TACOS', hit.x + 12, hit.y - 10);
+        ctx.restore();
+      }
+    }
+
+    ctx.save();
+    ctx.font = '600 10px Inter, system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(148,163,184,0.7)';
+    ctx.textAlign = 'right';
+    ctx.fillText('Arrastra para girar · rueda para zoom', size.w - 14, size.h - 14);
+    ctx.restore();
+  }, [topic, size, view, barrierHeight, barrierRef, mutingHeight, loaded, mirrorMode]);
+
+  const pointerPos = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+
+  const barrierOk = barrierHeight <= 200;
+  const mutingLow = mutingHeight <= PALLET_TOP;
+  const mutingHigh = mutingHeight > LOAD_TOP;
+  const mutingOk = !mutingLow && !mutingHigh;
+  const mirrorOk = mirrorMode === 'diagonal';
+
+  const currentTopic = TOPICS.find((t) => t.id === topic) ?? TOPICS[0];
+
+  return (
+    <div className="mx-auto w-full max-w-[1700px] space-y-4 px-3 py-4 sm:px-5 lg:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-white">
+            <HelpCircle className="h-6 w-6 text-amber-400" /> Ayuda 3D para nuevos
+          </h1>
+          <p className="text-sm text-slate-400">
+            Criterios prácticos de montaje y seguridad en transportadores, explicados con escenas 3D interactivas.
+          </p>
+        </div>
+        <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wide text-amber-300">
+          Guía de campo
+        </span>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {TOPICS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTopic(item.id)}
+            className={`rounded-xl border px-3.5 py-2.5 text-left transition ${
+              topic === item.id
+                ? 'border-amber-400 bg-amber-500/15 text-amber-100'
+                : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600 hover:bg-slate-800'
+            }`}
+          >
+            <div className="text-xs font-extrabold">{item.label}</div>
+            <div className="mt-0.5 text-[10px] text-slate-400">{item.subtitle}</div>
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
+        <div className="relative h-[560px] min-h-[420px] overflow-hidden rounded-2xl border border-slate-800 bg-slate-950">
+          <div ref={wrapRef} className="absolute inset-0">
+            <canvas
+              ref={canvasRef}
+              className="h-full w-full touch-none select-none"
+              style={{ cursor: 'grab' }}
+              onPointerDown={(event) => {
+                const pos = pointerPos(event);
+                dragRef.current = { x: pos.x, y: pos.y, yaw: view.yaw, pitch: view.pitch };
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }}
+              onPointerMove={(event) => {
+                const drag = dragRef.current;
+                if (!drag) return;
+                const pos = pointerPos(event);
+                setView({
+                  ...viewRef.current,
+                  yaw: drag.yaw + (pos.x - drag.x) * 0.006,
+                  pitch: Math.max(0.35, Math.min(1.32, drag.pitch - (pos.y - drag.y) * 0.004)),
+                });
+              }}
+              onPointerUp={(event) => {
+                if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+                dragRef.current = null;
+              }}
+              onPointerCancel={() => { dragRef.current = null; }}
+              onWheel={(event) => {
+                event.preventDefault();
+                const factor = event.deltaY > 0 ? 0.9 : 1.1;
+                setView((prev) => ({ ...prev, zoom: Math.max(0.45, Math.min(3, prev.zoom * factor)) }));
+              }}
+            />
+          </div>
+
+          <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-2">
+            <span
+              className={`rounded-lg border px-2.5 py-1.5 text-[10px] font-extrabold backdrop-blur ${
+                (topic === 'barriers' ? barrierOk : topic === 'muting' ? mutingOk : mirrorOk)
+                  ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                  : 'border-rose-400/40 bg-rose-500/15 text-rose-300'
+              }`}
+            >
+              {topic === 'barriers'
+                ? barrierRef === 'rollers'
+                  ? `Desde rodillos · ${barrierHeight} mm`
+                  : `Desde suelo · ${barrierHeight} mm`
+                : topic === 'muting'
+                  ? `Altura ${mutingHeight} mm · ${loaded ? 'con carga' : 'pallet vacío'}`
+                  : mirrorMode === 'diagonal'
+                    ? 'Montaje diagonal'
+                    : 'Montaje enfrentado'}
+            </span>
+          </div>
+
+          <div className="pointer-events-auto absolute right-3 top-3 flex flex-col gap-1.5">
+            <button
+              type="button"
+              title="Acercar"
+              onClick={() => setView((prev) => ({ ...prev, zoom: Math.min(3, prev.zoom * 1.15) }))}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/80 text-slate-200 backdrop-blur hover:bg-slate-800"
+            >
+              <ZoomIn className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              title="Alejar"
+              onClick={() => setView((prev) => ({ ...prev, zoom: Math.max(0.45, prev.zoom / 1.15) }))}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/80 text-slate-200 backdrop-blur hover:bg-slate-800"
+            >
+              <ZoomOut className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              title="Centrar vista"
+              onClick={() => setView(DEFAULT_VIEW)}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/80 text-slate-200 backdrop-blur hover:bg-slate-800"
+            >
+              <Crosshair className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              title="Girar a la izquierda"
+              onClick={() => setView((prev) => ({ ...prev, yaw: prev.yaw - 0.25 }))}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/80 text-slate-200 backdrop-blur hover:bg-slate-800"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-2 text-[10px] font-bold text-slate-400">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2 py-1 backdrop-blur"><i className="h-2 w-2 rounded-full bg-cyan-400" /> Fotocélula / haz</span>
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2 py-1 backdrop-blur"><i className="h-2 w-2 rounded-full bg-amber-400" /> Pallet / carga</span>
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2 py-1 backdrop-blur"><i className="h-2 w-2 rounded-full bg-emerald-400" /> Correcto</span>
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2 py-1 backdrop-blur"><i className="h-2 w-2 rounded-full bg-rose-400" /> Incorrecto</span>
+          </div>
+        </div>
+
+        <aside className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+          <div>
+            <div className="text-[10px] font-extrabold uppercase tracking-widest text-amber-400">Consejo de montaje</div>
+            <h2 className="mt-1 text-lg font-black text-white">{currentTopic.label}</h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-400">{currentTopic.subtitle}.</p>
+          </div>
+
+          {topic === 'barriers' && (
+            <>
+              <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950 p-3">
+                <div className="flex items-center justify-between text-[11px] font-bold text-slate-300">
+                  <span>Altura del hueco inferior</span>
+                  <span className="font-mono-ind text-amber-300">{barrierHeight} mm</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={600}
+                  step={10}
+                  value={barrierHeight}
+                  onChange={(e) => setBarrierHeight(Number(e.target.value))}
+                  className="w-full accent-amber-400"
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" onClick={() => setBarrierHeight(0)} className="min-h-[32px] rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-[10px] font-bold text-slate-300 hover:bg-slate-800">0 mm</button>
+                  <button type="button" onClick={() => setBarrierHeight(200)} className="min-h-[32px] rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20">200 mm</button>
+                  <button type="button" onClick={() => setBarrierHeight(300)} className="min-h-[32px] rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 text-[10px] font-bold text-rose-300 hover:bg-rose-500/20">300 mm</button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Referencia</span>
+                  <div className="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5">
+                    <button type="button" onClick={() => setBarrierRef('floor')} className={`min-h-[30px] rounded-md px-2.5 text-[10px] font-bold ${barrierRef === 'floor' ? 'bg-amber-500 text-slate-950' : 'text-slate-300'}`}>Suelo</button>
+                    <button type="button" onClick={() => setBarrierRef('rollers')} className={`min-h-[30px] rounded-md px-2.5 text-[10px] font-bold ${barrierRef === 'rollers' ? 'bg-amber-500 text-slate-950' : 'text-slate-300'}`}>Rodillos</button>
+                  </div>
+                </div>
+              </div>
+              <div className={`rounded-xl border p-3 text-xs ${barrierOk ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-rose-500/40 bg-rose-500/10 text-rose-200'}`}>
+                <div className="flex items-center gap-2 font-extrabold">
+                  {barrierOk ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
+                  {barrierOk ? `Correcto: hueco de ${barrierHeight} mm` : `No cumple: hueco de ${barrierHeight} mm`}
+                </div>
+                <p className="mt-1 text-[11px] leading-relaxed opacity-90">
+                  {barrierOk
+                    ? 'El resguardo no deja un hueco mayor de 200 mm. Comprueba también que no puedas acceder por los laterales.'
+                    : 'El hueco inferior supera los 200 mm. Una persona podría acceder por debajo y la barrera no protege.'}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
+                <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cómo comprobarlo</div>
+                Mide con cinta desde el suelo o desde la generatriz superior del rodillo hasta el borde inferior del resguardo. La referencia habitual es <b className="text-slate-200">200 mm</b>; si queda más alto, no cumple.
+              </div>
+            </>
+          )}
+
+          {topic === 'muting' && (
+            <>
+              <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950 p-3">
+                <div className="flex items-center justify-between text-[11px] font-bold text-slate-300">
+                  <span>Altura de las fotocélulas</span>
+                  <span className="font-mono-ind text-amber-300">{mutingHeight} mm</span>
+                </div>
+                <input
+                  type="range"
+                  min={100}
+                  max={700}
+                  step={10}
+                  value={mutingHeight}
+                  onChange={(e) => setMutingHeight(Number(e.target.value))}
+                  className="w-full accent-amber-400"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Pallet</span>
+                  <div className="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5">
+                    <button type="button" onClick={() => setLoaded(false)} className={`min-h-[30px] rounded-md px-2.5 text-[10px] font-bold ${!loaded ? 'bg-sky-500 text-slate-950' : 'text-slate-300'}`}>Vacío</button>
+                    <button type="button" onClick={() => setLoaded(true)} className={`min-h-[30px] rounded-md px-2.5 text-[10px] font-bold ${loaded ? 'bg-amber-500 text-slate-950' : 'text-slate-300'}`}>Con carga</button>
+                  </div>
+                  <button type="button" onClick={() => setMutingHeight(450)} className="min-h-[30px] rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20">Altura correcta</button>
+                </div>
+              </div>
+              <div className={`rounded-xl border p-3 text-xs ${mutingOk ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-rose-500/40 bg-rose-500/10 text-rose-200'}`}>
+                <div className="flex items-center gap-2 font-extrabold">
+                  {mutingOk ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
+                  {mutingLow ? 'Demasiado baja' : mutingHigh ? 'Demasiado alta' : 'Altura correcta'}
+                </div>
+                <p className="mt-1 text-[11px] leading-relaxed opacity-90">
+                  {mutingLow
+                    ? 'El haz corta el pallet vacío: el muting se activa sin carga y la protección se anula.'
+                    : mutingHigh
+                      ? 'El haz pasa por encima de la carga: el muting no se activa cuando el pallet va cargado.'
+                      : loaded
+                        ? 'Con carga, el haz queda cortado y el muting se activa.'
+                        : 'Con el pallet vacío, el haz queda libre: el muting no se activa.'}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
+                <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cómo comprobarlo</div>
+                Ajusta las fotocélulas <b className="text-slate-200">justo por encima del pallet vacío</b>. Pasa un pallet vacío: no debe activar el muting. Pasa uno cargado: sí debe activarlo. Prueba ambos casos.
+              </div>
+            </>
+          )}
+
+          {topic === 'mirror' && (
+            <>
+              <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950 p-3">
+                <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Orientación del haz</div>
+                <div className="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5">
+                  <button type="button" onClick={() => setMirrorMode('diagonal')} className={`min-h-[34px] flex-1 rounded-md px-2.5 text-[11px] font-bold ${mirrorMode === 'diagonal' ? 'bg-emerald-500 text-slate-950' : 'text-slate-300'}`}>Diagonal (correcta)</button>
+                  <button type="button" onClick={() => setMirrorMode('opposed')} className={`min-h-[34px] flex-1 rounded-md px-2.5 text-[11px] font-bold ${mirrorMode === 'opposed' ? 'bg-rose-500 text-white' : 'text-slate-300'}`}>Enfrentadas</button>
+                </div>
+              </div>
+              <div className={`rounded-xl border p-3 text-xs ${mirrorOk ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-rose-500/40 bg-rose-500/10 text-rose-200'}`}>
+                <div className="flex items-center gap-2 font-extrabold">
+                  {mirrorOk ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
+                  {mirrorOk ? 'Montaje en diagonal: detecta la tabla superior' : 'Enfrentadas: puede pasar entre los tacos'}
+                </div>
+                <p className="mt-1 text-[11px] leading-relaxed opacity-90">
+                  {mirrorOk
+                    ? 'Fotocélula por encima del pallet en un lado y espejo por debajo en el opuesto: el haz cruza la tabla superior y detecta el pallet.'
+                    : 'Con emisor y receptor enfrentados a media altura, el haz puede colarse entre los tacos y no detectar el pallet.'}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
+                <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cómo comprobarlo</div>
+                La fotocélula debe ir <b className="text-slate-200">por encima del pallet</b> en un lado y el espejo <b className="text-slate-200">por debajo</b> en el lado opuesto. Comprueba con un pallet real que el haz se corta en la tabla superior y no pasa por el hueco entre tacos.
+              </div>
+            </>
+          )}
+
+          <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-[11px] leading-relaxed text-amber-100/80">
+            <div className="mb-1 flex items-center gap-1.5 font-extrabold text-amber-200"><ShieldCheck className="h-3.5 w-3.5" /> Regla de oro</div>
+            Antes de dar por buena una protección: párate a mirar el hueco, prueba con pallet vacío y cargado y comprueba que el dispositivo actúa cuando debe y NO cuando no debe.
+          </div>
+        </aside>
+      </div>
+
+      <div className="px-1 text-[11px] leading-relaxed text-slate-500">
+        También puedes consultar la sección <b className="text-slate-300">Layout 3D</b> para ver los elementos reales del proyecto en su posición y probar sus señales.
+      </div>
+    </div>
+  );
+}
