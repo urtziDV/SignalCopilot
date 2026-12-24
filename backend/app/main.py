@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import (
+    routes_asi,
     routes_audit,
     routes_checklist,
     routes_consistency,
@@ -114,6 +115,7 @@ async def no_cache_api(request, call_next):
 
 # API and WebSocket routers
 app.include_router(routes_projects.router)
+app.include_router(routes_asi.router)
 app.include_router(routes_signals.router)
 app.include_router(routes_io_control.router)
 app.include_router(routes_layout.router)

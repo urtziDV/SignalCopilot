@@ -26,6 +26,7 @@ import type {
   FieldbusDiagnostics,
   HardwareConfigResponse,
   ImportPreview,
+  AsiAnalyzerResponse,
   InterlockEvalResult,
   InterlockTreeItem,
   LayoutImportResponse,
@@ -1005,4 +1006,14 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+
+  // ASimon backup analyzer (configuration + optional TIA tags export)
+  analyzeAsiBackup: (files: File[]) => {
+    const form = new FormData();
+    files.forEach((file) => form.append('files', file, file.name));
+    return request<AsiAnalyzerResponse>('/api/asi/analyzer', {
+      method: 'POST',
+      body: form,
+    });
+  },
 };

@@ -31,6 +31,7 @@ import { api } from '../api/client';
 import { BusBadge, NormalStateBadge } from '../components/common/StatusBadge';
 import { SearchableSelect } from '../components/common/SearchableSelect';
 import { NetworkScannerPanel } from '../components/diagnostics/NetworkScannerPanel';
+import { AsiAnalyzerPanel } from '../components/diagnostics/AsiAnalyzerPanel';
 import { CylinderVisualCard } from '../components/diagnostics/CylinderVisualCard';
 import { WatchtablePanel } from '../components/diagnostics/WatchtablePanel';
 import { TraceRecorderPanel } from '../components/diagnostics/TraceRecorderPanel';
@@ -66,6 +67,7 @@ type DiagTab =
   | 'network'
   | 'scanner'
   | 'fieldbus'
+  | 'asi_analyzer'
   | 'topology'
   | 'actuators'
   | 'motors'
@@ -180,7 +182,14 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
 
   const setTab = (next: DiagTab) => {
     if (section === 'network_hw') {
-      if (next === 'hardware' || next === 'network' || next === 'scanner' || next === 'topology' || next === 'fieldbus') {
+      if (
+        next === 'hardware' ||
+        next === 'network' ||
+        next === 'scanner' ||
+        next === 'topology' ||
+        next === 'fieldbus' ||
+        next === 'asi_analyzer'
+      ) {
         setNetworkSubTab(next);
       }
     } else if (section === 'motion') {
@@ -825,6 +834,12 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
           { id: 'scanner', label: t('diag.tab.scanner'), icon: Radar },
           { id: 'topology', label: t('diag.tab.topology'), icon: GitBranch, title: t('topology.title') },
           { id: 'fieldbus', label: t('diag.tab.fieldbus'), icon: Network },
+          {
+            id: 'asi_analyzer',
+            label: t('diag.tab.asi_analyzer'),
+            icon: ShieldAlert,
+            title: 'Analizador de backup ASimon (.ASCFZ) y tags TIA',
+          },
         ]
       : section === 'motion'
         ? [
@@ -875,12 +890,13 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
         {sectionTabs.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
+          const desktopOnly = t.id === 'asi_analyzer';
           return (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
               title={t.title}
-              className={`min-h-[44px] shrink-0 px-3.5 rounded-lg flex items-center gap-2 text-xs sm:text-sm font-bold transition ${
+              className={`min-h-[44px] shrink-0 px-3.5 rounded-lg ${desktopOnly ? 'hidden md:flex' : 'flex'} items-center gap-2 text-xs sm:text-sm font-bold transition ${
                 active ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800'
               }`}
             >
@@ -2711,6 +2727,8 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
           )}
         </div>
       )}
+
+      {tab === 'asi_analyzer' && <AsiAnalyzerPanel />}
     </div>
   );
 }

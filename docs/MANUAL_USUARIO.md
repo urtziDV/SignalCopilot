@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.7.0
+> **Versión de referencia:** 0.8.0
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -243,15 +243,42 @@ La tarjeta muestra el **estado físico** (LED grande), la **dirección**, la **r
 <a id="s6"></a>
 ## 6. Redes & Hardware
 
-La pestaña **Redes & Hardware** tiene cinco vistas:
+La pestaña **Redes & Hardware** tiene seis vistas:
 
 1. **Config. Hardware:** dibujo por bastidores y módulos; estado (OK/aviso/error), canales, rango de direcciones, IP y modelo. Puedes editar la **designación eléctrica** de cada módulo (por ejemplo `550A1`) y guardarla en el proyecto. Si está vacía, la app intenta autocompletarla con la nomenclatura de red (CPU) o con el tag del bus/variador.
 2. **Dispositivos IP:** inventario de PLCs, pasarelas, masters IO-Link, servos, variadores, switches y módulos remotos. Permite sincronizar con el proyecto, comprobar ping/TCP y ver latencia/errores. En la demo puedes probar el simulador para no depender de la red real.
 3. **Escáner / PN / ECAT:** descubrimiento de dispositivos IP, PROFINET DCP (ver, parpadear LED, fijar IP/nombre) y EtherCAT. El modo simulado permite practicar sin hardware.
 4. **Topología:** inventario esperado frente a nodos/vecinos LLDP/SNMP detectados. Guarda una **baseline** y muestra altas/bajas de nodos y enlaces. Incluye SNMPv2c y SNMPv3.
 5. **ASi / IO-Link:** agrupa señales por esclavo ASi y puerto IO-Link; avisa de esclavos en dirección 0 o con fallo, y de eventos/errores IO-Link. Muestra lecturas en vivo.
+6. **Analizador ASi:** analiza un backup de configuración exportado desde **ASimon** (`.ASCFZ`) y, opcionalmente, sus tags de TIA (`.xlsx`/`.xlsm`).
 
 ![Diagnóstico de redes ASi e IO-Link](screenshots/09_diagnostico_asi_iolink.png)
+
+### 6.6. Analizador de backup ASimon
+
+En **Redes & Hardware → Analizador ASi** puedes arrastrar o seleccionar:
+
+- **`.ASCFZ`**: backup de configuración ASimon (obligatorio). Es un ZIP con `HardwareConfig.gz`; se lee en local.
+- **`.AS3WKS`**: workspace de ASimon (opcional; ayuda a identificar el proyecto y el maestro).
+- **`.xlsx` / `.xlsm`**: exportación de la tabla `PLC Tags` de TIA Portal (opcional). Si lo añades, se comprueban sus direcciones lógicas, el número de tags y los flags de diagnóstico.
+
+El análisis muestra:
+
+- **Maestro ASi:** nombre, referencia, IP, máscara, gateway, versión de ASimon, circuitos y esclavos.
+- **Circuitos:** número de esclavos, ASi-5/Safety, direcciones y **consumo de corriente** frente al límite del maestro (verde, ámbar por encima del 80 %, rojo por encima del 100 %).
+- **Esclavos:** dirección, tipo, dispositivo, corriente, corriente auxiliar y avisos (Safety, bits estándar en safety, desactivado, filtros, pre-direccionamiento).
+- **Diagnóstico y recomendaciones:** cada hallazgo incluye severidad, causa, recomendación y evidencia.
+
+Ejemplos de comprobaciones:
+
+- Direcciones ASi duplicadas, direcciones 0 y huecos en la numeración.
+- Esclavos desactivados o con filtros que ocultan errores.
+- Bits estándar ASi-5 incluidos en la configuración de seguridad (ASimon recomienda no usarlos).
+- Opción `HideInactiveFieldbusErrors` activada: suprime errores cuando el fieldbus está inactivo.
+- Configuración estándar y de seguridad (`Config.AS3BW` y `SafetyConfig.AS3BW`) con contenido distinto.
+- En el Excel de TIA: direcciones lógicas duplicadas y paths que no coinciden con el maestro.
+
+> El analizador revisa la **configuración exportada**, no lee valores en tiempo real del maestro. Para diagnóstico en vivo usa la vista **ASi / IO-Link** con el PLC conectado.
 
 > **Hardware config** se calcula a partir de los campos `cabinet`, `module`, `channel` y `bus_type` de las señales. Si faltan módulos, revisa la importación o corrige esos campos.
 

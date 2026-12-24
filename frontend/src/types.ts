@@ -1364,3 +1364,105 @@ export interface LayoutImportResponse {
   page_stats: Array<{ doc_id: number; page: number; title: string; matches: number }>;
   message: string;
 }
+
+export type AsiFindingSeverity = 'error' | 'warning' | 'info' | 'ok';
+
+export interface AsiFinding {
+  id: string;
+  severity: AsiFindingSeverity;
+  category: string;
+  title: string;
+  cause: string;
+  recommendation: string;
+  evidence: string;
+  circuit: number | null;
+  address: number | null;
+}
+
+export interface AsiSlave {
+  circuit: number;
+  address: number;
+  address_index?: number | null;
+  type: string;
+  type_label: string;
+  device: string;
+  vendor_id?: number | null;
+  safety: boolean;
+  profile?: string;
+  deactivated: boolean;
+  error_filter: boolean;
+  use_standard_inputs_in_safety: boolean;
+  use_standard_outputs_in_safety: boolean;
+  hide_aux_periphery_errors: boolean;
+  pre_addressing_required: boolean;
+  watchdog_ms?: number | null;
+  min_asi_current_ma: number;
+  max_asi_current_ma: number;
+  max_aux_current_ma: number;
+}
+
+export interface AsiCircuit {
+  index: number;
+  label: string;
+  slaves: number;
+  safety_slaves: number;
+  asi5_slaves: number;
+  asi3_slaves: number;
+  addresses: number[];
+  current_ma: number;
+  aux_current_ma: number;
+  current_limit_ma: number | null;
+  current_pct: number | null;
+}
+
+export interface AsiTiaExport {
+  filename: string;
+  tags: number;
+  inputs: number;
+  outputs: number;
+  diagnostic_flags: number;
+  duplicate_addresses: Array<{ address: string; count: number; names: string[] }>;
+  paths: string[];
+  error: string;
+}
+
+export interface AsiAnalyzerResponse {
+  sources: string[];
+  workspace: Record<string, unknown>;
+  master: {
+    name?: string;
+    order_number?: string;
+    description?: string;
+    circuits?: number;
+    ip_address?: string;
+    netmask?: string;
+    gateway?: string;
+    ip_config_type?: string;
+    profinet_name?: string;
+    download_profinet_name?: boolean;
+    profisafe_address?: number | null;
+    max_ossds?: number | null;
+    reserved_ossds?: number | null;
+    hide_inactive_fieldbus_errors?: boolean;
+    asi5_safety_max_safety_slaves?: number | null;
+    asi5_safety_max_standard_slaves?: number | null;
+    package_version?: string;
+    program_version?: string;
+    internal_max_current_ma?: number[];
+  };
+  circuits: AsiCircuit[];
+  slaves: AsiSlave[];
+  tia_exports: AsiTiaExport[];
+  findings: AsiFinding[];
+  summary: {
+    errors: number;
+    warnings: number;
+    infos: number;
+    oks: number;
+    slaves: number;
+    safety_slaves: number;
+    circuits: number;
+    tia_tags: number;
+  };
+  analyzed_at: string;
+}
