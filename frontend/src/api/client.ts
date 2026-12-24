@@ -8,6 +8,7 @@ import type {
   ChecklistResponse,
   ChecklistStatus,
   ConnectionTestResult,
+  ConsistencyResponse,
   DeviceCategory,
   DriveAsset,
   DriveDetectionResponse,
@@ -368,6 +369,10 @@ export const api = {
     request<OpcUaBrowseResponse>(
       `/api/projects/${projectId}/opcua/browse?node_id=${encodeURIComponent(nodeId)}&simulate=${simulate ? 'true' : 'false'}&allow_shadow=true`,
     ),
+
+  // RESUMEN <-> schematic consistency checker
+  checkConsistency: (projectId: number) =>
+    request<ConsistencyResponse>(`/api/projects/${projectId}/consistency/check`),
 
   // PLC.IN2 viewer
   getPlcIn2Values: (projectId: number, start = 1, end = 248) =>

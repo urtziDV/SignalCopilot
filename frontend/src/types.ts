@@ -565,6 +565,41 @@ export interface NetworkInfo {
   urls: string[];
 }
 
+export interface ConsistencyFinding {
+  code: string;
+  severity: 'warning' | 'info';
+  title: string;
+  detail: string;
+  items: string[];
+  count: number;
+  page: number | null;
+  doc_id: number | null;
+  filename: string | null;
+  sheet_code: string | null;
+}
+
+export interface ConsistencyCounts {
+  signals: number;
+  drives: number;
+  schematic_docs: number;
+  bookmarks: number;
+  findings: number;
+  warnings: number;
+  info: number;
+  modules_checked: number;
+  module_findings: number;
+  drive_findings: number;
+  duplicate_findings: number;
+}
+
+export interface ConsistencyResponse {
+  project_id: number;
+  project_name: string;
+  checked_at: string;
+  counts: ConsistencyCounts;
+  findings: ConsistencyFinding[];
+}
+
 export interface PlcIn2Value {
   index: number;
   value: boolean | null;

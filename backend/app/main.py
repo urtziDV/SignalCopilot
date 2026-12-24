@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api import (
     routes_audit,
     routes_checklist,
+    routes_consistency,
     routes_diagnostics,
     routes_drives,
     routes_io_control,
@@ -85,6 +86,7 @@ app.include_router(routes_mock.router)
 app.include_router(routes_network.router)
 app.include_router(routes_opcua.router)
 app.include_router(routes_plc_in2.router)
+app.include_router(routes_consistency.router)
 app.include_router(routes_diagnostics.router)
 app.include_router(routes_drives.router)
 app.include_router(routes_audit.router)

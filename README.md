@@ -6,7 +6,7 @@
 
 ### La «navaja suiza» local para puesta en marcha de PLCs, I/O Check, diagnóstico online, servos/variadores y informe de pruebas de inicio PEM
 
-[![Versión](https://img.shields.io/badge/versión-v0.5.1-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot/releases)
+[![Versión](https://img.shields.io/badge/versión-v0.5.2-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot/releases)
 [![Plataforma](https://img.shields.io/badge/Windows-Setup.exe_%2B_Wi--Fi_LAN-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#-arranque-rápido-en-windows)
 [![Tests](https://img.shields.io/badge/pytest-34_passed-10b981?style=for-the-badge&logo=pytest&logoColor=white)](#-tests-y-validación)
 [![Licencia](https://img.shields.io/badge/Licencia-Propietaria_(No_copia_%2F_No_comercial)-e11d48?style=for-the-badge)](LICENSE)
@@ -65,7 +65,8 @@ Pensada para el día a día real en planta y para las pruebas de inicio PEM:
 | **5. Servos y Variadores** | Activos del proyecto, calculadora de **inercia y par** con relación de reductora recomendada y aviso de freno/regenerativa en ejes verticales, recordatorio de lectura desde **chapa de características del motor**, guías de cableado/autotune y diagnóstico de fallos (**Siemens S200/S210/S120/V90/G120C**, **Omron 1S/G5/MX2**, **Lenze i550/Motec**). |
 | **6. Auditoría Estática Offline** | Analizador de **TIA Portal Openness XML**, **PLCopen XML (Sysmac)** y **Studio 5000 `.L5X`** para detectar `DOUBLE_COIL`, `UNUSED_IO`, `UNDECLARED_TAG` y `MISSING_METADATA`, además de cruce contra **EPLAN** y **SEE Electrical**. |
 | **7. Informe de pruebas de inicio PEM** | Exportación directa a **PDF** (`reportlab` con miniaturas de fotos adjuntas) y **Excel** (`.xlsx` multi-pestaña: Resumen PEM, Listado IO, Analógicas e Incidencias). |
-| **8. Experiencia, Instalador & Updates** | **Modo oscuro / claro** de alto contraste con botón Sol/Luna persistido, **icono propio** en EXEs/accesos directos/favicon, **instalador GUI `SignalCopilot-Setup-<versión>.exe`**, lanzador **`SignalCopilot.exe`** con apertura automática del navegador, CI de **GitHub Releases** y **auto-actualizador en segundo plano**. |
+| **8. Comprobador RESUMEN ↔ Esquema** | Cruza las señales y servos/variadores importados del **RESUMEN** con los marcadores del **esquema PDF**: tarjetas/módulos del esquema sin referencia en el RESUMEN, servos/variadores sin hoja y señales con dirección o referencia PLC duplicada. |
+| **9. Experiencia, Instalador & Updates** | **Modo oscuro / claro** de alto contraste con botón Sol/Luna persistido, **icono propio** en EXEs/accesos directos/favicon, **instalador GUI `SignalCopilot-Setup-<versión>.exe`**, lanzador **`SignalCopilot.exe`** con apertura automática del navegador, CI de **GitHub Releases** y **auto-actualizador en segundo plano**. |
 
 ---
 

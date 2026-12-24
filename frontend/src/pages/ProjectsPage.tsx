@@ -19,6 +19,7 @@ import {
   Radar,
   RefreshCw,
   Settings2,
+  ShieldCheck,
   Upload,
 } from 'lucide-react';
 import { api } from '../api/client';
@@ -26,6 +27,7 @@ import { useI18n } from '../i18n';
 import { SearchableSelect } from '../components/common/SearchableSelect';
 import { ImportPage } from './ImportPage';
 import { AuditPage } from './AuditPage';
+import { ConsistencyPage } from './ConsistencyPage';
 import { type ProjectSubTab, useProjectStore, useUiStore } from '../store/stores';
 import type {
   AutodetectPlcResult,
@@ -379,6 +381,7 @@ export function ProjectsPage() {
             { id: 'list' as ProjectSubTab, label: t('proj.tab.list'), icon: FolderKanban },
             { id: 'import' as ProjectSubTab, label: t('proj.tab.import'), icon: Upload },
             { id: 'audit' as ProjectSubTab, label: t('proj.tab.audit'), icon: FileSpreadsheet },
+            { id: 'check' as ProjectSubTab, label: t('proj.tab.check'), icon: ShieldCheck },
           ].map((st) => {
             const Icon = st.icon;
             const active = projectSubTab === st.id;
@@ -401,6 +404,7 @@ export function ProjectsPage() {
 
       {projectSubTab === 'import' && <ImportPage />}
       {projectSubTab === 'audit' && <AuditPage />}
+      {projectSubTab === 'check' && <ConsistencyPage />}
 
       {projectSubTab === 'list' && (
     <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-5 space-y-6">
