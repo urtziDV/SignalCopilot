@@ -61,8 +61,18 @@ class ProjectRead(BaseModel):
     checked_count: int = 0
 
 
+class NetworkInterfaceInfo(BaseModel):
+    name: str
+    description: str = ""
+    ip: str
+    url: str
+    status: str = ""
+    label: str = ""
+
+
 class NetworkInfo(BaseModel):
     hostname: str
     port: int
     addresses: list[str]
     urls: list[str]
+    interfaces: list[NetworkInterfaceInfo] = Field(default_factory=list)

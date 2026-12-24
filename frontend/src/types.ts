@@ -558,11 +558,21 @@ export interface ProjectSummary {
   }>;
 }
 
+export interface NetworkInterfaceInfo {
+  name: string;
+  description: string;
+  ip: string;
+  url: string;
+  status: string;
+  label: string;
+}
+
 export interface NetworkInfo {
   hostname: string;
   port: number;
   addresses: string[];
   urls: string[];
+  interfaces: NetworkInterfaceInfo[];
 }
 
 export interface ConsistencyFinding {

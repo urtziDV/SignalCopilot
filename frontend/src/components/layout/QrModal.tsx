@@ -16,7 +16,7 @@ export function QrModal({ open, onClose }: { open: boolean; onClose: () => void 
       .getNetworkInfo()
       .then((res) => {
         setInfo(res);
-        setSelectedUrl(res.urls[0] || window.location.origin);
+        setSelectedUrl(res.interfaces?.[0]?.url || res.urls[0] || window.location.origin);
       })
       .catch(() => {
         setSelectedUrl(window.location.origin);
@@ -26,6 +26,20 @@ export function QrModal({ open, onClose }: { open: boolean; onClose: () => void 
   if (!open) return null;
 
   const activeUrl = selectedUrl || window.location.origin;
+  const interfaceOptions =
+    info?.interfaces && info.interfaces.length > 0
+      ? info.interfaces.map((iface) => {
+          const fineName = iface.name || `Interfaz ${iface.ip}`;
+          const details = [iface.description, iface.status].filter(Boolean).join(' · ');
+          return {
+            value: iface.url,
+            label: `${fineName} — ${iface.ip}:${info.port}`,
+            sublabel: details || iface.url,
+            keywords: `${fineName} ${iface.description} ${iface.status} ${iface.ip} ${iface.url}`,
+          };
+        })
+      : (info?.urls || []).map((u) => ({ value: u, label: u, sublabel: undefined, keywords: u }));
+  const hasInterfaces = (info?.interfaces?.length || info?.urls.length || 0) > 1;
 
   const handleCopy = async () => {
     try {
@@ -64,7 +78,7 @@ export function QrModal({ open, onClose }: { open: boolean; onClose: () => void 
           <QRCodeSVG value={activeUrl} size={200} level="M" />
         </div>
 
-        {info && info.urls.length > 1 && (
+        {info && hasInterfaces && (
           <div className="mb-3">
             <label className="block text-xs uppercase tracking-wider text-slate-400 mb-1">
               Interfaz de red
@@ -72,7 +86,7 @@ export function QrModal({ open, onClose }: { open: boolean; onClose: () => void 
             <SearchableSelect
               value={activeUrl}
               onChange={(val) => setSelectedUrl(val)}
-              options={info.urls.map((u) => ({ value: u, label: u }))}
+              options={interfaceOptions}
               searchPlaceholder="Buscar interfaz o IP..."
               buttonClassName="font-mono-ind"
               ariaLabel="Seleccionar interfaz de red"

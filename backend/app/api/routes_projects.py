@@ -1,4 +1,5 @@
 import socket
+from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi.responses import Response
@@ -86,11 +87,55 @@ async def health_check() -> dict:
 async def get_network_info() -> NetworkInfo:
     ips = _local_ipv4_addresses()
     urls = [f"http://{ip}:{settings.PORT}" for ip in ips]
+    interfaces: list[dict[str, Any]] = []
+    seen_ips: set[str] = set()
+    try:
+        adapters = await list_network_adapters()
+    except Exception:
+        adapters = []
+    for adapter in adapters:
+        ip = str(adapter.get("ip") or "").strip()
+        if not ip or ip.startswith("127.") or ip.startswith("169.254."):
+            continue
+        if ip in seen_ips:
+            continue
+        seen_ips.add(ip)
+        name = str(adapter.get("name") or adapter.get("description") or f"Interfaz {ip}").strip()
+        interfaces.append(
+            {
+                "name": name,
+                "description": str(adapter.get("description") or "").strip(),
+                "ip": ip,
+                "url": f"http://{ip}:{settings.PORT}",
+                "status": str(adapter.get("status") or "").strip(),
+                "label": str(adapter.get("label") or "").strip(),
+            }
+        )
+    # Include any address found by the socket fallback even if the adapter name
+    # could not be resolved, so the QR modal never loses a reachable URL.
+    for ip in ips:
+        if ip in seen_ips or ip.startswith("127."):
+            continue
+        seen_ips.add(ip)
+        interfaces.append(
+            {
+                "name": f"Interfaz {ip}",
+                "description": "",
+                "ip": ip,
+                "url": f"http://{ip}:{settings.PORT}",
+                "status": "",
+                "label": f"Interfaz · {ip}",
+            }
+        )
+    if interfaces:
+        urls = [i["url"] for i in interfaces]
+        ips = [i["ip"] for i in interfaces]
     return NetworkInfo(
         hostname=socket.gethostname(),
         port=settings.PORT,
         addresses=ips,
         urls=urls,
+        interfaces=interfaces,
     )
 
 
