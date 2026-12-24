@@ -1,16 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Activity,
   AlertTriangle,
   Bot,
   CheckCircle2,
   Cpu,
-  FileCode2,
   Plus,
-  Power,
   RefreshCw,
   Save,
-  Timer,
   Trash2,
   Upload,
   Wifi,
@@ -656,35 +652,6 @@ export function RobotsPanel() {
                   <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" /> {live.error}
                 </div>
               )}
-            </div>
-
-            {/* Live status cards */}
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
-              {ROLE_STATE_KEYS.map((role) => {
-                const idx = form.variables.findIndex((v) => v.role === role);
-                const variable = idx >= 0 ? form.variables[idx] : null;
-                const value = idx >= 0 ? liveValue(idx) : undefined;
-                return (
-                  <div key={role} className="rounded-xl border border-slate-800 bg-slate-900 p-3">
-                    <div className="flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wide text-slate-500">
-                      <span className="flex items-center gap-1.5">
-                        {role === 'state' && <Activity className="h-3.5 w-3.5 text-sky-400" />}
-                        {role === 'program' && <FileCode2 className="h-3.5 w-3.5 text-amber-400" />}
-                        {role === 'error' && <AlertTriangle className="h-3.5 w-3.5 text-rose-400" />}
-                        {role === 'servo_on' && <Power className="h-3.5 w-3.5 text-emerald-400" />}
-                        {role === 'sync' && <RefreshCw className="h-3.5 w-3.5 text-sky-400" />}
-                        {role === 'cycle_time' && <Timer className="h-3.5 w-3.5 text-violet-400" />}
-                        {ROLE_LABEL[role] || role}
-                      </span>
-                      {variable?.address && <span className="normal-case font-mono-ind text-[9px] text-slate-600">{variable.name}</span>}
-                    </div>
-                    <div className={`mt-1 text-xl font-black font-mono-ind truncate ${valueTone(role, value)}`}>
-                      {!variable ? '—' : formatValue(value)}
-                    </div>
-                    {!variable && <div className="text-[10px] text-slate-600">Sin variable asignada</div>}
-                  </div>
-                );
-              })}
             </div>
 
             {/* Template hints */}
