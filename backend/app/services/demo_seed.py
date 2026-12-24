@@ -1187,6 +1187,7 @@ async def _ensure_demo_checklist(project_id: int, db: AsyncSession) -> None:
         10: "Servo vertical 320M1 en FAULT de demo; revisar freno y autotune.",
         13: "Repasar eventos de puertos IO-Link antes del cierre.",
     }
+    extra_title = "Red EtherCAT sin errores RX/CRC ni dispositivos ausentes"
     now = datetime.now(timezone.utc)
     if not items:
         for idx, (section, title) in enumerate(DEFAULT_CHECKLIST_TEMPLATE):
@@ -1206,7 +1207,7 @@ async def _ensure_demo_checklist(project_id: int, db: AsyncSession) -> None:
             ChecklistItem(
                 project_id=project_id,
                 section="Comunicaciones",
-                title="Red EtherCAT sin errores RX/CRC ni dispositivos ausentes",
+                title=extra_title,
                 status="NA",
                 notes="No aplica: la demo usa PROFINET, ASi e IO-Link.",
                 checked_by="Equipo Demo",
@@ -1216,24 +1217,27 @@ async def _ensure_demo_checklist(project_id: int, db: AsyncSession) -> None:
         )
         await db.commit()
         return
-    # Existing demo created before this enhancement: only fill statuses if untouched.
-    if any(item.status != "PENDING" for item in items):
-        return
+
+    changed = False
     max_order = max((item.sort_order for item in items), default=-1)
-    for idx, item in enumerate(items):
-        if idx >= len(statuses):
-            break
-        item.status = statuses[idx]
-        item.notes = notes.get(idx, "")
-        if item.status != "PENDING":
-            item.checked_by = "Equipo Demo"
-            item.checked_at = now
-    if not any("EtherCAT" in item.title for item in items):
+    # Existing demo created before this enhancement: only fill statuses if untouched.
+    if not any(item.status != "PENDING" for item in items):
+        for idx, item in enumerate(items):
+            if idx >= len(statuses):
+                break
+            item.status = statuses[idx]
+            item.notes = notes.get(idx, "")
+            if item.status != "PENDING":
+                item.checked_by = "Equipo Demo"
+                item.checked_at = now
+            changed = True
+    # The custom EtherCAT NA item is independent from the template's IO-Link/EtherCAT row.
+    if not any(item.title.strip() == extra_title for item in items):
         db.add(
             ChecklistItem(
                 project_id=project_id,
                 section="Comunicaciones",
-                title="Red EtherCAT sin errores RX/CRC ni dispositivos ausentes",
+                title=extra_title,
                 status="NA",
                 notes="No aplica: la demo usa PROFINET, ASi e IO-Link.",
                 checked_by="Equipo Demo",
@@ -1241,7 +1245,9 @@ async def _ensure_demo_checklist(project_id: int, db: AsyncSession) -> None:
                 sort_order=max_order + 1,
             )
         )
-    await db.commit()
+        changed = True
+    if changed:
+        await db.commit()
 
 
 async def _ensure_demo_schematic(project_id: int, db: AsyncSession) -> None:
