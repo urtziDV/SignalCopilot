@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 
 from app.services.network_topology import _ber_oid, _decode_oid, _diff_snapshots, _read_tlv, parse_lldp_frame
-from app.services.robot_backup_importer import parse_robot_backup
+from app.services.robot_backup_importer import normalize_kawasaki_variables, parse_robot_backup
 from app.services.robot_reader import read_robot_live
 from app.services.robot_templates import suggest_role
 from app.main import app
@@ -98,7 +98,9 @@ def test_robot_backup_importer_kawasaki_varini_single_as():
         b"  i_motor_on = 1065    ; Dedicadas. MOTOR ON\r\n"
         b"  i_cycle_start = 1067 ; Dedicadas. CYCLE START\r\n"
         b"  i_gar_in[0] = 1035   ; Garra. Entradas. Bit 0\r\n"
+        b"  i_warning_b0 = 1465  ; Avisos robot. Byte 0\r\n"
         b"  o_motor_on = 65      ; ESTADO MOTOR\r\n"
+        b"  o_warning_b0 = 465   ; Avisos robot. Byte 0\r\n"
         b"  o_error = 66         ; ESTADO ERROR\r\n"
         b"  carton_base_nec[1] = 2211\r\n"
         b".END\r\n"
@@ -117,10 +119,36 @@ def test_robot_backup_importer_kawasaki_varini_single_as():
     assert by_name["o_error"]["io_type"] == "DO"
     assert by_name["o_error"]["address"] == "$OUT[66]"
     assert by_name["o_error"]["inferred_role"] == "error"
+    # Kawasaki _b0 group aliases: i_* → GI, o_* → GO (frontend stores them as INT).
+    assert by_name["i_warning_b0"]["io_type"] == "GI"
+    assert by_name["i_warning_b0"]["address"] == "$IN[1465]"
+    assert by_name["o_warning_b0"]["io_type"] == "GO"
+    assert by_name["o_warning_b0"]["address"] == "$OUT[465]"
     assert "i_gar_in[0]" in by_name
     # Only E/S aliases from .PROGRAM varini are imported; other programs/variables are ignored.
     assert "carton_base_nec[1]" not in by_name
     assert "i_simulada" not in by_name
+
+
+def test_normalize_kawasaki_b0_variables():
+    variables = [
+        {"name": "o_status_b0", "io_direction": "DO", "data_type": "BOOL"},
+        {"name": "i_warning_b0", "io_direction": "DI", "data_type": "BOOL"},
+        {"name": "o_robot_start", "io_direction": "DO", "data_type": "BOOL"},
+        {"name": "i_robot_ready", "io_direction": "DI", "data_type": "BOOL"},
+    ]
+    assert normalize_kawasaki_variables(variables) is True
+    by_name = {v["name"]: v for v in variables}
+    assert by_name["o_status_b0"]["io_direction"] == "GO"
+    assert by_name["o_status_b0"]["data_type"] == "INT"
+    assert by_name["i_warning_b0"]["io_direction"] == "GI"
+    assert by_name["i_warning_b0"]["data_type"] == "INT"
+    assert by_name["o_robot_start"]["io_direction"] == "DO"
+    assert by_name["o_robot_start"]["data_type"] == "BOOL"
+    assert by_name["i_robot_ready"]["io_direction"] == "DI"
+    assert by_name["i_robot_ready"]["data_type"] == "BOOL"
+    # Idempotent.
+    assert normalize_kawasaki_variables(variables) is False
 
 
 def test_robot_templates_role_detection():

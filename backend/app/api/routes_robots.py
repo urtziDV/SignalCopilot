@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
 from app.db.models import Project, RobotAsset, Signal
-from app.services.robot_backup_importer import parse_robot_backup
+from app.services.robot_backup_importer import normalize_kawasaki_variables, parse_robot_backup
 from app.services.robot_reader import close_robot_session, read_robot_live
 from app.services.robot_templates import get_templates
 
@@ -167,6 +167,9 @@ async def create_robot(
     port = payload.port
     if port == 4840 and protocol != "opcua":
         port = int((template or {}).get("default_port") or (23 if brand == "kawasaki" else 44818))
+    variables = [v.model_dump() for v in payload.variables]
+    if brand == "kawasaki":
+        normalize_kawasaki_variables(variables)
     robot = RobotAsset(
         project_id=project_id,
         tag=payload.tag.strip(),
@@ -182,7 +185,7 @@ async def create_robot(
         password=payload.password,
         plc_ref=payload.plc_ref,
         notes=payload.notes,
-        variables_json=json.dumps([v.model_dump() for v in payload.variables], ensure_ascii=False),
+        variables_json=json.dumps(variables, ensure_ascii=False),
     )
     db.add(robot)
     await db.commit()
@@ -210,7 +213,13 @@ async def update_robot(
         if value is not None:
             setattr(robot, key, value)
     if variables is not None:
+        if (robot.brand or "").lower() == "kawasaki":
+            normalize_kawasaki_variables(variables)
         robot.variables_json = json.dumps(variables, ensure_ascii=False)
+    elif (robot.brand or "").lower() == "kawasaki":
+        current_variables = _parse_variables(robot.variables_json)
+        if normalize_kawasaki_variables(current_variables):
+            robot.variables_json = json.dumps(current_variables, ensure_ascii=False)
     await db.commit()
     await db.refresh(robot)
     if connection_changed or variables is not None:

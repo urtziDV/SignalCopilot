@@ -130,6 +130,41 @@ def detect_brand(entries: list[tuple[str, str]]) -> str:
     return best[0] if best[1] > 0 else "generic"
 
 
+def kawasaki_io_type(name: str, io_type: str) -> str:
+    """Kawasaki _b0 group signals are GI/GO; other i_/o_ aliases stay DI/DO."""
+    low = (name or "").strip().lower()
+    if low.endswith("_b0"):
+        if low.startswith("i_"):
+            return "GI"
+        if low.startswith("o_"):
+            return "GO"
+    if not io_type:
+        if low.startswith("i_"):
+            return "DI"
+        if low.startswith("o_"):
+            return "DO"
+    return io_type
+
+
+def normalize_kawasaki_variables(variables: list[dict[str, Any]]) -> bool:
+    """Fix already imported Kawasaki variables (direction + group data type)."""
+    changed = False
+    for variable in variables:
+        if not isinstance(variable, dict):
+            continue
+        current = str(variable.get("io_direction") or "").upper()
+        target = kawasaki_io_type(str(variable.get("name") or ""), current)
+        if not target:
+            continue
+        if current != target:
+            variable["io_direction"] = target
+            changed = True
+        if target in ("GI", "GO") and str(variable.get("data_type") or "").upper() != "INT":
+            variable["data_type"] = "INT"
+            changed = True
+    return changed
+
+
 def _add_signal(
     store: dict[tuple[str, str, str], dict[str, Any]],
     name: str,
@@ -254,6 +289,7 @@ def _parse_kawasaki(
             else:
                 # Other variables (recipe limits, always_0/1, etc.) are not E/S.
                 continue
+            io = kawasaki_io_type(name, io)
             _add_signal(store, name, io, address, number, filename, brand, description=comment)
             added_from_varini = True
 
@@ -266,15 +302,20 @@ def _parse_kawasaki(
             name = m.group(1)
             idx = int(m.group(2)) if m.group(2) else None
             low = name.lower()
-            if low.startswith(("do", "out")):
+            if low.startswith(("do", "out", "o_")):
                 io = "DO"
-            elif low.startswith(("in", "di")):
+            elif low.startswith(("in", "di", "i_")):
                 io = "DI"
             else:
                 io = "IO"
+            io = kawasaki_io_type(name, io)
             _add_signal(store, name, io, name, idx, filename, brand)
         for m in _KAWASAKI_SIG_NAME_RE.finditer(text):
-            _add_signal(store, m.group(1), "DI", m.group(1), None, filename, brand)
+            sig_name = m.group(1)
+            low = sig_name.lower()
+            io = "DO" if low.startswith("o_") else "DI"
+            io = kawasaki_io_type(sig_name, io)
+            _add_signal(store, sig_name, io, sig_name, None, filename, brand)
         for m in _KAWASAKI_SIG_READ_RE.finditer(text):
             idx = int(m.group(1))
             _add_signal(store, f"IN[{idx}]", "DI", f"$IN[{idx}]", idx, filename, brand)

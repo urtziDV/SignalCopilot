@@ -1,4 +1,6 @@
 import asyncio
+import json
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
@@ -32,10 +34,40 @@ from app.db.database import init_db
 from app.drivers.registry import registry
 from app.services.updater import update_manager
 
+logger = logging.getLogger(__name__)
+
+
+async def _normalize_existing_kawasaki_robots() -> None:
+    """Backfill Kawasaki GI/GO direction and INT type for previously imported robots."""
+    from sqlalchemy import select
+
+    from app.db.database import AsyncSessionLocal
+    from app.db.models import RobotAsset
+    from app.services.robot_backup_importer import normalize_kawasaki_variables
+
+    try:
+        async with AsyncSessionLocal() as db:
+            result = await db.execute(select(RobotAsset).where(RobotAsset.brand == "kawasaki"))
+            changed = False
+            for robot in result.scalars().all():
+                try:
+                    variables = json.loads(robot.variables_json or "[]")
+                except (TypeError, ValueError):
+                    continue
+                if isinstance(variables, list) and normalize_kawasaki_variables(variables):
+                    robot.variables_json = json.dumps(variables, ensure_ascii=False)
+                    changed = True
+            if changed:
+                await db.commit()
+                logger.info("Variables de robots Kawasaki normalizadas (señales _b0 → GI/GO)")
+    except Exception:
+        logger.exception("No se pudieron normalizar las variables Kawasaki existentes")
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     await init_db()
+    await _normalize_existing_kawasaki_robots()
     await registry.watchdog.start()
     update_task = None
     if settings.UPDATE_CHECK_ON_STARTUP:

@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.5.15
+> **Versión de referencia:** 0.5.16
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -284,7 +284,7 @@ Inventario/diagnóstico de motores y transportadores presentes en las señales o
 
 - Alta de robots con marca, modelo, controlador, protocolo, IP/puerto y variables.
 - **Plantillas:** Siemens/ABB, KUKA, Fanuc, Kawasaki, etc. Kawasaki usa por defecto `ethernet_ip` y puerto **23**.
-- **Importar backup:** sube los archivos del respaldo del robot (ABB `.cfg`, KUKA `.dat`, Fanuc `.ls`, Kawasaki `.as`...). La app detecta las señales y crea/actualiza las variables. En Kawasaki también lee `varini` del `.PROGRAM` y `.ROBOTDATA`.
+- **Importar backup:** sube los archivos del respaldo del robot (ABB `.cfg`, KUKA `.dat`, Fanuc `.ls`, Kawasaki `.as`...). La app detecta las señales y crea/actualiza las variables. En Kawasaki lee `varini` del `.PROGRAM` y `.ROBOTDATA`; las señales que terminan en `_b0` se importan como **GI** (si empiezan por `i_`) o **GO** (si empiezan por `o_`), con tipo **INT**, mientras que el resto de `i_`/`o_` quedan como DI/DO booleanas.
 - **Live:** la tabla de variables muestra el valor en vivo de las variables que definas. No hay tarjetas fijas de estado/programa/error/tiempo de ciclo: esos roles deben mapearse con las señales reales del robot. En la Demo, el robot ABB usa `mock` y el Kawasaki está configurado por EtherNet/IP sin robot físico.
 
 ### 7.5. Handshake PLC↔Robot
