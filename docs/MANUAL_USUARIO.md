@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.1
+> **Versión de referencia:** 0.8.2
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -211,6 +211,14 @@ Al reimportar, las marcas de test de los elementos que hayas hecho **en la app**
 4. Marca **OK**, **NOK**, **Cruce** o añade una nota/foto. El botón **Auto-siguiente** salta a la siguiente DI pendiente al marcar una OK. **Agrupar por armario** ayuda cuando hay muchas tarjetas.
 
 La tarjeta muestra el **estado físico** (LED grande), la **dirección**, la **referencia PLC** y el bus. El estado de la señal se guarda en SQLite y se sincroniza por WebSocket con otros técnicos.
+
+### 5.2.1. Evidencias fotográficas
+
+- Pulsa **Foto** (o el icono de cámara en la lista) para adjuntar una evidencia a la señal.
+- Cuando la señal ya tiene una foto, junto a la cámara aparece una **miniatura con un punto verde**. Púlsala para abrir el visor ampliado.
+- El visor muestra **tag, dirección, descripción, autor** y la imagen; incluye **Abrir original** para verla a tamaño completo.
+- Se cierra con la **X**, pulsando fuera o con **Esc**.
+- La foto se sincroniza por WebSocket: los demás técnicos conectados al proyecto también ven la miniatura y pueden revisarla.
 
 ![I/O Check con Signal Hunter y simulador](screenshots/04_io_signal_hunter_sim.png)
 

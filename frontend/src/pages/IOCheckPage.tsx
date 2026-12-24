@@ -29,6 +29,7 @@ import { useI18n } from '../i18n';
 import { ExpectedSignalPicker } from '../components/common/ExpectedSignalPicker';
 import { SearchableSelect } from '../components/common/SearchableSelect';
 import { BusBadge, NormalStateBadge, SafetyBadge, StatusBadge } from '../components/common/StatusBadge';
+import { PhotoEvidenceModal } from '../components/common/PhotoEvidenceModal';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
 import type { BusType, ChatteringReport, CheckStatus, NCRestReport, Signal } from '../types';
 import { sound } from '../utils/sound';
@@ -183,6 +184,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
   const [pulseSec, setPulseSec] = useState(2.0);
   const [confirmDo, setConfirmDo] = useState(false);
   const [selectedAnalogId, setSelectedAnalogId] = useState<number | null>(null);
+  const [photoPreviewId, setPhotoPreviewId] = useState<number | null>(null);
   const [autoNext, setAutoNext] = useState(true);
   const [groupByZone, setGroupByZone] = useState(false);
   const [ncReport, setNcReport] = useState<NCRestReport | null>(null);
@@ -565,10 +567,28 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
               <FileText className="h-4 w-4" />
             </button>
           )}
+          {sig.photo_path && (
+            <button
+              type="button"
+              onClick={() => setPhotoPreviewId(sig.id)}
+              title="Ver evidencia fotográfica"
+              aria-label={`Ver evidencia fotográfica de ${sig.tag}`}
+              className="relative min-h-[40px] min-w-[40px] overflow-hidden rounded-lg border border-emerald-500/50 bg-slate-950"
+            >
+              <img
+                src={sig.photo_path}
+                alt={`Evidencia de ${sig.tag}`}
+                className="h-10 w-10 object-cover"
+              />
+              <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-slate-900" />
+            </button>
+          )}
         </div>
       </div>
     );
   };
+
+  const photoPreviewSignal = photoPreviewId ? signals.find((s) => s.id === photoPreviewId) ?? null : null;
 
   // --- Analog computed state ---
   const selectedAnalog = analogSignals.find((s) => s.id === selectedAnalogId) ?? null;
@@ -1037,7 +1057,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                   className="w-full min-h-[44px] rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100"
                 />
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className={`grid grid-cols-2 ${huntedSig.photo_path ? 'sm:grid-cols-5' : 'sm:grid-cols-4'} gap-2.5`}>
                   <button
                     onClick={() => handleCheck(huntedSig, 'OK')}
                     title={huntedSig.check_status === 'OK' ? 'Volver a PENDIENTE' : 'Marcar OK'}
@@ -1079,6 +1099,22 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       }}
                     />
                   </label>
+                  {huntedSig.photo_path && (
+                    <button
+                      type="button"
+                      onClick={() => setPhotoPreviewId(huntedSig.id)}
+                      title="Ver evidencia fotográfica"
+                      className="relative min-h-[56px] overflow-hidden rounded-xl border border-emerald-500/50 bg-slate-950 text-emerald-200 font-bold text-sm flex items-center justify-center gap-2"
+                    >
+                      <img
+                        src={huntedSig.photo_path}
+                        alt={`Evidencia de ${huntedSig.tag}`}
+                        className="h-12 w-12 rounded-lg object-cover"
+                      />
+                      <span>Ver foto</span>
+                      <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-slate-950" />
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -1250,6 +1286,22 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                         }}
                       />
                     </label>
+                    {sig.photo_path && (
+                      <button
+                        type="button"
+                        onClick={() => setPhotoPreviewId(sig.id)}
+                        title="Ver evidencia fotográfica"
+                        aria-label={`Ver evidencia fotográfica de ${sig.tag}`}
+                        className="relative min-h-[40px] min-w-[40px] overflow-hidden rounded-lg border border-emerald-500/50 bg-slate-950"
+                      >
+                        <img
+                          src={sig.photo_path}
+                          alt={`Evidencia de ${sig.tag}`}
+                          className="h-10 w-10 object-cover"
+                        />
+                        <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-slate-900" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -1463,6 +1515,22 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                             title="Ver en esquema PDF"
                           >
                             <FileText className="h-3 w-3" />
+                          </button>
+                        )}
+                        {sig.photo_path && (
+                          <button
+                            type="button"
+                            onClick={() => setPhotoPreviewId(sig.id)}
+                            title="Ver evidencia fotográfica"
+                            aria-label={`Ver evidencia fotográfica de ${sig.tag}`}
+                            className="relative h-8 w-8 overflow-hidden rounded-lg border border-emerald-500/50 bg-slate-950"
+                          >
+                            <img
+                              src={sig.photo_path}
+                              alt={`Evidencia de ${sig.tag}`}
+                              className="h-8 w-8 object-cover"
+                            />
+                            <span className="absolute right-0 top-0 h-1.5 w-1.5 rounded-full bg-emerald-400" />
                           </button>
                         )}
                         <StatusBadge status={sig.check_status} />
@@ -1920,6 +1988,12 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             </div>
           </div>
         </div>
+      )}
+      {photoPreviewSignal && (
+        <PhotoEvidenceModal
+          signal={photoPreviewSignal}
+          onClose={() => setPhotoPreviewId(null)}
+        />
       )}
     </div>
   );
