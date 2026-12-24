@@ -177,6 +177,7 @@ html.light .bg-amber-950\/30,
 html.light .bg-amber-950\/25,
 html.light .bg-amber-950\/20,
 html.light .bg-amber-950\/15,
+html.light .bg-amber-500\/5,
 html.light .bg-amber-500\/10,
 html.light .bg-amber-500\/15,
 html.light .bg-amber-500\/20 {
@@ -247,6 +248,11 @@ html.light .bg-black\/80 {
 }
 
 /* Deepened semantic foreground text for high contrast on light backgrounds */
+html.light .text-amber-100,
+html.light .text-amber-100\/80,
+html.light .text-amber-100\/90 {
+  color: #92400e;
+}
 html.light .text-amber-200,
 html.light .text-amber-300,
 html.light .text-amber-400 {

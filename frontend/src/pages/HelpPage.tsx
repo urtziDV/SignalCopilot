@@ -21,7 +21,7 @@ type Projector = (x: number, y: number, z: number) => { x: number; y: number; de
 const FLOOR_W = 1200;
 const FLOOR_H = 800;
 const CONVEYOR_TOP = 150;
-const PALLET_TOP = 300;
+const PALLET_TOP = 280;
 const LOAD_TOP = 600;
 const DEFAULT_VIEW: View = { yaw: -0.65, pitch: 0.9, zoom: 0.95 };
 
@@ -49,6 +49,34 @@ function projectFactory(w: number, h: number, view: View): Projector {
       depth: y1 * cosP + z * sinP,
     };
   };
+}
+
+function drawCanvasLabel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  text: string,
+  color = '#e2e8f0',
+  options: { align?: CanvasTextAlign; size?: number; weight?: number; background?: string } = {},
+) {
+  const size = options.size ?? 10;
+  const weight = options.weight ?? 700;
+  const align = options.align ?? 'left';
+  ctx.save();
+  ctx.font = `${weight} ${size}px Inter, system-ui, sans-serif`;
+  const width = ctx.measureText(text).width;
+  const left = align === 'center' ? x - width / 2 : align === 'right' ? x - width : x;
+  const padX = 5;
+  const padY = 3;
+  ctx.fillStyle = options.background ?? 'rgba(2,6,23,0.82)';
+  ctx.beginPath();
+  ctx.roundRect(left - padX, y - size / 2 - padY, width + padX * 2, size + padY * 2, 4);
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, left, y);
+  ctx.restore();
 }
 
 function shade(hex: string, factor: number, alpha = 1): string {
@@ -178,15 +206,10 @@ function drawSideBarriers(
     }
   }
   if (labels) {
-    ctx.save();
-    ctx.font = '800 10px Inter, system-ui, sans-serif';
-    ctx.textAlign = 'left';
     for (const [y, name] of [[yNear, 'BARRERA LADO A'], [yFar, 'BARRERA LADO B']] as const) {
       const pos = project(250, y, Math.min(840, bottom + 95));
-      ctx.fillStyle = color;
-      ctx.fillText(name, pos.x, pos.y);
+      drawCanvasLabel(ctx, pos.x, pos.y, name, color, { size: 10, weight: 800 });
     }
-    ctx.restore();
   }
 }
 
@@ -199,13 +222,8 @@ function drawLightCurtain(ctx: CanvasRenderingContext2D, project: Projector, x =
   for (let y = 260; y <= 540; y += 40) {
     drawBox(ctx, project, x - 3, y, 145, 6, 6, 710, '#34d399', 0.7);
   }
-  ctx.save();
   const label = project(x, 400, 930);
-  ctx.font = '800 10px Inter, system-ui, sans-serif';
-  ctx.fillStyle = '#a7f3d0';
-  ctx.textAlign = 'center';
-  ctx.fillText('BARRERA', label.x, label.y);
-  ctx.restore();
+  drawCanvasLabel(ctx, label.x, label.y, 'BARRERA', '#a7f3d0', { align: 'center', size: 10, weight: 800 });
 }
 
 function drawFloorMeasureX(
@@ -230,33 +248,33 @@ function drawFloorMeasureX(
     ctx.beginPath(); ctx.moveTo(p.x, p.y - 6); ctx.lineTo(p.x, p.y + 6); ctx.stroke();
   }
   const mid = project((x1 + x2) / 2, y, z);
-  ctx.font = '700 10px Inter, system-ui, sans-serif';
-  ctx.fillStyle = color;
-  ctx.textAlign = 'center';
-  ctx.fillText(label, mid.x, mid.y - 8);
+  drawCanvasLabel(ctx, mid.x, mid.y - 8, label, color, { align: 'center', size: 10 });
   ctx.restore();
 }
 
 function drawPallet(ctx: CanvasRenderingContext2D, project: Projector) {
-  // Bottom boards
+  // Tablas inferiores
   for (const y of [312, 405, 498]) {
     drawBox(ctx, project, 480, y, CONVEYOR_TOP, 280, 34, 16, '#92400e', 0.96);
   }
-  // Blocks (tacos)
+  // Tacos en proporción: 3 x 3 bloques, no pilares altos.
+  const blockHeight = PALLET_TOP - 20 - (CONVEYOR_TOP + 16);
   for (const x of [486, 606, 726]) {
-    drawBox(ctx, project, x, 312, CONVEYOR_TOP + 16, 28, 228, 114, '#78350f', 0.98);
+    for (const y of [318, 408, 498]) {
+      drawBox(ctx, project, x, y, CONVEYOR_TOP + 16, 34, 34, blockHeight, '#78350f', 0.98);
+    }
   }
-  // Top deck boards. The beam at PALLET_TOP crosses one of these boards.
-  for (const y of [312, 390, 468, 546 - 34]) {
-    drawBox(ctx, project, 480, y, 280, 280, 34, 20, '#b45309', 0.98);
+  // Tablas superiores. El haz a PALLET_TOP cruza una de estas tablas.
+  for (const y of [312, 390, 468, 512]) {
+    drawBox(ctx, project, 480, y, PALLET_TOP - 20, 280, 34, 20, '#b45309', 0.98);
   }
 }
 
 function drawLoad(ctx: CanvasRenderingContext2D, project: Projector) {
-  drawBox(ctx, project, 500, 322, PALLET_TOP, 240, 188, 300, '#d97706', 0.96);
-  drawBox(ctx, project, 516, 338, PALLET_TOP + 300, 208, 156, 24, '#fbbf24', 0.9);
+  drawBox(ctx, project, 500, 322, PALLET_TOP, 240, 188, LOAD_TOP - PALLET_TOP, '#d97706', 0.96);
+  drawBox(ctx, project, 516, 338, LOAD_TOP, 208, 156, 24, '#fbbf24', 0.9);
   drawBox(ctx, project, 516, 338, PALLET_TOP + 170, 208, 156, 8, '#92400e', 1);
-  drawBox(ctx, project, 516, 338, PALLET_TOP + 320, 208, 156, 8, '#92400e', 1);
+  drawBox(ctx, project, 516, 338, LOAD_TOP - 10, 208, 156, 8, '#92400e', 1);
 }
 
 function drawBeam(
@@ -312,10 +330,7 @@ function drawMeasure(
     ctx.beginPath(); ctx.moveTo(p.x - 8, p.y); ctx.lineTo(p.x + 8, p.y); ctx.stroke();
   }
   const mid = project(x, y, (z0 + z1) / 2);
-  ctx.font = '700 11px Inter, system-ui, sans-serif';
-  ctx.fillStyle = color;
-  ctx.textAlign = 'left';
-  ctx.fillText(label, mid.x + 12, mid.y + 3);
+  drawCanvasLabel(ctx, mid.x + 12, mid.y + 3, label, color, { size: 11 });
   ctx.restore();
 }
 
@@ -336,10 +351,7 @@ function drawSensor(
   ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
   drawBox(ctx, project, x - 16, y - 16, z - 14, 32, 32, 28, color, 1);
   const labelPos = project(x, y, z + 55);
-  ctx.font = '700 10px Inter, system-ui, sans-serif';
-  ctx.fillStyle = '#e2e8f0';
-  ctx.textAlign = 'center';
-  ctx.fillText(label, labelPos.x, labelPos.y);
+  drawCanvasLabel(ctx, labelPos.x, labelPos.y, label, '#f8fafc', { align: 'center', size: 10 });
   ctx.restore();
 }
 
@@ -399,16 +411,12 @@ export function HelpPage() {
         labels: true,
       });
       drawMeasure(ctx, project, 1040, 650, referenceZ, barrierZ, `${barrierHeight} mm`, color);
-      const refPos = project(250, 650, referenceZ);
-      ctx.font = '700 10px Inter, system-ui, sans-serif';
-      ctx.fillStyle = '#94a3b8';
-      ctx.textAlign = 'left';
-      ctx.fillText(barrierRef === 'rollers' ? 'REFERENCIA: RODILLOS' : 'REFERENCIA: SUELO', refPos.x - 25, refPos.y + 28);
+      const lowPoint = project(1040, 650, referenceZ);
+      const highPoint = project(1040, 650, barrierZ);
+      drawCanvasLabel(ctx, lowPoint.x - 12, lowPoint.y, barrierRef === 'rollers' ? 'RODILLOS' : 'SUELO', '#94a3b8', { align: 'right', size: 9 });
+      drawCanvasLabel(ctx, highPoint.x - 12, highPoint.y, 'BORDE INFERIOR', '#94a3b8', { align: 'right', size: 9 });
       const panelLabel = project(600, 168, Math.min(870, barrierZ + 75));
-      ctx.fillStyle = ok ? '#a7f3d0' : '#fecdd3';
-      ctx.textAlign = 'center';
-      ctx.font = '800 11px Inter, system-ui, sans-serif';
-      ctx.fillText(ok ? 'BARRERAS LATERALES CORRECTAS' : 'HUECO EXCESIVO', panelLabel.x, panelLabel.y);
+      drawCanvasLabel(ctx, panelLabel.x, panelLabel.y, ok ? 'BARRERAS LATERALES CORRECTAS' : 'HUECO EXCESIVO', ok ? '#a7f3d0' : '#fecdd3', { align: 'center', size: 11, weight: 800 });
     }
 
     if (topic === 'muting') {
@@ -436,20 +444,19 @@ export function HelpPage() {
       drawBeam(ctx, project, { x: sensorX, y: 180, z: mutingHeight }, { x: barrierX, y: 620, z: mutingHeight }, beamColor, blocked);
       drawBeam(ctx, project, { x: sensorX, y: 620, z: mutingHeight }, { x: barrierX, y: 180, z: mutingHeight }, beamColor, blocked);
       const cross = project((sensorX + barrierX) / 2, 400, mutingHeight);
-      ctx.save();
       ctx.beginPath();
       ctx.arc(cross.x, cross.y, 5, 0, Math.PI * 2);
       ctx.fillStyle = '#fbbf24';
       ctx.fill();
-      ctx.font = '800 10px Inter, system-ui, sans-serif';
-      ctx.fillStyle = '#fde68a';
-      ctx.textAlign = 'left';
-      ctx.fillText('Cruce de haces', cross.x + 14, cross.y - 22);
-      ctx.font = '700 9px Inter, system-ui, sans-serif';
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillText('100 mm antes de la barrera', cross.x + 14, cross.y - 8);
-      ctx.restore();
+      drawCanvasLabel(ctx, cross.x + 14, cross.y - 28, 'Cruce de haces', '#fde68a', { size: 10, weight: 800 });
+      drawCanvasLabel(ctx, cross.x + 14, cross.y - 10, '100 mm antes de la barrera', '#cbd5e1', { size: 9 });
       drawFloorMeasureX(ctx, project, sensorX, barrierX, 675, 0, '≈200 mm', '#38bdf8');
+      // Acotación dinámica: altura del haz desde el suelo.
+      drawMeasure(ctx, project, 300, 690, 0, mutingHeight, `${mutingHeight} mm`, '#38bdf8');
+      const heightBase = project(300, 690, 0);
+      const heightTop = project(300, 690, mutingHeight);
+      drawCanvasLabel(ctx, heightBase.x - 12, heightBase.y, 'SUELO', '#94a3b8', { align: 'right', size: 9 });
+      drawCanvasLabel(ctx, heightTop.x - 12, heightTop.y, 'HAZ', '#38bdf8', { align: 'right', size: 9 });
     }
 
     if (topic === 'mirror') {
@@ -472,19 +479,11 @@ export function HelpPage() {
         ctx.strokeStyle = '#fde68a';
         ctx.lineWidth = 2;
         ctx.stroke();
-        ctx.font = '800 11px Inter, system-ui, sans-serif';
-        ctx.fillStyle = '#fde68a';
-        ctx.textAlign = 'left';
-        ctx.fillText('CORTA LA TABLA SUPERIOR', hit.x + 12, hit.y - 10);
+        drawCanvasLabel(ctx, hit.x + 12, hit.y - 10, 'CORTA LA TABLA SUPERIOR', '#fde68a', { size: 11, weight: 800 });
         ctx.restore();
       } else {
         const hit = project(660, 430, 220);
-        ctx.save();
-        ctx.font = '800 11px Inter, system-ui, sans-serif';
-        ctx.fillStyle = '#fda4af';
-        ctx.textAlign = 'left';
-        ctx.fillText('PASA ENTRE LOS TACOS', hit.x + 12, hit.y - 10);
-        ctx.restore();
+        drawCanvasLabel(ctx, hit.x + 12, hit.y - 10, 'PASA ENTRE LOS TACOS', '#fda4af', { size: 11, weight: 800 });
       }
     }
 

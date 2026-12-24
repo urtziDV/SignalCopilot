@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.5
+> **Versión de referencia:** 0.8.6
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -507,7 +507,7 @@ La pestaña **Ayuda 3D** es una guía visual para quien empieza: explica criteri
 ### 16.1. Barreras y resguardos
 
 - Mueve la altura del hueco inferior con el deslizador y cambia la referencia entre **Suelo** y **Rodillos**.
-- La escena muestra una **barrera a cada lado del conveyor**, el hueco inferior y una cota; se pone en verde cuando el hueco es de **200 mm o menos** y en rojo si queda más alto.
+- La escena muestra una **barrera a cada lado del conveyor**, el hueco inferior y una **cota dinámica** que se mueve con el deslizador; se pone en verde cuando el hueco es de **200 mm o menos** y en rojo si queda más alto. La acotación indica el punto de referencia (suelo/rodillos) y el borde inferior del resguardo.
 - **Regla práctica:** el hueco inferior de cada barrera lateral no debe superar **200 mm** desde el suelo o desde los rodillos. Si queda más alto, no cumple y una persona podría acceder por debajo.
 - Prueba los botones `0`, `200` y `300 mm` para ver la diferencia.
 
@@ -515,7 +515,7 @@ La pestaña **Ayuda 3D** es una guía visual para quien empieza: explica criteri
 
 - Elige **Vacío** o **Con carga** y mueve la altura de las fotocélulas.
 - La escena muestra una **barrera lateral a cada lado del conveyor** y la barrera de seguridad que se va a mutear, con dos fotocélulas, espejos en el poste opuesto y **haces cruzados**.
-- **Montaje:** las dos fotocélulas van una a cada lado del conveyor, a unos **200 mm antes de la barrera**; los espejos van en el poste opuesto de la barrera y los haces se cruzan unos **100 mm antes** del eje de la barrera.
+- **Montaje:** las dos fotocélulas van una a cada lado del conveyor, a unos **200 mm antes de la barrera**; los espejos van en el poste opuesto de la barrera y los haces se cruzan unos **100 mm antes** del eje de la barrera. La escena muestra una **cota vertical dinámica desde el suelo hasta el haz** y una cota horizontal de 200 mm hasta la barrera.
 - **Altura:** las fotocélulas deben quedar **justo por encima del pallet vacío**, de modo que:
   - el pallet vacío pase sin cortar el haz (el muting no se activa);
   - un pallet con carga sí corte el haz (el muting se activa).
