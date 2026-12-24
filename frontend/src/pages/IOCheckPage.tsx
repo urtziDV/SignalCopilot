@@ -444,7 +444,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
       {/* Sub-navigation + Search + Filters (2 aligned rows) */}
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
+          <div className="flex max-w-full overflow-x-auto rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
             {[
               { id: 'DI' as SubTab, label: 'Signal Hunter (DI)', icon: Radar, count: diSignals.length },
               { id: 'DO' as SubTab, label: 'Salidas (DO)', icon: Power, count: doSignals.length },
@@ -457,7 +457,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                 <button
                   key={t.id}
                   onClick={() => setSubTab(t.id)}
-                  className={`min-h-[44px] px-3 sm:px-4 rounded-lg flex items-center gap-2 text-xs sm:text-sm font-bold transition ${
+                  className={`min-h-[44px] shrink-0 px-3 sm:px-4 rounded-lg flex items-center gap-2 text-xs sm:text-sm font-bold transition ${
                     active ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-slate-800'
                   }`}
                 >
@@ -925,7 +925,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
           </div>
 
           {/* Legend: physical input vs PLC-program variable on the same row */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[11px] text-slate-400">
+          <div className="hidden md:flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[11px] text-slate-400">
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
               Estado físico (<span className="font-mono-ind">%I...</span>)
@@ -947,7 +947,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
               return (
                 <div
                   key={sig.id}
-                  className={`flex flex-wrap items-center gap-3 px-4 py-3 transition ${
+                  className={`flex flex-col md:flex-row md:flex-wrap md:items-center gap-2 md:gap-3 px-3 sm:px-4 py-3 transition ${
                     isExpected
                       ? 'bg-sky-500/15 border-l-4 border-sky-400'
                       : 'hover:bg-slate-800/40'
@@ -961,7 +961,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                         ? 'Dejar de esperar esta señal (volver a modo libre)'
                         : 'Marcar como señal esperada en Signal Hunter'
                     }
-                    className="flex flex-1 min-w-[180px] items-center gap-3 text-left cursor-pointer"
+                    className="flex w-full md:flex-1 md:min-w-[180px] items-start md:items-center gap-3 text-left cursor-pointer"
                   >
                     <div
                       title={`Estado físico ${sig.address}: ${live ? 'ON' : 'OFF'}`}
@@ -975,12 +975,22 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-slate-100 text-sm">{sig.tag}</span>
                         {sig.plc_ref && (
-                          <PlcRefBadge plcRef={sig.plc_ref} active={plcStateFor(sig)} />
+                          <span className="hidden sm:inline-flex">
+                            <PlcRefBadge plcRef={sig.plc_ref} active={plcStateFor(sig)} />
+                          </span>
                         )}
                         <span className="font-mono-ind text-xs text-sky-300">{sig.address}</span>
-                        <NormalStateBadge state={sig.normal_state} />
-                        {sig.is_safety && <SafetyBadge ioType={sig.io_type} />}
-                        <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
+                        <span className="hidden sm:inline-flex">
+                          <NormalStateBadge state={sig.normal_state} />
+                        </span>
+                        {sig.is_safety && (
+                          <span className="hidden sm:inline-flex">
+                            <SafetyBadge ioType={sig.io_type} />
+                          </span>
+                        )}
+                        <span className="hidden sm:inline-flex">
+                          <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
+                        </span>
                         {sig.crossed_with_tag && (
                           <span className="text-[11px] font-bold text-amber-300">↔ {sig.crossed_with_tag}</span>
                         )}
@@ -1011,7 +1021,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                   <button
                     type="button"
                     onClick={() => selectExpectedDi(isExpected ? null : sig.id)}
-                    className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 transition ${
+                    className={`hidden md:inline-flex min-h-[34px] px-2.5 rounded-lg border text-[11px] font-bold items-center gap-1 transition ${
                       isExpected
                         ? 'border-sky-400 bg-sky-500 text-slate-950'
                         : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
@@ -1025,12 +1035,14 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                     <Radar className="h-3.5 w-3.5" />
                     {isExpected ? 'Esperando' : 'Esperar'}
                   </button>
-                  <StatusBadge status={sig.check_status} />
-                  <div className="flex items-center gap-1.5">
+                  <span className="hidden sm:inline-flex">
+                    <StatusBadge status={sig.check_status} />
+                  </span>
+                  <div className="flex w-full md:w-auto items-center gap-1.5">
                     <button
                       onClick={() => handleCheck(sig, 'OK')}
                       title={sig.check_status === 'OK' ? 'Volver a PENDIENTE' : 'Marcar OK'}
-                      className={`min-h-[40px] min-w-[44px] rounded-lg border font-bold text-xs ${
+                      className={`flex-1 md:flex-none min-h-[40px] min-w-[44px] rounded-lg border font-bold text-xs ${
                         sig.check_status === 'OK'
                           ? 'bg-emerald-600 text-white border-emerald-400 ring-2 ring-emerald-400/40'
                           : 'bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border-emerald-500/40'
@@ -1041,7 +1053,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                     <button
                       onClick={() => handleCheck(sig, 'NOK')}
                       title={sig.check_status === 'NOK' ? 'Volver a PENDIENTE' : 'Marcar NOK'}
-                      className={`min-h-[40px] min-w-[44px] rounded-lg border font-bold text-xs ${
+                      className={`flex-1 md:flex-none min-h-[40px] min-w-[44px] rounded-lg border font-bold text-xs ${
                         sig.check_status === 'NOK'
                           ? 'bg-rose-600 text-white border-rose-400 ring-2 ring-rose-400/40'
                           : 'bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border-rose-500/40'
@@ -1195,7 +1207,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[11px] text-slate-400">
+          <div className="hidden md:flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[11px] text-slate-400">
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-2.5 w-2.5 rounded-full bg-orange-400 shadow-[0_0_8px_#fb923c]" />
               Salida física (<span className="font-mono-ind">%Q...</span>)
@@ -1228,11 +1240,19 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-base font-extrabold text-white">{sig.tag}</span>
                         {sig.plc_ref && (
-                          <PlcRefBadge plcRef={sig.plc_ref} active={plcStateFor(sig)} />
+                          <span className="hidden sm:inline-flex">
+                            <PlcRefBadge plcRef={sig.plc_ref} active={plcStateFor(sig)} />
+                          </span>
                         )}
                         <span className="font-mono-ind text-xs text-orange-300">{sig.address}</span>
-                        {sig.is_safety && <SafetyBadge ioType={sig.io_type} />}
-                        <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
+                        {sig.is_safety && (
+                          <span className="hidden sm:inline-flex">
+                            <SafetyBadge ioType={sig.io_type} />
+                          </span>
+                        )}
+                        <span className="hidden sm:inline-flex">
+                          <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
+                        </span>
                       </div>
                       <div className="text-xs text-slate-400">{sig.description || 'Sin descripción'}</div>
                       <div className="text-[11px] font-mono-ind text-slate-500 mt-0.5">
