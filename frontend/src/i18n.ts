@@ -4,6 +4,7 @@ type Dict = Record<string, string>;
 
 const ES: Dict = {
   'nav.projects': 'Proyecto',
+  'nav.layout': 'Layout 3D',
   'nav.network': 'Redes & Hardware',
   'nav.iocheck': 'I/O Check',
   'nav.motion': 'Actuadores & Motion',
@@ -92,6 +93,7 @@ const ES: Dict = {
 
 const EN: Dict = {
   'nav.projects': 'Project',
+  'nav.layout': '3D Layout',
   'nav.network': 'Network & Hardware',
   'nav.iocheck': 'I/O Check',
   'nav.motion': 'Actuators & Motion',

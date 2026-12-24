@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.5.16
+> **Versión de referencia:** 0.6.0
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -26,7 +26,8 @@ No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React
 12. [Auditoría estática offline](#s12)
 13. [Instalador, actualización y copia de seguridad](#s13)
 14. [Puesta en marcha paso a paso](#s14)
-15. [Problemas frecuentes](#s15)
+15. [Layout 3D](#s15)
+16. [Problemas frecuentes](#s16)
 
 ---
 
@@ -57,7 +58,7 @@ El lanzador intenta primero `127.0.0.1`; si ya hay una instancia de SignalCopilo
 En pantallas pequeñas (menos de 768 px) la app se comporta como **herramienta remota de pruebas**:
 
 - Entra directamente en **I/O Check** y muestra una barra superior reducida: proyecto, conexión, tarjeta de red global y **STOP ALL DO**.
-- Las pestañas de navegación quedan como iconos: **Redes & Hardware, I/O Check, Actuadores & Motion y Diagnóstico Online**.
+- Las pestañas de navegación quedan como iconos: **Layout 3D, Redes & Hardware, I/O Check, Actuadores & Motion y Diagnóstico Online**.
 - Se ocultan **Proyecto** e **Informe PEM**, y todos los controles de **importar, exportar, subir PDF, importar backups y exportar CSV**.
 - Las **fotos de evidencia** del I/O Check siguen disponibles desde el móvil.
 - En las filas de I/O Check se ocultan los chips secundarios (`PLC.IN`, `NC`, `F-DI`, bus) y la leyenda para dejar solo tag, dirección, descripción y las acciones OK/NOK/esquema/foto. Tocar la fila fija la señal esperada.
@@ -425,11 +426,46 @@ Este es el orden recomendado para una máquina real:
 ---
 
 <a id="s15"></a>
-## 15. Problemas frecuentes
+## 15. Layout 3D
+
+El visor **Layout 3D** representa el proyecto sobre un plano tridimensional: señales (fotocélulas, sensores, salidas), elementos (motores, electroválvulas, puertas, robots...), accionamientos y robots.
+
+### 15.1. Detectar posiciones desde el esquema
+
+1. Abre **Layout 3D** y pulsa **Detectar desde esquema**.
+2. La app lee las hojas **LAYOUT INSTALACION** del esquema PDF y busca las nomenclaturas de los elementos del proyecto (por ejemplo `406B4`, `402B6`, `43QC1` o `3M1`).
+3. Cada elemento encontrado se coloca en su posición; los no encontrados se sitúan con la distribución automática por zonas.
+4. Si quieres limitar la búsqueda a una hoja, selecciónala en **Hoja** antes de detectar.
+
+La detección es orientativa: se basa en que el PDF tenga capa de texto y en que las etiquetas del layout coincidan con la nomenclatura del proyecto. Un PDF escaneado sin texto no se puede leer automáticamente.
+
+### 15.2. Interacción
+
+- **Clic en un punto:** abre su ficha (tipo, zona, dirección, referencia PLC, estado y valor en vivo).
+- **Abrir en I/O Check:** salta a la prueba de esa señal; si es DI, la deja como señal esperada.
+- **Pulso 1 s:** fuerza un pulso en salidas digitales no Safety.
+- **Simular ON/OFF:** en entradas digitales cuando el proyecto está en modo simulador.
+- **Abrir en Motion / Accionamientos / Robots:** lleva el elemento a su pantalla de prueba.
+- **Ver esquema p.X:** abre la hoja exacta del PDF de donde se extrajo la posición.
+
+### 15.3. Editar posiciones
+
+- Activa **Editar posiciones** y arrastra los puntos en el plano.
+- Pulsa **Guardar posiciones** para guardarlas en el proyecto. **Reiniciar layout** elimina las posiciones guardadas y vuelve a la distribución automática.
+- **Solo posicionados** muestra únicamente los elementos colocados desde el esquema; desactívalo para ver también los que están en distribución automática.
+- **Etiquetas** muestra/oculta los nombres, y **Centrar vista** devuelve la cámara isométrica a su posición inicial.
+- Arrastra el fondo para girar la cámara, usa la rueda para acercar/alejar o los botones de zoom y giro.
+
+> Las posiciones manuales se guardan en `layout_positions` dentro de la base de datos del proyecto.
+
+---
+
+<a id="s16"></a>
+## 16. Problemas frecuentes
 
 **No conecta con el PLC.** Revisa IP, puerto, driver, firewall y que el PLC permita conexiones. Usa **Probar TCP / Driver** y la consola del backend.
 
-**El Visor DB o PLC.IN2 no muestra valores.** El PLC debe tener servidor OPC UA accesible en 4840. La app intenta usar el driver OPC UA si es el principal; si el driver es S7, abre una conexión OPC UA independiente con la misma IP. Si el PLC no expone OPC UA, verás `SIN DATOS` / error.
+**El Visor DB PLC no muestra valores.** El PLC debe tener servidor OPC UA accesible en 4840. La app intenta usar el driver OPC UA si es el principal; si el driver es S7, abre una conexión OPC UA independiente con la misma IP. Si el PLC no expone OPC UA, verás `SIN DATOS` / error.
 
 **Una señal aparece sin descripción.** Vuelve a importar el RESUMEN o corrige la descripción en el proyecto; la búsqueda y las tarjetas usan ese texto.
 

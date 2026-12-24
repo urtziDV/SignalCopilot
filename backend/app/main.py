@@ -16,6 +16,7 @@ from app.api import (
     routes_elements,
     routes_drives,
     routes_io_control,
+    routes_layout,
     routes_mock,
     routes_network,
     routes_opcua,
@@ -115,6 +116,7 @@ async def no_cache_api(request, call_next):
 app.include_router(routes_projects.router)
 app.include_router(routes_signals.router)
 app.include_router(routes_io_control.router)
+app.include_router(routes_layout.router)
 app.include_router(routes_mock.router)
 app.include_router(routes_network.router)
 app.include_router(routes_opcua.router)

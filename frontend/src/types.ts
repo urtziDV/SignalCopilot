@@ -1279,3 +1279,88 @@ export interface TopologyScanResponse {
   diagnostics?: NetworkDiagnosticIssue[];
   scanned_at: string;
 }
+
+export type LayoutNodeKind = 'signal' | 'element' | 'drive' | 'robot';
+
+export interface LayoutNode {
+  node_key: string;
+  kind: LayoutNodeKind;
+  subtype: string;
+  tag: string;
+  name: string;
+  description: string;
+  zone: string;
+  x: number;
+  y: number;
+  z: number;
+  source: string;
+  page: number | null;
+  doc_id: number | null;
+  // Signal metadata
+  signal_id?: number;
+  io_type?: 'DI' | 'DO' | 'AI' | 'AO';
+  address?: string;
+  plc_ref?: string;
+  data_type?: string;
+  normal_state?: string;
+  is_safety?: boolean;
+  bus_type?: string;
+  bus_master?: string;
+  bus_node_address?: string;
+  wire_number?: string;
+  module?: string;
+  channel?: string;
+  check_status?: string;
+  // Element metadata
+  element_id?: number;
+  element_type?: string;
+  element_group?: string;
+  number?: string;
+  hmi_tag?: string;
+  program_ref?: string;
+  source_sheet?: string;
+  test_io?: boolean | null;
+  test_prog?: boolean | null;
+  test_hmi?: boolean | null;
+  // Drive metadata
+  drive_id?: number;
+  drive_category?: string;
+  vendor?: string;
+  model?: string;
+  // Robot metadata
+  robot_id?: number;
+  brand?: string;
+  protocol?: string;
+  host?: string;
+  port?: number;
+}
+
+export interface LayoutPage {
+  doc_id: number;
+  filename: string;
+  page: number;
+  title: string;
+  section: string;
+}
+
+export interface LayoutResponse {
+  nodes: LayoutNode[];
+  pages: LayoutPage[];
+  summary: {
+    total: number;
+    signals: number;
+    elements: number;
+    drives: number;
+    robots: number;
+    positioned: number;
+  };
+  has_schematic_pages: boolean;
+}
+
+export interface LayoutImportResponse {
+  matched: number;
+  positions_saved: number;
+  pages_scanned: number;
+  page_stats: Array<{ doc_id: number; page: number; title: string; matches: number }>;
+  message: string;
+}

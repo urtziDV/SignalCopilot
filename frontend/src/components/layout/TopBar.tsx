@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  Box,
   ChevronDown,
   Cog,
   Download,
@@ -33,6 +34,7 @@ import { useI18n } from '../../i18n';
 
 const NAV_ITEMS: Array<{ id: AppTab; labelKey: string; icon: typeof FolderKanban }> = [
   { id: 'projects', labelKey: 'nav.projects', icon: FolderKanban },
+  { id: 'layout', labelKey: 'nav.layout', icon: Box },
   { id: 'network_hw', labelKey: 'nav.network', icon: Network },
   { id: 'iocheck', labelKey: 'nav.iocheck', icon: Activity },
   { id: 'motion', labelKey: 'nav.motion', icon: Cog },

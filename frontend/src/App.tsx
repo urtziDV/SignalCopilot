@@ -6,6 +6,7 @@ import { HelpModal } from './components/common/HelpModal';
 import { SchematicViewerModal } from './components/common/SchematicViewerModal';
 import { MockSimulatorDrawer } from './components/mock/MockSimulatorDrawer';
 import { IOCheckPage } from './pages/IOCheckPage';
+import { LayoutPage } from './pages/LayoutPage';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { ReportsPage } from './pages/ReportsPage';
@@ -43,6 +44,7 @@ export function App() {
 
       <main className="flex-1 pb-10">
         {activeTab === 'projects' && <ProjectsPage />}
+        {activeTab === 'layout' && <LayoutPage />}
         {activeTab === 'network_hw' && <DiagnosticsPage section="network_hw" />}
         {activeTab === 'iocheck' && <IOCheckPage sendWs={sendMessage} />}
         {activeTab === 'motion' && <DiagnosticsPage section="motion" />}

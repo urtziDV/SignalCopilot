@@ -28,6 +28,8 @@ import type {
   ImportPreview,
   InterlockEvalResult,
   InterlockTreeItem,
+  LayoutImportResponse,
+  LayoutResponse,
   IpScanResponse,
   MockSimState,
   NCRestReport,
@@ -981,4 +983,26 @@ export const api = {
     request<{ snapshot: TopologyScanResponse | null; is_baseline?: boolean; created_at?: string | null }>(
       `/api/projects/${projectId}/network/topology/latest`,
     ),
+
+  // 3D layout
+  getLayout: (projectId: number) => request<LayoutResponse>(`/api/projects/${projectId}/layout`),
+  saveLayoutPositions: (
+    projectId: number,
+    positions: Array<{ node_key: string; x: number; y: number; z?: number }>,
+  ) =>
+    request<{ status: string; saved: number }>(`/api/projects/${projectId}/layout/positions`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ positions }),
+    }),
+  resetLayoutPositions: (projectId: number) =>
+    request<{ status: string; deleted: number }>(`/api/projects/${projectId}/layout/positions`, {
+      method: 'DELETE',
+    }),
+  importLayoutPdf: (projectId: number, payload: { doc_id?: number | null; pages?: number[] | null }) =>
+    request<LayoutImportResponse>(`/api/projects/${projectId}/layout/import-pdf`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
 };

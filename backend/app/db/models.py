@@ -344,6 +344,22 @@ class HardwareModuleDesignation(Base):
     __table_args__ = (UniqueConstraint("project_id", "module_key", name="uq_hw_module_designation"),)
 
 
+class LayoutPosition(Base):
+    __tablename__ = "layout_positions"
+    __table_args__ = (UniqueConstraint("project_id", "node_key", name="uq_layout_position"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    node_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    x: Mapped[float] = mapped_column(Float, default=500.0, nullable=False)
+    y: Mapped[float] = mapped_column(Float, default=500.0, nullable=False)
+    z: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    doc_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source: Mapped[str] = mapped_column(String(24), default="manual", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
 class TopologySnapshot(Base):
     __tablename__ = "topology_snapshots"
 

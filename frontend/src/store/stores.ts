@@ -10,7 +10,7 @@ import type {
   WatchdogLease,
 } from '../types';
 
-export type AppTab = 'projects' | 'network_hw' | 'iocheck' | 'motion' | 'diagnostics' | 'reports';
+export type AppTab = 'projects' | 'layout' | 'network_hw' | 'iocheck' | 'motion' | 'diagnostics' | 'reports';
 export type ProjectSubTab = 'list' | 'import' | 'audit' | 'check';
 export type NetworkSubTab = 'hardware' | 'network' | 'scanner' | 'topology' | 'fieldbus';
 export type MotionSubTab = 'actuators' | 'motors' | 'drives' | 'robots' | 'handshake';
