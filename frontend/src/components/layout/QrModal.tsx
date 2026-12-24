@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Smartphone, X, Copy, Check } from 'lucide-react';
 import { api } from '../../api/client';
+import { useUiStore } from '../../store/stores';
 import type { NetworkInfo } from '../../types';
-import { SearchableSelect } from '../common/SearchableSelect';
 
 export function QrModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const selectedSourceIp = useUiStore((s) => s.selectedSourceIp);
   const [info, setInfo] = useState<NetworkInfo | null>(null);
   const [selectedUrl, setSelectedUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
@@ -25,21 +26,10 @@ export function QrModal({ open, onClose }: { open: boolean; onClose: () => void 
 
   if (!open) return null;
 
-  const activeUrl = selectedUrl || window.location.origin;
-  const interfaceOptions =
-    info?.interfaces && info.interfaces.length > 0
-      ? info.interfaces.map((iface) => {
-          const fineName = iface.name || `Interfaz ${iface.ip}`;
-          const details = [iface.description, iface.status].filter(Boolean).join(' · ');
-          return {
-            value: iface.url,
-            label: `${fineName} — ${iface.ip}:${info.port}`,
-            sublabel: details || iface.url,
-            keywords: `${fineName} ${iface.description} ${iface.status} ${iface.ip} ${iface.url}`,
-          };
-        })
-      : (info?.urls || []).map((u) => ({ value: u, label: u, sublabel: undefined, keywords: u }));
-  const hasInterfaces = (info?.interfaces?.length || info?.urls.length || 0) > 1;
+  const globalInterface = info?.interfaces?.find((iface) => iface.ip === selectedSourceIp) ?? null;
+  const activeUrl = globalInterface?.url || selectedUrl || window.location.origin;
+  const activeInterface =
+    globalInterface || info?.interfaces?.find((iface) => iface.url === activeUrl) || null;
 
   const handleCopy = async () => {
     try {
@@ -78,19 +68,12 @@ export function QrModal({ open, onClose }: { open: boolean; onClose: () => void 
           <QRCodeSVG value={activeUrl} size={200} level="M" />
         </div>
 
-        {info && hasInterfaces && (
-          <div className="mb-3">
-            <label className="block text-xs uppercase tracking-wider text-slate-400 mb-1">
-              Interfaz de red
-            </label>
-            <SearchableSelect
-              value={activeUrl}
-              onChange={(val) => setSelectedUrl(val)}
-              options={interfaceOptions}
-              searchPlaceholder="Buscar interfaz o IP..."
-              buttonClassName="font-mono-ind"
-              ariaLabel="Seleccionar interfaz de red"
-            />
+        {info && activeInterface && (
+          <div className="mb-3 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-[11px] text-slate-400">
+            Tarjeta de red global:{' '}
+            <b className="text-slate-200">{activeInterface.name || `Interfaz ${activeInterface.ip}`}</b>
+            {' · '}
+            <span className="font-mono-ind text-sky-300">{activeInterface.ip}</span>
           </div>
         )}
 

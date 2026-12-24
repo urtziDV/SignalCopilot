@@ -77,11 +77,14 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
   }, [techMenuOpen, peersMenuOpen]);
 
   useEffect(() => {
-    if (!connMenuOpen) return;
     api
       .listNetworkAdapters()
       .then((res) => setAdapters(res.adapters))
       .catch(() => setAdapters([]));
+  }, []);
+
+  useEffect(() => {
+    if (!connMenuOpen) return;
     const onDoc = (e: MouseEvent) => {
       if (connMenuRef.current && !connMenuRef.current.contains(e.target as Node)) {
         setConnMenuOpen(false);
@@ -331,35 +334,6 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
                 Desconectar
               </button>
 
-              <div className="pt-1.5 border-t border-slate-800 space-y-1">
-                <div className="px-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                  Tarjeta de red (NIC / USB Wi-Fi)
-                </div>
-                <SearchableSelect
-                  value={selectedSourceIp}
-                  onChange={(val) => {
-                    setSelectedSourceIp(val);
-                    showToast(
-                      val ? `NIC seleccionada: ${val}` : 'NIC en modo automático (Windows)',
-                      'info',
-                    );
-                  }}
-                  options={[
-                    { value: '', label: t('top.automaticWindows') },
-                    ...adapters.map((a) => ({
-                      value: a.ip,
-                      label: `${a.name} · ${a.ip}`,
-                      sublabel: a.description || undefined,
-                      keywords: `${a.name} ${a.ip} ${a.description}`,
-                    })),
-                  ]}
-                  searchPlaceholder={t('top.searchAdapter')}
-                  buttonClassName="min-h-[36px] px-2.5 text-[11px] font-semibold"
-                  menuWidthClass="min-w-[260px]"
-                  ariaLabel="Tarjeta de red rápida"
-                />
-              </div>
-
               <button
                 type="button"
                 onClick={() => {
@@ -374,6 +348,40 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
               </button>
             </div>
           )}
+        </div>
+
+        {/* Global network adapter: shared by IP devices, scanners, topology and QR */}
+        <div title={t('top.networkAdapterHint')} className="flex items-center">
+          <SearchableSelect
+            value={selectedSourceIp}
+            onChange={(val) => {
+              setSelectedSourceIp(val);
+              showToast(
+                val ? `NIC global: ${val}` : 'NIC global en modo automático (Windows)',
+                'info',
+              );
+            }}
+            options={[
+              {
+                value: '',
+                label: t('top.automaticWindows'),
+                sublabel: t('top.automaticWindowsHint'),
+              },
+              ...adapters.map((a) => ({
+                value: a.ip,
+                label: `${a.name} · ${a.ip}`,
+                sublabel:
+                  a.description || (a.status !== 'Up' ? `Estado: ${a.status}` : undefined),
+                keywords: `${a.name} ${a.ip} ${a.description}`,
+              })),
+            ]}
+            searchPlaceholder={t('top.searchAdapter')}
+            className="w-[235px] max-w-[280px]"
+            buttonClassName="min-h-[44px] bg-slate-900 text-[11px] font-bold"
+            menuWidthClass="min-w-[280px]"
+            ariaLabel={t('top.networkAdapter')}
+            prefix={<Network className="h-4 w-4 text-sky-400" />}
+          />
         </div>
 
         <div className="flex-1" />

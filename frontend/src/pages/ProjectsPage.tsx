@@ -33,7 +33,6 @@ import type {
   AutodetectPlcResult,
   ConnectionTestResult,
   DriverType,
-  NetworkAdapter,
   Project,
   SchematicDocument,
   VendorType,
@@ -59,7 +58,6 @@ export function ProjectsPage() {
     openSchematicViewer,
     setHelpModalOpen,
     selectedSourceIp,
-    setSelectedSourceIp,
   } = useUiStore();
 
   const [schBusy, setSchBusy] = useState(false);
@@ -143,7 +141,6 @@ export function ProjectsPage() {
   const [showCPass, setShowCPass] = useState(false);
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
   const [busyConn, setBusyConn] = useState(false);
-  const [adapters, setAdapters] = useState<NetworkAdapter[]>([]);
   const [detectBusy, setDetectBusy] = useState(false);
   const [detectResult, setDetectResult] = useState<AutodetectPlcResult | null>(null);
 
@@ -162,10 +159,6 @@ export function ProjectsPage() {
     setShowCPass(false);
     setTestResult(null);
     setDetectResult(null);
-    api
-      .listNetworkAdapters()
-      .then((res) => setAdapters(res.adapters))
-      .catch(() => setAdapters([]));
   };
 
   const handleAutodetect = async () => {
@@ -750,27 +743,6 @@ export function ProjectsPage() {
                   </div>
                 </>
               )}
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
-                  Tarjeta de red (NIC / USB Wi-Fi) para pruebas y ping
-                </label>
-                <SearchableSelect
-                  value={selectedSourceIp}
-                  onChange={(val) => setSelectedSourceIp(val)}
-                  options={[
-                    { value: '', label: 'Automática (ruta por defecto de Windows)' },
-                    ...adapters.map((a) => ({
-                      value: a.ip,
-                      label: a.label,
-                      sublabel: a.status !== 'Up' ? `Estado: ${a.status}` : undefined,
-                      keywords: `${a.name} ${a.ip} ${a.description}`,
-                    })),
-                  ]}
-                  searchPlaceholder="Buscar adaptador o IP..."
-                  buttonClassName="min-h-[42px] text-xs"
-                  ariaLabel="Tarjeta de red para pruebas PLC"
-                />
-              </div>
             </div>
 
             {detectResult && (

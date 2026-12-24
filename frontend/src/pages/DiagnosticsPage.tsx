@@ -56,7 +56,6 @@ import type {
   InterlockEvalResult,
   InterlockTreeItem,
   NCRestReport,
-  NetworkAdapter,
   NetworkDevice,
   NetworkDevicesSummary,
 } from '../types';
@@ -162,7 +161,6 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
     setMockDrawerOpen,
     openSchematicViewer,
     selectedSourceIp,
-    setSelectedSourceIp,
     networkSubTab,
     setNetworkSubTab,
     motionSubTab,
@@ -266,7 +264,6 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
   const [netCatFilter, setNetCatFilter] = useState<'ALL' | DeviceCategory>('ALL');
   const [netSearch, setNetSearch] = useState('');
   const [netAutoSyncedProjects, setNetAutoSyncedProjects] = useState<Record<number, boolean>>({});
-  const [netAdapters, setNetAdapters] = useState<NetworkAdapter[]>([]);
   const [showNetForm, setShowNetForm] = useState(false);
   const [ndTag, setNdTag] = useState('');
   const [ndName, setNdName] = useState('');
@@ -303,12 +300,6 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
           const firstErr = allMods.find((m) => m.status === 'ERROR');
           return firstErr?.module_key ?? allMods[0]?.module_key ?? null;
         });
-      }
-      if (activeT === 'network' || activeT === 'scanner') {
-        api
-          .listNetworkAdapters()
-          .then((r) => setNetAdapters(r.adapters))
-          .catch(() => setNetAdapters([]));
       }
       if (activeT === 'network') {
         const res = await api.listNetworkDevices(pid);
@@ -1524,24 +1515,6 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
                 buttonClassName="min-h-[42px] px-3 text-xs font-bold"
                 ariaLabel="Filtrar por categoría de dispositivo"
               />
-              <SearchableSelect
-                value={selectedSourceIp}
-                onChange={(val) => setSelectedSourceIp(val)}
-                options={[
-                  { value: '', label: 'NIC: Automática' },
-                  ...netAdapters.map((a) => ({
-                    value: a.ip,
-                    label: `${a.name} · ${a.ip}`,
-                    sublabel: a.description || (a.status !== 'Up' ? `Estado: ${a.status}` : undefined),
-                    keywords: `${a.name} ${a.ip} ${a.description}`,
-                  })),
-                ]}
-                searchPlaceholder="Tarjeta de red / Wi-Fi..."
-                className="w-full sm:w-[240px]"
-                buttonClassName="min-h-[42px] px-3 text-xs font-bold"
-                menuWidthClass="min-w-[260px]"
-                ariaLabel="Seleccionar tarjeta de red"
-              />
               <div className="relative flex-1 min-w-[200px]">
                 <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
@@ -1784,7 +1757,6 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
       {tab === 'scanner' && (
         <NetworkScannerPanel
           projectId={activeProjectId}
-          adapters={netAdapters}
           onDeviceAdded={async () => {
             try {
               const res = await api.listNetworkDevices(activeProjectId);

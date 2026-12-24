@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.5.9
+> **Versión de referencia:** 0.5.10
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -46,7 +46,8 @@ El lanzador intenta primero `127.0.0.1`; si ya hay una instancia de SignalCopilo
 - **Selector de proyecto:** cambia entre máquinas o líneas. El proyecto activo se usa en todas las pantallas.
 - **Estado de conexión:** indica si el WebSocket está online y qué driver está activo (`Mock`, `OPC UA`, `S7`, `Omron CIP`, `Logix`).
 - **Altavoz:** activa/desactiva los pitidos de flancos, cruces y OK.
-- **QR Móvil:** muestra el código QR y un desplegable de interfaces de red con **nombre del adaptador + IP** (por ejemplo `Wi-Fi — 192.168.1.114:8000`). Elige la interfaz correcta si tienes Wi-Fi, VPN, VMware o Ethernet a la vez.
+- **Tarjeta de red global:** selector único en la barra superior con **nombre del adaptador + IP**. La misma tarjeta se usa en Dispositivos IP, escáneres, topología, autodetección PLC y QR Móvil. Elige la interfaz correcta si tienes Wi-Fi, VPN, VMware o Ethernet a la vez.
+- **QR Móvil:** muestra el código QR usando la tarjeta de red global seleccionada y la URL resultante.
 - **Simulador:** abre el panel para inyectar señales, fallos y cambios en el PLC simulado.
 - **STOP ALL DO:** para todas las salidas digitales del proyecto y libera los pulsos/deadman activos. Úsalo siempre que pierdas el control de una salida.
 - **Tema e idioma:** alterna modo oscuro/claro y español/inglés (la traducción está orientada a navegación, acciones y avisos principales).

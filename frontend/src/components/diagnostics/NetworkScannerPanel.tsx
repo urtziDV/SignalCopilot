@@ -16,14 +16,12 @@ import {
   Wifi,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import { SearchableSelect } from '../common/SearchableSelect';
 import { useUiStore } from '../../store/stores';
 import type {
   DeviceCategory,
   EthercatScanResponse,
   IpScanHost,
   IpScanResponse,
-  NetworkAdapter,
   NetworkCapabilities,
   NetworkDiagnosticIssue,
   ProfinetDevice,
@@ -111,7 +109,6 @@ type ScannerMode = 'ip' | 'profinet' | 'ethercat';
 
 interface NetworkScannerPanelProps {
   projectId: number;
-  adapters: NetworkAdapter[];
   onDeviceAdded: () => void;
 }
 
@@ -151,8 +148,8 @@ function subnetFromIp(ip: string): string {
   return '192.168.0.0/24';
 }
 
-export function NetworkScannerPanel({ projectId, adapters, onDeviceAdded }: NetworkScannerPanelProps) {
-  const { showToast, selectedSourceIp, setSelectedSourceIp } = useUiStore();
+export function NetworkScannerPanel({ projectId, onDeviceAdded }: NetworkScannerPanelProps) {
+  const { showToast, selectedSourceIp } = useUiStore();
 
   const [mode, setMode] = useState<ScannerMode>('ip');
   const [caps, setCaps] = useState<NetworkCapabilities | null>(null);
@@ -196,7 +193,7 @@ export function NetworkScannerPanel({ projectId, adapters, onDeviceAdded }: Netw
   }, [projectId]);
 
   useEffect(() => {
-    if (selectedSourceIp && target === '192.168.0.0/24') {
+    if (selectedSourceIp) {
       setTarget(subnetFromIp(selectedSourceIp));
     }
   }, [selectedSourceIp]);
@@ -516,27 +513,6 @@ export function NetworkScannerPanel({ projectId, adapters, onDeviceAdded }: Netw
                 {caps.npcap_available ? 'Npcap OK' : 'Npcap no detectado'}
               </span>
             )}
-            <SearchableSelect
-              value={selectedSourceIp}
-              onChange={(val) => {
-                setSelectedSourceIp(val);
-                if (val) setTarget(subnetFromIp(val));
-              }}
-              options={[
-                { value: '', label: 'NIC: Automática' },
-                ...adapters.map((a) => ({
-                  value: a.ip,
-                  label: `${a.name} · ${a.ip}`,
-                  sublabel: a.description || (a.status !== 'Up' ? `Estado: ${a.status}` : undefined),
-                  keywords: `${a.name} ${a.ip} ${a.description}`,
-                })),
-              ]}
-              searchPlaceholder="Tarjeta de red / USB Wi-Fi..."
-              className="w-full sm:w-[240px]"
-              buttonClassName="min-h-[38px] px-3 text-xs font-bold"
-              menuWidthClass="min-w-[260px]"
-              ariaLabel="Seleccionar tarjeta de red para escaneo"
-            />
             <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 cursor-pointer px-1">
               <input
                 type="checkbox"

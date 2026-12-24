@@ -22,6 +22,7 @@ interface SearchableSelectProps {
   disabled?: boolean;
   emptyText?: string;
   ariaLabel?: string;
+  prefix?: React.ReactNode;
 }
 
 function normalize(text: string): string {
@@ -44,6 +45,7 @@ export function SearchableSelect({
   disabled = false,
   emptyText = 'Sin coincidencias',
   ariaLabel,
+  prefix,
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -245,8 +247,11 @@ export function SearchableSelect({
         }}
         className={`w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-left text-sm text-slate-100 hover:border-amber-500/60 focus:border-amber-500 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-between gap-2 transition ${buttonClassName}`}
       >
-        <span className={`min-w-0 flex-1 truncate ${selected ? '' : 'text-slate-400'}`}>
-          {selected ? selected.label : placeholder}
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          {prefix && <span className="shrink-0">{prefix}</span>}
+          <span className={`min-w-0 flex-1 truncate ${selected ? '' : 'text-slate-400'}`}>
+            {selected ? selected.label : placeholder}
+          </span>
         </span>
         <ChevronDown
           className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`}

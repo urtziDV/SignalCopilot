@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, GitBranch, Info, RefreshCw, Save, ShieldAlert, Wifi } from 'lucide-react';
 import { api } from '../../api/client';
-import { SearchableSelect } from '../common/SearchableSelect';
 import { useProjectStore, useUiStore } from '../../store/stores';
 import { useI18n } from '../../i18n';
 import type {
-  NetworkAdapter,
   NetworkDiagnosticIssue,
   TopologyLink,
   TopologyNode,
@@ -162,9 +160,7 @@ function TopologyGraph({ result }: { result: TopologyScanResponse }) {
 export function TopologyPanel() {
   const { t } = useI18n();
   const { activeProjectId } = useProjectStore();
-  const { showToast } = useUiStore();
-  const [adapters, setAdapters] = useState<NetworkAdapter[]>([]);
-  const [sourceIp, setSourceIp] = useState('');
+  const { showToast, selectedSourceIp } = useUiStore();
   const [community, setCommunity] = useState('public');
   const [snmpVersion, setSnmpVersion] = useState('2c');
   const [snmpUser, setSnmpUser] = useState('');
@@ -180,10 +176,6 @@ export function TopologyPanel() {
   const [diagnostics, setDiagnostics] = useState<NetworkDiagnosticIssue[]>([]);
 
   useEffect(() => {
-    api
-      .listNetworkAdapters()
-      .then((r) => setAdapters(r.adapters))
-      .catch(() => setAdapters([]));
     if (!activeProjectId) return;
     setResult(null);
     api
@@ -212,7 +204,7 @@ export function TopologyPanel() {
         .map((s) => s.trim())
         .filter(Boolean);
       const res = await api.scanTopology(activeProjectId, {
-        source_ip: sourceIp || null,
+        source_ip: selectedSourceIp || null,
         community: community.trim() || 'public',
         listen_sec: 2.0,
         simulate,
@@ -319,24 +311,6 @@ export function TopologyPanel() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <SearchableSelect
-            value={sourceIp}
-            onChange={setSourceIp}
-            options={[
-              { value: '', label: 'NIC: Automática' },
-              ...adapters.map((a) => ({
-                value: a.ip,
-                label: `${a.name} · ${a.ip}`,
-                sublabel: a.description || (a.status !== 'Up' ? `Estado: ${a.status}` : undefined),
-                keywords: `${a.name} ${a.ip} ${a.description}`,
-              })),
-            ]}
-            searchPlaceholder="Tarjeta de red / USB Wi-Fi..."
-            className="w-full sm:w-[240px]"
-            buttonClassName="min-h-[40px] px-3 text-xs font-bold"
-            menuWidthClass="min-w-[260px]"
-            ariaLabel="NIC para captura LLDP"
-          />
           <select
             value={snmpVersion}
             onChange={(e) => setSnmpVersion(e.target.value)}
