@@ -27,7 +27,7 @@ const DEFAULT_VIEW: View = { yaw: -0.65, pitch: 0.9, zoom: 0.95 };
 
 const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
   { id: 'barriers', label: 'Barreras y resguardos', subtitle: 'Hueco inferior de 200 mm' },
-  { id: 'muting', label: 'Fotocélulas de muting', subtitle: 'Detectar la carga, no el pallet vacío' },
+  { id: 'muting', label: 'Fotocélulas de muting', subtitle: 'Haces cruzados + espejos · detectar la carga' },
   { id: 'mirror', label: 'Fotocélula con espejo', subtitle: 'Montaje en diagonal para pallets' },
 ];
 
@@ -138,6 +138,103 @@ function drawConveyor(ctx: CanvasRenderingContext2D, project: Projector) {
   for (let x = 170; x <= 1010; x += 70) {
     drawBox(ctx, project, x, 254, 132, 24, 292, 18, '#94a3b8', 0.92);
   }
+}
+
+function drawSideBarriers(
+  ctx: CanvasRenderingContext2D,
+  project: Projector,
+  options: {
+    bottom?: number;
+    referenceZ?: number;
+    color?: string;
+    alpha?: number;
+    labels?: boolean;
+    x1?: number;
+    x2?: number;
+    yNear?: number;
+    yFar?: number;
+  } = {},
+) {
+  const {
+    bottom = 200,
+    referenceZ = 0,
+    color = '#10b981',
+    alpha = 0.3,
+    labels = true,
+    x1 = 180,
+    x2 = 1020,
+    yNear = 180,
+    yFar = 620,
+  } = options;
+  const top = 900;
+  for (const y of [yNear - 9, yFar - 9]) {
+    // Hueco por debajo del panel lateral.
+    drawBox(ctx, project, x1, y, referenceZ, x2 - x1, 18, Math.max(1, bottom - referenceZ), color, 0.07);
+    drawBox(ctx, project, x1, y, bottom, x2 - x1, 18, Math.max(1, top - bottom), color, alpha);
+  }
+  for (const x of [x1, x2]) {
+    for (const y of [yNear - 14, yFar - 14]) {
+      drawBox(ctx, project, x, y, referenceZ, 24, 28, top - referenceZ, '#f59e0b', 0.92);
+    }
+  }
+  if (labels) {
+    ctx.save();
+    ctx.font = '800 10px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    for (const [y, name] of [[yNear, 'BARRERA LADO A'], [yFar, 'BARRERA LADO B']] as const) {
+      const pos = project(250, y, Math.min(840, bottom + 95));
+      ctx.fillStyle = color;
+      ctx.fillText(name, pos.x, pos.y);
+    }
+    ctx.restore();
+  }
+}
+
+function drawLightCurtain(ctx: CanvasRenderingContext2D, project: Projector, x = 780) {
+  // Postes de la barrera de seguridad (uno a cada lado del conveyor).
+  drawBox(ctx, project, x - 12, 162, 0, 24, 44, 900, '#f59e0b', 0.95);
+  drawBox(ctx, project, x - 12, 614, 0, 24, 44, 900, '#f59e0b', 0.95);
+  // Cortina óptica entre los postes.
+  drawBox(ctx, project, x - 4, 236, 120, 8, 332, 760, '#10b981', 0.16);
+  for (let y = 260; y <= 540; y += 40) {
+    drawBox(ctx, project, x - 3, y, 145, 6, 6, 710, '#34d399', 0.7);
+  }
+  ctx.save();
+  const label = project(x, 400, 930);
+  ctx.font = '800 10px Inter, system-ui, sans-serif';
+  ctx.fillStyle = '#a7f3d0';
+  ctx.textAlign = 'center';
+  ctx.fillText('BARRERA', label.x, label.y);
+  ctx.restore();
+}
+
+function drawFloorMeasureX(
+  ctx: CanvasRenderingContext2D,
+  project: Projector,
+  x1: number,
+  x2: number,
+  y: number,
+  z: number,
+  label: string,
+  color: string,
+) {
+  const a = project(x1, y, z);
+  const b = project(x2, y, z);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  ctx.setLineDash([]);
+  for (const p of [a, b]) {
+    ctx.beginPath(); ctx.moveTo(p.x, p.y - 6); ctx.lineTo(p.x, p.y + 6); ctx.stroke();
+  }
+  const mid = project((x1 + x2) / 2, y, z);
+  ctx.font = '700 10px Inter, system-ui, sans-serif';
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.fillText(label, mid.x, mid.y - 8);
+  ctx.restore();
 }
 
 function drawPallet(ctx: CanvasRenderingContext2D, project: Projector) {
@@ -293,39 +390,66 @@ export function HelpPage() {
       const barrierZ = Math.min(900, referenceZ + barrierHeight);
       const ok = barrierHeight <= 200;
       const color = ok ? '#34d399' : '#fb7185';
-      // Hueco/volumen bajo el resguardo.
-      drawBox(ctx, project, 250, 625, referenceZ, 700, 18, Math.max(1, barrierZ - referenceZ), color, 0.09);
-      // Panel del resguardo.
-      drawBox(ctx, project, 250, 636, barrierZ, 700, 22, 900 - barrierZ, ok ? '#10b981' : '#f43f5e', 0.34);
-      drawBox(ctx, project, 236, 616, referenceZ, 26, 60, 900 - referenceZ, '#f59e0b', 0.9);
-      drawBox(ctx, project, 938, 616, referenceZ, 26, 60, 900 - referenceZ, '#f59e0b', 0.9);
-      drawMeasure(ctx, project, 985, 650, referenceZ, barrierZ, `${barrierHeight} mm`, color);
+      // Un resguardo lateral a cada lado del conveyor, no uno cruzado delante.
+      drawSideBarriers(ctx, project, {
+        bottom: barrierZ,
+        referenceZ,
+        color: ok ? '#10b981' : '#f43f5e',
+        alpha: 0.32,
+        labels: true,
+      });
+      drawMeasure(ctx, project, 1040, 650, referenceZ, barrierZ, `${barrierHeight} mm`, color);
       const refPos = project(250, 650, referenceZ);
       ctx.font = '700 10px Inter, system-ui, sans-serif';
       ctx.fillStyle = '#94a3b8';
       ctx.textAlign = 'left';
       ctx.fillText(barrierRef === 'rollers' ? 'REFERENCIA: RODILLOS' : 'REFERENCIA: SUELO', refPos.x - 25, refPos.y + 28);
-      const panelLabel = project(600, 640, Math.min(870, barrierZ + 55));
+      const panelLabel = project(600, 168, Math.min(870, barrierZ + 75));
       ctx.fillStyle = ok ? '#a7f3d0' : '#fecdd3';
       ctx.textAlign = 'center';
       ctx.font = '800 11px Inter, system-ui, sans-serif';
-      ctx.fillText(ok ? 'RESGUARDO CORRECTO' : 'HUECO EXCESIVO', panelLabel.x, panelLabel.y);
+      ctx.fillText(ok ? 'BARRERAS LATERALES CORRECTAS' : 'HUECO EXCESIVO', panelLabel.x, panelLabel.y);
     }
 
     if (topic === 'muting') {
-      if (loaded) drawLoad(ctx, project);
+      const barrierX = 780;
+      const sensorX = 580;
       const blocked = mutingHeight >= 130 && mutingHeight <= (loaded ? LOAD_TOP : PALLET_TOP);
       const beamColor = blocked ? '#fb7185' : '#34d399';
-      drawSensor(ctx, project, 660, 180, mutingHeight, '#38bdf8', 'Muting');
-      drawSensor(ctx, project, 660, 670, mutingHeight, '#38bdf8', 'Muting');
-      drawBeam(ctx, project, { x: 660, y: 180, z: mutingHeight }, { x: 660, y: 670, z: mutingHeight }, beamColor, blocked);
-      const b = project(660, 420, mutingHeight);
+      // Laterales del conveyor + barrera de seguridad que se va a mutear.
+      drawSideBarriers(ctx, project, {
+        bottom: 200,
+        referenceZ: 0,
+        color: '#10b981',
+        alpha: 0.2,
+        labels: false,
+      });
+      drawLightCurtain(ctx, project, barrierX);
+      if (loaded) drawLoad(ctx, project);
+      // Dos fotocélulas (una por lateral), 200 mm antes de la barrera.
+      drawSensor(ctx, project, sensorX, 180, mutingHeight, '#38bdf8', 'Muting 1');
+      drawSensor(ctx, project, sensorX, 620, mutingHeight, '#38bdf8', 'Muting 2');
+      // Espejos en el poste opuesto de la barrera.
+      drawSensor(ctx, project, barrierX, 620, mutingHeight, '#a78bfa', 'Espejo 1');
+      drawSensor(ctx, project, barrierX, 180, mutingHeight, '#a78bfa', 'Espejo 2');
+      // Haces cruzados en X; se cruzan 100 mm antes del eje de la barrera.
+      drawBeam(ctx, project, { x: sensorX, y: 180, z: mutingHeight }, { x: barrierX, y: 620, z: mutingHeight }, beamColor, blocked);
+      drawBeam(ctx, project, { x: sensorX, y: 620, z: mutingHeight }, { x: barrierX, y: 180, z: mutingHeight }, beamColor, blocked);
+      const cross = project((sensorX + barrierX) / 2, 400, mutingHeight);
       ctx.save();
-      ctx.font = '800 11px Inter, system-ui, sans-serif';
-      ctx.fillStyle = blocked ? '#fda4af' : '#a7f3d0';
+      ctx.beginPath();
+      ctx.arc(cross.x, cross.y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fill();
+      ctx.font = '800 10px Inter, system-ui, sans-serif';
+      ctx.fillStyle = '#fde68a';
       ctx.textAlign = 'left';
-      ctx.fillText(blocked ? (loaded ? 'CARGA DETECTADA · MUTING ACTIVO' : 'PALLET VACÍO DETECTADO') : 'HAZ LIBRE', b.x + 12, b.y - 12);
+      ctx.fillText('Cruce de haces', cross.x + 14, cross.y - 22);
+      ctx.font = '700 9px Inter, system-ui, sans-serif';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText('100 mm antes de la barrera', cross.x + 14, cross.y - 8);
       ctx.restore();
+      drawFloorMeasureX(ctx, project, sensorX, barrierX, 675, 0, '≈200 mm', '#38bdf8');
     }
 
     if (topic === 'mirror') {
@@ -560,13 +684,13 @@ export function HelpPage() {
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed opacity-90">
                   {barrierOk
-                    ? 'El resguardo no deja un hueco mayor de 200 mm. Comprueba también que no puedas acceder por los laterales.'
+                    ? 'Las barreras laterales no dejan un hueco mayor de 200 mm. Comprueba ambas y también los extremos.'
                     : 'El hueco inferior supera los 200 mm. Una persona podría acceder por debajo y la barrera no protege.'}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cómo comprobarlo</div>
-                Mide con cinta desde el suelo o desde la generatriz superior del rodillo hasta el borde inferior del resguardo. La referencia habitual es <b className="text-slate-200">200 mm</b>; si queda más alto, no cumple.
+                Mide con cinta desde el suelo o desde la generatriz superior del rodillo hasta el borde inferior de cada barrera lateral. La referencia habitual es <b className="text-slate-200">200 mm</b>; si queda más alto, no cumple.
               </div>
             </>
           )}
@@ -610,6 +734,10 @@ export function HelpPage() {
                         ? 'Con carga, el haz queda cortado y el muting se activa.'
                         : 'Con el pallet vacío, el haz queda libre: el muting no se activa.'}
                 </p>
+              </div>
+              <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] leading-relaxed text-slate-300">
+                <div className="mb-1 flex items-center gap-1.5 font-extrabold text-sky-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Montaje</div>
+                Barrera lateral a cada lado del conveyor. Dos fotocélulas a unos <b className="text-slate-100">200 mm antes de la barrera</b>, con espejos en el poste opuesto y haces cruzados que se cruzan unos <b className="text-slate-100">100 mm antes</b> del eje de la barrera.
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cómo comprobarlo</div>
