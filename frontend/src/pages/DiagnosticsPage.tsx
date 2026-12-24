@@ -35,7 +35,7 @@ import { CylinderVisualCard } from '../components/diagnostics/CylinderVisualCard
 import { WatchtablePanel } from '../components/diagnostics/WatchtablePanel';
 import { TraceRecorderPanel } from '../components/diagnostics/TraceRecorderPanel';
 import { OpcUaBrowserPanel } from '../components/diagnostics/OpcUaBrowserPanel';
-import { PlcIn2Panel } from '../components/diagnostics/PlcIn2Panel';
+import { PlcDbViewerPanel } from '../components/diagnostics/PlcDbViewerPanel';
 import { useI18n } from '../i18n';
 import { TopologyPanel } from '../components/diagnostics/TopologyPanel';
 import { WiringCheckPanel } from '../components/diagnostics/WiringCheckPanel';
@@ -77,7 +77,6 @@ type DiagTab =
   | 'trace'
   | 'opcua'
   | 'plcdb'
-  | 'plcin2'
   | 'nc'
   | 'chatter'
   | 'wiring';
@@ -198,7 +197,6 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
         next === 'trace' ||
         next === 'opcua' ||
         next === 'plcdb' ||
-        next === 'plcin2' ||
         next === 'wiring'
       ) {
         setDiagSubTab(next);
@@ -846,8 +844,12 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
             { id: 'watch', label: t('diag.tab.watch'), icon: Eye },
             { id: 'trace', label: t('diag.tab.trace'), icon: LineChart },
             { id: 'opcua', label: t('diag.tab.opcua'), icon: Database },
-            { id: 'plcdb', label: t('diag.tab.plcdb'), icon: Database, title: 'Valores en vivo de DB.PLC, DB.SISTEMA y DB.PROYECTO' },
-            { id: 'plcin2', label: t('diag.tab.plcin2'), icon: Database, title: 'Visor TRUE/FALSE de entradas programadas PLC.IN2[X]' },
+            {
+              id: 'plcdb',
+              label: t('diag.tab.plcdb'),
+              icon: Database,
+              title: 'Visores de DB.PLC, DB.SISTEMA, DB.PROYECTO y PLC.IN2',
+            },
             { id: 'nc', label: t('diag.tab.nc'), icon: ShieldCheck },
             { id: 'chatter', label: t('diag.tab.chatter'), icon: Activity },
             { id: 'wiring', label: t('diag.tab.wiring'), icon: Cable, title: t('wiring.title') },
@@ -895,8 +897,7 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
       {tab === 'watch' && <WatchtablePanel />}
       {tab === 'trace' && <TraceRecorderPanel />}
       {tab === 'opcua' && <OpcUaBrowserPanel />}
-      {tab === 'plcdb' && <OpcUaBrowserPanel dbMode />}
-      {tab === 'plcin2' && <PlcIn2Panel />}
+      {tab === 'plcdb' && <PlcDbViewerPanel />}
       {tab === 'topology' && <TopologyPanel />}
       {tab === 'robots' && <RobotsPanel />}
       {tab === 'handshake' && <HandshakeMonitorPanel />}
