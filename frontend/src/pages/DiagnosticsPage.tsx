@@ -35,7 +35,7 @@ import { CylinderVisualCard } from '../components/diagnostics/CylinderVisualCard
 import { WatchtablePanel } from '../components/diagnostics/WatchtablePanel';
 import { TraceRecorderPanel } from '../components/diagnostics/TraceRecorderPanel';
 import { OpcUaBrowserPanel } from '../components/diagnostics/OpcUaBrowserPanel';
-import { PlcDbViewerPanel } from '../components/diagnostics/PlcDbViewerPanel';
+
 import { useI18n } from '../i18n';
 import { TopologyPanel } from '../components/diagnostics/TopologyPanel';
 import { WiringCheckPanel } from '../components/diagnostics/WiringCheckPanel';
@@ -848,7 +848,7 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
               id: 'plcdb',
               label: t('diag.tab.plcdb'),
               icon: Database,
-              title: 'Visores de DB.PLC, DB.SISTEMA, DB.PROYECTO y PLC.IN2',
+              title: 'Valores en vivo de DB.PLC, DB.SISTEMA y DB.PROYECTO',
             },
             { id: 'nc', label: t('diag.tab.nc'), icon: ShieldCheck },
             { id: 'chatter', label: t('diag.tab.chatter'), icon: Activity },
@@ -897,7 +897,7 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
       {tab === 'watch' && <WatchtablePanel />}
       {tab === 'trace' && <TraceRecorderPanel />}
       {tab === 'opcua' && <OpcUaBrowserPanel />}
-      {tab === 'plcdb' && <PlcDbViewerPanel />}
+      {tab === 'plcdb' && <OpcUaBrowserPanel dbMode />}
       {tab === 'topology' && <TopologyPanel />}
       {tab === 'robots' && <RobotsPanel />}
       {tab === 'handshake' && <HandshakeMonitorPanel />}

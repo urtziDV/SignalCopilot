@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.5.13
+> **Versión de referencia:** 0.5.14
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -305,7 +305,7 @@ Aquí se agrupan las herramientas de diagnóstico en vivo:
 - **Watchtable:** añade señales o variables OPC UA y observa su valor; en variables no-Safety puedes escribir consignas. En la Demo hay 10 variables precargadas.
 - **Osciloscopio / Trace:** captura hasta 8 canales durante 30 s y exporta a CSV para ver microcortes, rebotes o retrasos.
 - **Explorador OPC UA:** navega el árbol del servidor y añade nodos a Watchtable.
-- **Visor DB PLC:** muestra en árbol los valores de `DB.PLC`, `DB.SISTEMA` y `DB.PROYECTO` por OPC UA. Si el driver principal es S7, la app abre una conexión OPC UA aparte al puerto 4840 de la IP configurada. Dentro del mismo visor, la sub-pestaña **PLC.IN2 (TRUE/FALSE)** muestra `PLC.IN2[X].ON` en el rango `Desde/Hasta` que elijas (por defecto 1–248 en JUNO), con auto actualización; es de solo lectura.
+- **Visor DB PLC:** muestra en árbol los valores de `DB.PLC`, `DB.SISTEMA` y `DB.PROYECTO` por OPC UA. Si el driver principal es S7, la app abre una conexión OPC UA aparte al puerto 4840 de la IP configurada. El árbol de `DB.PLC` incluye **IN2**, por lo que puedes navegar a `DB.PLC.IN2` directamente desde el explorador; no hay un visor IN2 separado.
 - **Chequeo NC:** repaso de entradas NC en reposo.
 - **Rebotes:** entradas con conmutación anómala.
 - **Auto-cableado DO→DI:** define pares salida/entrada (o usa **Autosugerir pares**), selecciona el pulso y ejecuta el **Watchdog**. La app activa la DO, comprueba que la DI esperada responde, mide el tiempo y registra el resultado. En Demo hay un par de ejemplo del cilindro; las F-DO se bloquean.
