@@ -313,7 +313,7 @@ async def import_resumen_preview_endpoint(
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"No se pudo leer el libro RESUMEN: {exc}")
     # Do not send full signals list in preview response.
-    return {k: v for k, v in parsed.items() if k != "signals"}
+    return {k: v for k, v in parsed.items() if k not in ("signals", "elements")}
 
 
 @router.post("/projects/{project_id}/import/resumen/commit")

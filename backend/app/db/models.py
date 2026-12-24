@@ -172,6 +172,32 @@ class AuditRun(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
+class ElementAsset(Base):
+    """Element inventory and PEM test progress imported from the RESUMEN sheets."""
+
+    __tablename__ = "element_assets"
+    __table_args__ = (
+        UniqueConstraint("project_id", "source_sheet", "element_group", "number", name="uq_element_asset"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    element_type: Mapped[str] = mapped_column(String(24), nullable=False, index=True)  # ZONA|ROBOT|MOT|EV|PUERTA|PTO|PRODUCTO|PALLET
+    element_group: Mapped[str] = mapped_column(String(100), default="", nullable=False)
+    number: Mapped[str] = mapped_column(String(32), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    hmi_tag: Mapped[str] = mapped_column(String(160), default="", nullable=False)
+    zone: Mapped[str] = mapped_column(String(32), default="", nullable=False, index=True)
+    program_ref: Mapped[str] = mapped_column(String(240), default="", nullable=False)
+    source_sheet: Mapped[str] = mapped_column(String(100), nullable=False)
+    test_io: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    test_prog: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    test_hmi: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
 class DriveAsset(Base):
     __tablename__ = "drive_assets"
 

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ClipboardCheck, Download, FileSpreadsheet, FileText, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Boxes, ClipboardCheck, Download, FileSpreadsheet, FileText, RefreshCw, AlertTriangle } from 'lucide-react';
 import { api } from '../api/client';
 import { useI18n } from '../i18n';
 import { IOTypeBadge, StatusBadge } from '../components/common/StatusBadge';
 import { ChecklistPanel } from '../components/reports/ChecklistPanel';
+import { ElementsPanel } from '../components/reports/ElementsPanel';
 import { type ReportsSubTab, useProjectStore } from '../store/stores';
 import type { ProjectSummary } from '../types';
 
@@ -81,6 +82,7 @@ export function ReportsPage() {
       <div className="inline-flex flex-wrap rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
         {[
           { id: 'summary' as ReportsSubTab, label: t('reports.tab.summary'), icon: FileText },
+          { id: 'elements' as ReportsSubTab, label: t('reports.tab.elements'), icon: Boxes },
           { id: 'checklist' as ReportsSubTab, label: t('reports.tab.checklist'), icon: ClipboardCheck },
         ].map((t) => {
           const Icon = t.icon;
@@ -101,6 +103,7 @@ export function ReportsPage() {
         })}
       </div>
 
+      {subTab === 'elements' && <ElementsPanel />}
       {subTab === 'checklist' && <ChecklistPanel />}
 
       {subTab === 'summary' && summary && (

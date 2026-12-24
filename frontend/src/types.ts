@@ -472,6 +472,8 @@ export interface ResumenPreview {
     detectores?: number;
     motores_intra?: number;
     io_intra?: number;
+    total?: number;
+    by_type?: Record<string, number>;
   };
   ev_sample: Array<{ num: string; name: string; description: string; tag: string }>;
   mot_sample: Array<{ num: string; name: string; description: string; tag: string }>;
@@ -488,6 +490,7 @@ export interface ResumenCommitResponse {
   iolink_enriched?: number;
   conveylinx_enriched?: number;
   plc_detected: ResumenPreview['plc_detected'];
+  elements_imported?: number;
   elements_summary: ResumenPreview['elements_summary'];
 }
 
@@ -608,6 +611,47 @@ export interface ConsistencyResponse {
   checked_at: string;
   counts: ConsistencyCounts;
   findings: ConsistencyFinding[];
+}
+
+export interface ElementAsset {
+  id: number;
+  project_id: number;
+  element_type: string;
+  element_group: string;
+  number: string;
+  name: string;
+  description: string;
+  hmi_tag: string;
+  zone: string;
+  zone_label?: string;
+  program_ref: string;
+  source_sheet: string;
+  test_io: boolean | null;
+  test_prog: boolean | null;
+  test_hmi: boolean | null;
+  updated_at?: string | null;
+}
+
+export interface ElementZoneSummary {
+  zone: string;
+  label: string;
+  by_type: Record<string, number>;
+  elements: number;
+  tests_done: number;
+  tests_total: number;
+  pct: number;
+}
+
+export interface ElementsResponse {
+  project_id: number;
+  elements: ElementAsset[];
+  zones: ElementZoneSummary[];
+  summary: {
+    elements: number;
+    tests_done: number;
+    tests_total: number;
+    pct: number;
+  };
 }
 
 export interface PlcIn2Value {

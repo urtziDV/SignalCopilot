@@ -9,9 +9,11 @@ import type {
   ChecklistStatus,
   ConnectionTestResult,
   ConsistencyResponse,
+  ElementsResponse,
   DeviceCategory,
   DriveAsset,
   DriveDetectionResponse,
+  ElementAsset,
   PlcIn2ValuesResponse,
   DriveCategory,
   DriveFaultEntry,
@@ -369,6 +371,18 @@ export const api = {
     request<OpcUaBrowseResponse>(
       `/api/projects/${projectId}/opcua/browse?node_id=${encodeURIComponent(nodeId)}&simulate=${simulate ? 'true' : 'false'}&allow_shadow=true`,
     ),
+
+  // Element inventory and PEM progress
+  listElements: (projectId: number) => request<ElementsResponse>(`/api/projects/${projectId}/elements`),
+  updateElement: (
+    elementId: number,
+    payload: { test_io?: boolean | null; test_prog?: boolean | null; test_hmi?: boolean | null },
+  ) =>
+    request<ElementAsset>(`/api/elements/${elementId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
 
   // RESUMEN <-> schematic consistency checker
   checkConsistency: (projectId: number) =>

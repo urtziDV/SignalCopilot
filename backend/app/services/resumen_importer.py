@@ -1,5 +1,6 @@
 import io
 import re
+import unicodedata
 from datetime import datetime, timezone
 from typing import Any
 
@@ -7,7 +8,7 @@ from openpyxl import load_workbook
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import CheckEvent, DriveAsset, NetworkDevice, PLCConnection, Signal
+from app.db.models import CheckEvent, DriveAsset, ElementAsset, NetworkDevice, PLCConnection, Signal
 from app.services.actuator_sync import sync_actuators_from_project
 from app.services.analog_scaling import default_raw_max
 from app.services.importer import infer_is_safety
@@ -1314,6 +1315,162 @@ def _parse_intralogistics_sheets(
     return signals, det_count, mot_intra_count, iolink_count, conveylinx_count
 
 
+def _norm_header(value: Any) -> str:
+    text = unicodedata.normalize("NFKD", str(value or "")).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"\s+", " ", text).strip().upper()
+
+
+def _merge_element_test(old: bool | None, new: bool | None) -> bool | None:
+    """Keep progress marked in the app when the original Excel cell is still blank."""
+    if new is True:
+        return True
+    if old is True:
+        return True
+    if new is None:
+        return old
+    return new
+
+
+def _element_test_flag(value: Any) -> bool:
+    if value is None:
+        return False
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value != 0
+    text = str(value).strip().upper()
+    if not text:
+        return False
+    if text in {"FALSE", "0", "NO", "NOK", "PENDIENTE", "PENDING", "-", "—"}:
+        return False
+    # TRUE, 1, OK, SI, X, DONE... and any other non-empty annotation count as done.
+    return True
+
+
+def _element_type_for_sheet(sheet_name: str) -> str:
+    up = _norm_header(sheet_name)
+    if up in {"ZONA", "ROBOT", "MOT", "EV", "PUERTA"}:
+        return up
+    if up.startswith("PTO"):
+        return "PTO"
+    if up.startswith("PRODUCTO"):
+        return "PRODUCTO"
+    if up.startswith("PALLET"):
+        return "PALLET"
+    return ""
+
+
+def _parse_element_header(row: tuple[Any, ...]) -> dict[str, int] | None:
+    headers = [_norm_header(c) for c in row]
+    mapping: dict[str, int] = {}
+    for idx, h in enumerate(headers):
+        if h in {"NUMERO", "N", "Nº", "N."} or h.startswith("NUMERO"):
+            mapping.setdefault("number", idx)
+        elif h == "NOMBRE":
+            mapping.setdefault("name", idx)
+        elif h in {"DESCRIPCION", "DESCRIPCIÓN"}:
+            mapping.setdefault("description", idx)
+        elif h.startswith("TAG") and "SIEMENS" not in h and "OMRON" not in h:
+            mapping.setdefault("tag", idx)
+        elif h == "ZONA":
+            mapping.setdefault("zone", idx)
+        elif h in {"PROG. PLC", "PROG PLC"}:
+            mapping.setdefault("program", idx)
+        elif h == "TEST I/O":
+            mapping.setdefault("test_io", idx)
+        elif h in {"TEST PROG.", "TEST PROG"}:
+            mapping.setdefault("test_prog", idx)
+        elif h == "TEST HMI":
+            mapping.setdefault("test_hmi", idx)
+    if not all(k in mapping for k in ("number", "name", "description")):
+        return None
+    if not any(k in mapping for k in ("tag", "test_io", "test_prog", "test_hmi")):
+        return None
+    return mapping
+
+
+def _cell_text(row: tuple[Any, ...], idx: int | None) -> str:
+    if idx is None or idx >= len(row) or row[idx] is None:
+        return ""
+    value = row[idx]
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value).strip()
+
+
+def _parse_element_number(value: str) -> str:
+    text = (value or "").strip()
+    if re.fullmatch(r"\d+", text):
+        return str(int(text))
+    return ""
+
+
+def _parse_element_sheets(wb) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Read element inventory sheets (ZONA, ROBOT, MOT, EV, PUERTA, PTO*, PRODUCTO*, PALLET*).
+
+    These sheets contain one or more blocks, each with its own header row. Rows
+    with a numeric NÚMERO and a NOMBRE/DESCRIPCIÓN are actual elements; blank
+    slots, footer tag rows and bit/alarm tables are ignored.
+    """
+    elements: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for ws in wb.worksheets:
+        if getattr(ws, "sheet_state", "visible") != "visible":
+            continue
+        sheet_name = str(ws.title)
+        element_type = _element_type_for_sheet(sheet_name)
+        if not element_type:
+            continue
+        current_map: dict[str, int] | None = None
+        for row in ws.iter_rows(values_only=True):
+            header_map = _parse_element_header(row)
+            if header_map is not None:
+                current_map = header_map
+                continue
+            if current_map is None:
+                continue
+            number = _parse_element_number(_cell_text(row, current_map.get("number")))
+            if not number:
+                continue
+            name = _cell_text(row, current_map.get("name"))
+            description = _cell_text(row, current_map.get("description"))
+            if not name and not description:
+                continue
+            tag = _cell_text(row, current_map.get("tag"))
+            group = re.sub(r"[\{\[].*$", "", tag).strip() if tag else ""
+            if not group:
+                group = element_type
+            zone = _cell_text(row, current_map.get("zone"))
+            program_ref = _cell_text(row, current_map.get("program"))
+            key = (sheet_name, group, number)
+            elements[key] = {
+                "element_type": element_type,
+                "element_group": group,
+                "number": number,
+                "name": name,
+                "description": description,
+                "hmi_tag": tag,
+                "zone": zone,
+                "program_ref": program_ref,
+                "source_sheet": sheet_name,
+                "test_io": _element_test_flag(row[current_map["test_io"]] if current_map["test_io"] < len(row) else None)
+                if "test_io" in current_map
+                else None,
+                "test_prog": _element_test_flag(
+                    row[current_map["test_prog"]] if current_map["test_prog"] < len(row) else None
+                )
+                if "test_prog" in current_map
+                else None,
+                "test_hmi": _element_test_flag(row[current_map["test_hmi"]] if current_map["test_hmi"] < len(row) else None)
+                if "test_hmi" in current_map
+                else None,
+            }
+    values = list(elements.values())
+    by_type: dict[str, int] = {}
+    for item in values:
+        by_type[item["element_type"]] = by_type.get(item["element_type"], 0) + 1
+    return values, {"total": len(values), "by_type": by_type}
+
+
 def parse_resumen_workbook(
     filename: str,
     content: bytes,
@@ -1361,6 +1518,7 @@ def parse_resumen_workbook(
         mot_map = _parse_mot_drive_descriptions(wb)
         net_drives = _parse_network_drives(wb, mot_map)
         drives_detected = _merge_drives(sheet_drives, net_drives)
+        element_items, element_summary = _parse_element_sheets(wb)
         sheet_names = list(wb.sheetnames)
     finally:
         wb.close()
@@ -1389,12 +1547,15 @@ def parse_resumen_workbook(
             "detectores": det_count,
             "motores_intra": mot_intra_count,
             "io_intra": io_intra_count,
+            "total": element_summary["total"],
+            "by_type": element_summary["by_type"],
         },
         "drives_detected": drives_detected,
         "network_devices_detected": net.get("network_devices", []),
         "ev_sample": ev_items,
         "ev_all": ev_all_items,
         "mot_sample": mot_items,
+        "elements": element_items,
         "preview_signals": all_signals[:30],
         "signals": all_signals,
     }
@@ -1495,6 +1656,34 @@ async def commit_resumen_import(
         existing_drv_by_tag[drv["tag"]] = None  # type: ignore[assignment]
         drives_imported += 1
 
+    # Import/update the element inventory and its PEM test flags.
+    elements_imported = 0
+    existing_el_res = await db.execute(select(ElementAsset).where(ElementAsset.project_id == project_id))
+    existing_el_map = {
+        (e.source_sheet, e.element_group, e.number): e for e in existing_el_res.scalars().all()
+    }
+    seen_el_keys: set[tuple[str, str, str]] = set()
+    for item in parsed.get("elements", []):
+        key = (item["source_sheet"], item["element_group"], item["number"])
+        seen_el_keys.add(key)
+        existing_el = existing_el_map.get(key)
+        if existing_el is None:
+            db.add(ElementAsset(project_id=project_id, **item))
+        else:
+            existing_el.element_type = item["element_type"]
+            existing_el.name = item["name"]
+            existing_el.description = item["description"]
+            existing_el.hmi_tag = item["hmi_tag"]
+            existing_el.zone = item["zone"]
+            existing_el.program_ref = item["program_ref"]
+            existing_el.test_io = _merge_element_test(existing_el.test_io, item["test_io"])
+            existing_el.test_prog = _merge_element_test(existing_el.test_prog, item["test_prog"])
+            existing_el.test_hmi = _merge_element_test(existing_el.test_hmi, item["test_hmi"])
+    for key, existing_el in existing_el_map.items():
+        if key not in seen_el_keys:
+            await db.delete(existing_el)
+    elements_imported = len(parsed.get("elements", []))
+
     # Import detected Network Devices (deduplicated by ip_address + tag)
     net_devices_imported = 0
     existing_nd_res = await db.execute(select(NetworkDevice).where(NetworkDevice.project_id == project_id))
@@ -1518,7 +1707,7 @@ async def commit_resumen_import(
                 f"Importado libro {filename}: {imported} nuevas, {updated} actualizadas "
                 f"({parsed['asi_enriched']} enriquecidas con ASi, {parsed.get('iolink_enriched', 0)} IO-Link, "
                 f"{parsed.get('conveylinx_enriched', 0)} ConveyLinx, "
-                f"{drives_imported} servos/variadores, {net_devices_imported} dispositivos de red, {parsed['spares_skipped']} LIBRE omitidas)."
+                f"{drives_imported} servos/variadores, {net_devices_imported} dispositivos de red, {elements_imported} elementos, {parsed['spares_skipped']} LIBRE omitidas)."
             ),
         )
     )
@@ -1547,5 +1736,6 @@ async def commit_resumen_import(
         "network_devices_imported": net_devices_imported,
         "actuators_added": actuators_added,
         "plc_detected": plc_info,
-        "elements_summary": parsed["elements_summary"],
+        "elements_imported": elements_imported,
+        "elements_summary": parsed.get("elements_summary", {}),
     }

@@ -8,6 +8,7 @@ from app.db.models import (
     Actuator,
     CheckEvent,
     DriveAsset,
+    ElementAsset,
     InterlockTree,
     NetworkDevice,
     PLCConnection,
@@ -550,6 +551,7 @@ async def seed_demo_project(db: AsyncSession, force_new: bool = False) -> Projec
             await _ensure_demo_network_devices(existing.id, db)
             await _ensure_demo_robots(existing.id, db)
             await _ensure_demo_topology(existing.id, db)
+            await _ensure_demo_elements(existing.id, db)
             rt = await registry.ensure_runtime(existing.id, db)
             await _configure_demo_cylinder(existing.id, db, rt.driver)
             return existing
@@ -596,6 +598,7 @@ async def seed_demo_project(db: AsyncSession, force_new: bool = False) -> Projec
     await _ensure_demo_network_devices(project.id, db)
     await _ensure_demo_robots(project.id, db)
     await _ensure_demo_topology(project.id, db)
+    await _ensure_demo_elements(project.id, db)
     rt = await registry.ensure_runtime(project.id, db)
     await _configure_demo_cylinder(project.id, db, rt.driver)
     return project
@@ -985,6 +988,49 @@ async def _ensure_demo_topology(project_id: int, db: AsyncSession) -> None:
     latest = await scan_network_topology(db, project_id, simulate=True)
     db.add(TopologySnapshot(project_id=project_id, is_baseline=False, data_json=json.dumps(latest, ensure_ascii=False)))
     await db.commit()
+
+
+async def _ensure_demo_elements(project_id: int, db: AsyncSession) -> None:
+    """Seed a small element inventory with mixed PEM progress for the demo."""
+    res = await db.execute(select(ElementAsset).where(ElementAsset.project_id == project_id))
+    existing_keys = {(e.source_sheet, e.element_group, e.number) for e in res.scalars().all()}
+    demo_elements = [
+        ("ZONA", "ZONA", "1", "ZONA1", "ZONA PACKING", "ZONA{1}", "1", "ZONA", True, True, True),
+        ("ZONA", "ZONA", "2", "ZONA2", "ZONA EXPEDICION", "ZONA{2}", "2", "ZONA", False, False, False),
+        ("MOT", "MOT", "1", "301M1", "CINTA ENTRADA", "MOT{1}", "1", "MOT", True, False, False),
+        ("MOT", "MOT", "2", "302M1", "CINTA SALIDA", "MOT{2}", "2", "MOT", False, False, False),
+        ("EV", "EV", "1", "401Q1", "CILINDRO 01", "EV{1}", "1", "EV", True, True, False),
+        ("EV", "EV", "2", "401Q2", "CILINDRO 02", "EV{2}", "1", "EV", False, False, False),
+        ("ROBOT", "ROBOT", "1", "ROBOT1", "ROBOT PALETIZADO", "ROBOT{1}", "1", "ROBOT", True, False, False),
+        ("PUERTA", "PUERTA", "1", "101B1", "PUERTA CELULA", "PUERTA{1}", "1", "PUERTA", True, True, True),
+        ("PTO", "PTO_TOMA", "1", "PTO_TOMA1", "PTO TOMA", "PTO_TOMA{1}", "1", "PTO_XXXX", False, False, False),
+        ("PRODUCTO", "FORMADORA_CAJA", "201", "", "FORMADORA DE CAJAS", "FORMADORA_CAJA{1}", "1", "PRODUCTO (ENTRADA)", True, False, False),
+    ]
+    added = False
+    for etype, group, number, name, desc, tag, zone, sheet, tio, tprog, thmi in demo_elements:
+        if (sheet, group, number) in existing_keys:
+            continue
+        db.add(
+            ElementAsset(
+                project_id=project_id,
+                element_type=etype,
+                element_group=group,
+                number=number,
+                name=name,
+                description=desc,
+                hmi_tag=tag,
+                zone=zone,
+                program_ref="",
+                source_sheet=sheet,
+                test_io=tio,
+                test_prog=tprog,
+                test_hmi=thmi,
+            )
+        )
+        existing_keys.add((sheet, group, number))
+        added = True
+    if added:
+        await db.commit()
 
 
 async def _count_projects(db: AsyncSession) -> int:

@@ -19,6 +19,7 @@ from app.db.models import (
     Actuator,
     ChecklistItem,
     DriveAsset,
+    ElementAsset,
     HardwareModuleDesignation,
     InterlockTree,
     NetworkDevice,
@@ -71,6 +72,17 @@ async def export_project_zip(db: AsyncSession, project_id: int) -> tuple[str, by
                 select(HardwareModuleDesignation)
                 .where(HardwareModuleDesignation.project_id == project_id)
                 .order_by(HardwareModuleDesignation.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    element_assets = list(
+        (
+            await db.execute(
+                select(ElementAsset)
+                .where(ElementAsset.project_id == project_id)
+                .order_by(ElementAsset.source_sheet, ElementAsset.element_group, ElementAsset.number)
             )
         )
         .scalars()
@@ -286,6 +298,23 @@ async def export_project_zip(db: AsyncSession, project_id: int) -> tuple[str, by
                 {"module_key": h.module_key, "designation": h.designation}
                 for h in hw_designations
             ],
+            "elements": [
+                {
+                    "element_type": e.element_type,
+                    "element_group": e.element_group,
+                    "number": e.number,
+                    "name": e.name,
+                    "description": e.description,
+                    "hmi_tag": e.hmi_tag,
+                    "zone": e.zone,
+                    "program_ref": e.program_ref,
+                    "source_sheet": e.source_sheet,
+                    "test_io": e.test_io,
+                    "test_prog": e.test_prog,
+                    "test_hmi": e.test_hmi,
+                }
+                for e in element_assets
+            ],
             "schematics": schem_payload,
         }
         zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
@@ -446,6 +475,29 @@ async def import_project_zip(db: AsyncSession, content: bytes) -> Project:
                         designation=designation,
                     )
                 )
+
+        for e in manifest.get("elements") or []:
+            source_sheet = str(e.get("source_sheet") or "")
+            number = str(e.get("number") or "")
+            if not source_sheet or not number:
+                continue
+            db.add(
+                ElementAsset(
+                    project_id=proj.id,
+                    element_type=str(e.get("element_type") or ""),
+                    element_group=str(e.get("element_group") or ""),
+                    number=number,
+                    name=str(e.get("name") or ""),
+                    description=str(e.get("description") or ""),
+                    hmi_tag=str(e.get("hmi_tag") or ""),
+                    zone=str(e.get("zone") or ""),
+                    program_ref=str(e.get("program_ref") or ""),
+                    source_sheet=source_sheet,
+                    test_io=e.get("test_io"),
+                    test_prog=e.get("test_prog"),
+                    test_hmi=e.get("test_hmi"),
+                )
+            )
 
         for t in manifest.get("interlocks") or []:
             try:

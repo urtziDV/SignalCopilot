@@ -11,6 +11,7 @@ from app.api import (
     routes_checklist,
     routes_consistency,
     routes_diagnostics,
+    routes_elements,
     routes_drives,
     routes_io_control,
     routes_mock,
@@ -87,6 +88,7 @@ app.include_router(routes_network.router)
 app.include_router(routes_opcua.router)
 app.include_router(routes_plc_in2.router)
 app.include_router(routes_consistency.router)
+app.include_router(routes_elements.router)
 app.include_router(routes_diagnostics.router)
 app.include_router(routes_drives.router)
 app.include_router(routes_audit.router)
