@@ -186,7 +186,8 @@ def _inferred_designation(module: dict, net_devices: list[NetworkDevice]) -> str
     match = CARD_DESIGNATION_RE.search(label)
     if match:
         return match.group(1)
-    if str(module.get("bus_type") or "").upper() in ("ASI", "IOLINK", "CONVEYLINX", "ETHERNET") and label:
+    if label:
+        # Last resort: show the module's own tag so every card has a visible label.
         return label.split(" (")[0].strip()[:32]
     return ""
 

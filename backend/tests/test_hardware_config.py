@@ -98,7 +98,7 @@ async def test_hardware_config_racks_faults_and_mock_toggle():
                 ) == "316M1"
                 assert _inferred_designation(
                     {"module_type": "DI", "label": "IN_W7", "bus_type": "HARDWIRED"}, net_tags
-                ) == ""
+                ) == "IN_W7"
 
                 # ASi slave fault turns slave card ERROR
                 asi_rack = next(r for r in hw3["racks"] if r["kind"] == "fieldbus" and "ASi" in r["name"])
