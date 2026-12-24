@@ -13,6 +13,8 @@ import {
   Gauge,
   Hand,
   Layers,
+  LayoutGrid,
+  List,
   Power,
   Radar,
   RefreshCw,
@@ -174,6 +176,10 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
   const [search, setSearch] = useState('');
   const [noteDraft, setNoteDraft] = useState('');
   const [doMode, setDoMode] = useState<'pulse' | 'hold'>('pulse');
+  const [doView, setDoView] = useState<'list' | 'cards'>('list');
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window === 'undefined' ? true : window.matchMedia('(min-width: 768px)').matches,
+  );
   const [pulseSec, setPulseSec] = useState(2.0);
   const [confirmDo, setConfirmDo] = useState(false);
   const [selectedAnalogId, setSelectedAnalogId] = useState<number | null>(null);
@@ -221,6 +227,13 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
     return () => {
       if (holdIntervalRef.current) window.clearInterval(holdIntervalRef.current);
     };
+  }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 768px)');
+    const onChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
   }, []);
 
   const loadNcChatter = async (pid: number) => {
@@ -408,6 +421,153 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
     } catch (e) {
       showToast(`Error DO: ${(e as Error).message}`, 'error');
     }
+  };
+
+  const renderDoRow = (sig: Signal) => {
+    const live = readings[sig.id]?.bool_value ?? false;
+    const lease = leases.find((l) => l.signal_id === sig.id);
+    const pctRemain =
+      lease && lease.duration_ms > 0
+        ? Math.max(0, Math.min(100, (lease.remaining_ms / lease.duration_ms) * 100))
+        : 0;
+    return (
+      <div
+        key={sig.id}
+        className={`flex flex-col md:flex-row md:flex-wrap md:items-center gap-2 md:gap-3 px-3 sm:px-4 py-3 transition ${
+          live ? 'bg-orange-500/10' : 'hover:bg-slate-800/40'
+        }`}
+      >
+        <div className="flex min-w-0 w-full md:flex-1 md:min-w-[200px] items-start gap-3">
+          <div
+            title={`Salida física ${sig.address}: ${live ? 'ON' : 'OFF'}`}
+            className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border ${
+              live
+                ? 'border-orange-300 bg-orange-400 shadow-[0_0_10px_#fb923c]'
+                : 'border-slate-600 bg-slate-800'
+            }`}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-bold text-slate-100">{sig.tag}</span>
+              {sig.plc_ref && (
+                <span className="hidden sm:inline-flex">
+                  <PlcRefBadge plcRef={sig.plc_ref} active={plcStateFor(sig)} />
+                </span>
+              )}
+              <span className="font-mono-ind text-xs text-orange-300">{sig.address}</span>
+              {sig.is_safety && (
+                <span className="hidden sm:inline-flex">
+                  <SafetyBadge ioType={sig.io_type} />
+                </span>
+              )}
+              <span className="hidden sm:inline-flex">
+                <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
+              </span>
+            </div>
+            <div className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2">
+              <span>
+                {sig.description || 'Sin descripción'} · {[sig.cabinet, sig.module, sig.channel].filter(Boolean).join('/')}
+                {sig.wire_number ? ` · Hilo ${sig.wire_number}` : ''}
+              </span>
+            </div>
+            {lease && (
+              <div className="mt-2 max-w-[360px] space-y-1">
+                <div className="flex justify-between text-[10px] font-mono-ind text-orange-300">
+                  <span>{lease.mode === 'hold' ? 'DEADMAN ACTIVO' : 'PULSO ACTIVO'}</span>
+                  <span>{(lease.remaining_ms / 1000).toFixed(1)} s</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div className="h-full bg-orange-400 transition-all duration-100" style={{ width: `${pctRemain}%` }} />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+        <span className="hidden sm:inline-flex">
+          <StatusBadge status={sig.check_status} />
+        </span>
+        <div className="flex w-full md:w-auto items-center gap-1.5">
+          {sig.is_safety ? (
+            <div className="min-h-[40px] flex-1 md:flex-none flex items-center justify-center gap-1.5 rounded-lg border border-amber-400/70 bg-amber-500/15 px-2 text-center text-[10px] font-extrabold text-amber-200">
+              <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+              F-DO bloqueado
+            </div>
+          ) : doMode === 'pulse' ? (
+            <button
+              type="button"
+              onClick={() => void handleDoPulse(sig)}
+              className={`min-h-[40px] flex-1 md:flex-none min-w-[108px] rounded-lg border px-3 text-xs font-extrabold flex items-center justify-center gap-1.5 transition active:scale-95 ${
+                live
+                  ? 'bg-orange-500 text-slate-950 border-orange-400'
+                  : 'bg-orange-600/25 hover:bg-orange-600/40 border-orange-500/50 text-orange-200'
+              }`}
+              title={live ? 'Salida activada; el pulso se apagará automáticamente' : `Emitir pulso de ${pulseSec} s`}
+            >
+              <Power className="h-3.5 w-3.5" />
+              {live ? 'ACTIVADA' : `Pulso ${pulseSec}s`}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onPointerDown={() => startHold(sig)}
+              onPointerUp={() => stopHold(sig.id)}
+              onPointerLeave={() => stopHold(sig.id)}
+              onPointerCancel={() => stopHold(sig.id)}
+              className={`min-h-[40px] flex-1 md:flex-none min-w-[108px] select-none rounded-lg border px-3 text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
+                live
+                  ? 'bg-orange-500 text-slate-950 border-orange-400 shadow-inner'
+                  : 'bg-slate-800 hover:bg-slate-700 border-dashed border-orange-500/60 text-orange-200'
+              }`}
+              title="Mantén pulsado para activar la salida (deadman); suelta para apagar"
+            >
+              <Hand className="h-3.5 w-3.5" />
+              {live ? 'Suelta' : 'Mantener'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void handleCheck(sig, 'OK')}
+            title={sig.check_status === 'OK' ? 'Volver a PENDIENTE' : 'Marcar OK'}
+            className={`min-h-[40px] min-w-[46px] px-2 rounded-lg border text-xs font-bold ${
+              sig.check_status === 'OK'
+                ? 'bg-emerald-600 text-white border-emerald-400 ring-2 ring-emerald-400/40'
+                : 'bg-emerald-600/20 hover:bg-emerald-600 border-emerald-500/40 text-emerald-300 hover:text-white'
+            }`}
+          >
+            OK
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCheck(sig, 'NOK')}
+            title={sig.check_status === 'NOK' ? 'Volver a PENDIENTE' : 'Marcar NOK'}
+            className={`min-h-[40px] min-w-[46px] px-2 rounded-lg border text-xs font-bold ${
+              sig.check_status === 'NOK'
+                ? 'bg-rose-600 text-white border-rose-400 ring-2 ring-rose-400/40'
+                : 'bg-rose-600/20 hover:bg-rose-600 border-rose-500/40 text-rose-300 hover:text-white'
+            }`}
+          >
+            NOK
+          </button>
+          {hasSchematics && (
+            <button
+              type="button"
+              onClick={() =>
+                openSchematicViewer({
+                  query: sig.tag,
+                  wireNumber: sig.wire_number,
+                  busType: sig.bus_type,
+                  busNode: sig.bus_node_address,
+                })
+              }
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/25 text-amber-300"
+              title="Ver en esquema PDF"
+            >
+              <FileText className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </div>
+    );
   };
 
   // --- Analog computed state ---
@@ -1207,19 +1367,48 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             </div>
           </div>
 
-          <div className="hidden md:flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[11px] text-slate-400">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-2.5 rounded-full bg-orange-400 shadow-[0_0_8px_#fb923c]" />
-              Salida física (<span className="font-mono-ind">%Q...</span>)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <PlcRefBadge plcRef="PLC.OUT[X]" active={true} /> estado en el programa PLC
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <PlcRefBadge plcRef="PLC.OUT[X]" active={false} />
-            </span>
+          <div className="hidden md:flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-[11px] text-slate-400">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 rounded-full bg-orange-400 shadow-[0_0_8px_#fb923c]" />
+                Salida física (<span className="font-mono-ind">%Q...</span>)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <PlcRefBadge plcRef="PLC.OUT[X]" active={true} /> estado en el programa PLC
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <PlcRefBadge plcRef="PLC.OUT[X]" active={false} />
+              </span>
+            </div>
+            <div className="ml-auto flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 p-0.5">
+              <button
+                type="button"
+                onClick={() => setDoView('list')}
+                title="Vista de lista compacta"
+                className={`min-h-[30px] px-2.5 rounded-md text-[10px] font-bold flex items-center gap-1.5 ${
+                  doView === 'list' ? 'bg-orange-500 text-slate-950' : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                <List className="h-3.5 w-3.5" /> Lista
+              </button>
+              <button
+                type="button"
+                onClick={() => setDoView('cards')}
+                title="Vista de tarjetas"
+                className={`min-h-[30px] px-2.5 rounded-md text-[10px] font-bold flex items-center gap-1.5 ${
+                  doView === 'cards' ? 'bg-orange-500 text-slate-950' : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" /> Tarjetas
+              </button>
+            </div>
           </div>
 
+          {(isDesktop ? doView : 'list') === 'list' ? (
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden">
+              <div className="divide-y divide-slate-800">{filterList(doSignals).map(renderDoRow)}</div>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             {filterList(doSignals).map((sig) => {
               const live = readings[sig.id]?.bool_value ?? false;
@@ -1354,6 +1543,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
               );
             })}
           </div>
+          )}
         </div>
       )}
 

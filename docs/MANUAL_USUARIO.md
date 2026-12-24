@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.0
+> **Versión de referencia:** 0.8.1
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -216,6 +216,7 @@ La tarjeta muestra el **estado físico** (LED grande), la **dirección**, la **r
 
 ### 5.3. Salidas (DO)
 
+- **Vista:** por defecto las salidas se muestran como **lista compacta**, igual que las entradas. En escritorio puedes cambiar entre **Lista** y **Tarjetas** con el selector de la parte superior. En móvil se mantiene siempre la lista para no saturar la pantalla.
 - **Pulso:** energiza la salida el tiempo elegido (normalmente entre 0,5 y 5 s) y la apaga sola.
 - **Mantener pulsado (deadman/jog):** la salida solo permanece activa mientras mantienes pulsado; si sueltas o se corta la conexión, se apaga.
 - La opción **Pedir confirmación** evita activar salidas por accidente.
