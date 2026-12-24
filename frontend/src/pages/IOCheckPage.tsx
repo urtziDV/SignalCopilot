@@ -987,7 +987,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       </div>
                       <div className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2">
                         <span>
-                          {sig.description} · {[sig.cabinet, sig.module, sig.channel].filter(Boolean).join('/')}
+                          {sig.description || 'Sin descripción'} · {[sig.cabinet, sig.module, sig.channel].filter(Boolean).join('/')}
                           {sig.wire_number ? ` · Hilo ${sig.wire_number}` : ''}
                         </span>
                         {sig.checked_by && (
@@ -1234,7 +1234,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                         {sig.is_safety && <SafetyBadge ioType={sig.io_type} />}
                         <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
                       </div>
-                      <div className="text-xs text-slate-400">{sig.description}</div>
+                      <div className="text-xs text-slate-400">{sig.description || 'Sin descripción'}</div>
                       <div className="text-[11px] font-mono-ind text-slate-500 mt-0.5">
                         {[sig.cabinet, sig.module, sig.channel].filter(Boolean).join('/')} · Hilo {sig.wire_number || '-'}
                       </div>
@@ -1359,6 +1359,9 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                     <span className="font-bold text-sm text-white truncate">{sig.tag}</span>
                     <StatusBadge status={sig.check_status} />
                   </div>
+                  <div className="text-xs text-slate-400 truncate" title={sig.description}>
+                    {sig.description || 'Sin descripción'}
+                  </div>
                   <div className="flex items-center justify-between text-xs font-mono-ind">
                     <span className="text-slate-400 flex items-center gap-1.5 flex-wrap">
                       <span>{sig.io_type} · {sig.address} · {sig.plc_vendor}</span>
@@ -1423,7 +1426,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       </div>
                     )}
                     <p className="text-xs text-slate-400 mt-0.5">
-                      {selectedAnalog.description} · Rango crudo{' '}
+                      {selectedAnalog.description || 'Sin descripción'} · Rango crudo{' '}
                       <span className="font-mono-ind">
                         {Math.round(selectedAnalog.raw_min)}–{Math.round(selectedAnalog.raw_max)}
                       </span>{' '}
