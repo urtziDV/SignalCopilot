@@ -449,21 +449,24 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             }`}
           />
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span className="text-sm font-bold text-slate-100">{sig.tag}</span>
               {sig.plc_ref && (
-                <span className="hidden sm:inline-flex">
+                <span className="inline-flex">
                   <PlcRefBadge plcRef={sig.plc_ref} active={plcStateFor(sig)} />
                 </span>
               )}
               <span className="font-mono-ind text-xs text-orange-300">{sig.address}</span>
               {sig.is_safety && (
-                <span className="hidden sm:inline-flex">
+                <span className="inline-flex">
                   <SafetyBadge ioType={sig.io_type} />
                 </span>
               )}
-              <span className="hidden sm:inline-flex">
+              <span className="inline-flex">
                 <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
+              </span>
+              <span className="sm:hidden">
+                <StatusBadge status={sig.check_status} />
               </span>
             </div>
             <div className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2">
@@ -1168,28 +1171,31 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       }`}
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <span className="font-bold text-slate-100 text-sm">{sig.tag}</span>
                         {sig.plc_ref && (
-                          <span className="hidden sm:inline-flex">
+                          <span className="inline-flex">
                             <PlcRefBadge plcRef={sig.plc_ref} active={plcStateFor(sig)} />
                           </span>
                         )}
                         <span className="font-mono-ind text-xs text-sky-300">{sig.address}</span>
-                        <span className="hidden sm:inline-flex">
+                        <span className="inline-flex">
                           <NormalStateBadge state={sig.normal_state} />
                         </span>
                         {sig.is_safety && (
-                          <span className="hidden sm:inline-flex">
+                          <span className="inline-flex">
                             <SafetyBadge ioType={sig.io_type} />
                           </span>
                         )}
-                        <span className="hidden sm:inline-flex">
+                        <span className="inline-flex">
                           <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
                         </span>
                         {sig.crossed_with_tag && (
                           <span className="text-[11px] font-bold text-amber-300">↔ {sig.crossed_with_tag}</span>
                         )}
+                        <span className="sm:hidden">
+                          <StatusBadge status={sig.check_status} />
+                        </span>
                       </div>
                       <div className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2">
                         <span>

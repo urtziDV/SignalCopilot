@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.2
+> **Versión de referencia:** 0.8.3
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -199,6 +199,7 @@ Al reimportar, las marcas de test de los elementos que hayas hecho **en la app**
 - **Filtros:** bus (`Todos`, `Cable`, `ASi`, `IO-Link`, `ConveyLinx`), seguridad (`Todas`, `Estándar`, `Safety`) y estado (`Todos`, `Pend.`, `OK`, `NOK`, `Cruces`).
 - **Ordenación:** por referencia PLC, dirección, tag o estado.
 - **Descripción:** aparece bajo el tag en DI, DO y en la lista de AI/AO para distinguir variables parecidas.
+- **Etiquetas visibles también en móvil:** se mantienen la referencia `PLC.IN[X]`/`PLC.OUT[X]`, el estado normal `NC`/`NO`, `F-DI`/`F-DO`, el bus (`ASI 1-001`, IO-Link, etc.) y el estado de comprobación; el armario/módulo/canal y el hilo siguen en la línea de descripción.
 
 ### 5.2. Signal Hunter (DI)
 
