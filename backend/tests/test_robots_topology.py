@@ -412,7 +412,7 @@ def test_drive_detection_endpoint_and_clear_brake_flag():
             assert detection.status_code == 200, detection.text
             body = detection.json()
             assert len(body["drives"]) == 4
-            assert body["schematic_document_count"] == 0
+            assert body["schematic_document_count"] == 1
 
             drives = client.get(f"/api/projects/{pid}/drives").json()
             drive = drives[0]

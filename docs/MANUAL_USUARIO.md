@@ -1,232 +1,430 @@
 # Manual de Usuario — SignalCopilot
 
-**SignalCopilot** es una aplicación web local pensada para agilizar la **puesta en marcha (commissioning)**, el **chequeo de señales (I/O Check)**, el **diagnóstico online**, la **puesta en marcha de servos/variadores** y la **auditoría estática offline** de instalaciones industriales con:
+**SignalCopilot** es una aplicación local para ordenar y acelerar la **puesta en marcha (PEM)** de una instalación industrial: importar el listado de señales, comprobar la coherencia con el esquema eléctrico, probar E/S desde el móvil, revisar redes y hardware, seguir el avance de elementos y generar el informe de pruebas.
 
-- **PLCs:** Siemens (TIA Portal: S7-1200 / S7-1500), Omron (Sysmac Studio: NJ / NX) y Rockwell (Studio 5000: ControlLogix / CompactLogix).
-- **Redes de campo:** Cableado directo, **AS-Interface (ASi-3 / ASi-5 / ASi Safety Fieldbus)** e **IO-Link**.
-- **Servos y variadores:** Siemens (`S200/S210/S120`, `G120C/G120`), Omron (`1S/G5`, `MX2/RX2`) y Lenze (`i550 Cabinet/Motec`).
+No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
+
+> **Versión de referencia:** 0.5.5  
+> **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
 ---
 
 ## Índice
 
-1. [Requisitos y arranque rápido](#1-requisitos-y-arranque-rápido)
-2. [Barra superior, audio, QR Wi-Fi y parada de salidas](#2-barra-superior-audio-qr-wi-fi-y-parada-de-salidas)
-3. [Proyectos y configuración de conexión PLC (incluido OPC UA)](#3-proyectos-y-configuración-de-conexión-plc)
-4. [Importador inteligente de señales (CSV, Excel y `PSXXXX_RESUMEN.xlsm`)](#4-importador-inteligente-de-señales)
-5. [I/O Check a pie de máquina](#5-io-check-a-pie-de-máquina)
-6. [Servos y Variadores (Dimensionado, Autotune y Fallos)](#6-servos-y-variadores)
-7. [Diagnóstico online y redes ASi / IO-Link](#7-diagnóstico-online-y-redes-asi--io-link)
-8. [Auditoría estática offline (XML / `.L5X` / Eplan)](#8-auditoría-estática-offline)
-9. [Informe de pruebas de inicio PEM e incidencias](#9-informe-de-pruebas-de-inicio-pem-e-incidencias)
-10. [Consejos prácticos en planta](#10-consejos-prácticos-en-planta)
+1. [Arranque rápido e interfaz](#s1)
+2. [Cargar el proyecto Demo](#s2)
+3. [Proyectos, PLC, esquemas y backups](#s3)
+4. [Importar el RESUMEN y otros listados](#s4)
+5. [I/O Check a pie de máquina](#s5)
+6. [Redes & Hardware](#s6)
+7. [Actuadores & Motion](#s7)
+8. [Diagnóstico Online](#s8)
+9. [Inventario de elementos y avance PEM](#s9)
+10. [Comprobador RESUMEN ↔ Esquema](#s10)
+11. [Informe PEM, checklist y exportaciones](#s11)
+12. [Auditoría estática offline](#s12)
+13. [Instalador, actualización y copia de seguridad](#s13)
+14. [Puesta en marcha paso a paso](#s14)
+15. [Problemas frecuentes](#s15)
 
 ---
 
-## 1. Requisitos y arranque rápido
+<a id="s1"></a>
+## 1. Arranque rápido e interfaz
 
-SignalCopilot se ejecuta localmente en tu portátil Windows y almacena cada proyecto en una base **SQLite portable** (`backend/data/signalcopilot.db`).
+### 1.1. Abrir la aplicación
 
-Para arrancarlo:
-- **Forma más rápida (recomendada):** haz doble clic en **`SignalCopilot.exe`** (en la raíz del proyecto; puedes crear un acceso directo en el Escritorio). Arranca el servidor y abre automáticamente el navegador en `http://127.0.0.1:8000`. Si necesitas regenerarlo tras clonar el repo, ejecuta `.\scripts\build-launcher.ps1`.
-- **Desde PowerShell:**
+- **Instalador:** ejecuta `SignalCopilot-Setup-<versión>.exe`. Se instala por usuario, sin permisos de administrador, en `%LOCALAPPDATA%\SignalCopilot`. Crea accesos directos y la entrada de desinstalación de Windows.
+- **Instalación ya hecha:** abre **SignalCopilot** desde el acceso directo del Escritorio o del Menú Inicio. El lanzador arranca el backend, comprueba `/api/health` y abre el navegador.
+- **Desde el repositorio:** ejecuta `.\scripts\start-signalcopilot.ps1` y abre `http://127.0.0.1:8000`.
 
-```powershell
-.\scripts\start-signalcopilot.ps1
-```
+El lanzador intenta primero `127.0.0.1`; si ya hay una instancia de SignalCopilot en marcha, no arranca otra y simplemente abre la interfaz.
 
-La consola mostrará:
-- **URL local en el portátil:** `http://127.0.0.1:8000`
-- **URL(s) Wi-Fi local:** `http://192.168.x.x:8000` para abrir la misma interfaz desde un móvil o tablet conectado a la misma red que el portátil.
+### 1.2. Mapa de la barra superior
 
-> **Sugerencia:** El backend sirve directamente la interfaz compilada en un único puerto (`8000`), sin necesitar servicios externos ni internet en planta.
+- **Selector de proyecto:** cambia entre máquinas o líneas. El proyecto activo se usa en todas las pantallas.
+- **Estado de conexión:** indica si el WebSocket está online y qué driver está activo (`Mock`, `OPC UA`, `S7`, `Omron CIP`, `Logix`).
+- **Altavoz:** activa/desactiva los pitidos de flancos, cruces y OK.
+- **QR Móvil:** muestra el código QR y un desplegable de interfaces de red con **nombre del adaptador + IP** (por ejemplo `Wi-Fi — 192.168.1.114:8000`). Elige la interfaz correcta si tienes Wi-Fi, VPN, VMware o Ethernet a la vez.
+- **Simulador:** abre el panel para inyectar señales, fallos y cambios en el PLC simulado.
+- **STOP ALL DO:** para todas las salidas digitales del proyecto y libera los pulsos/deadman activos. Úsalo siempre que pierdas el control de una salida.
+- **Tema e idioma:** alterna modo oscuro/claro y español/inglés (la traducción está orientada a navegación, acciones y avisos principales).
 
----
-
-## 2. Barra superior, audio, QR Wi-Fi y parada de salidas
-
-La cabecera superior permanece siempre visible en todas las pantallas:
-
-- **Selector de proyecto:** permite cambiar al instante entre distintas máquinas o líneas.
-- **Indicador de conexión en tiempo real:** muestra si el WebSocket está `Online` y el driver activo (`Mock`, `OPC UA`, `S7`, `Omron CIP` o `Logix`).
-- **Botón de sonido (altavoz):** activa o silencia los tonos sintetizados (Web Audio API): flanco `0→1`, flanco `1→0`, alerta doble de **cruce de cables** y confirmación `OK`. En móvil/tablet se desbloquea con el primer toque.
-- **QR Móvil:** abre un código QR con la IP Wi-Fi local del portátil para escanearlo desde la tablet o teléfono en campo.
-- **Simulador:** abre el panel lateral interactivo del `MockPLCDriver` (visible cuando el proyecto usa el simulador).
-- **Botón rojo `STOP ALL DO`:** disponible en todo momento. Fuerza **todas** las salidas digitales del proyecto a `0` y libera cualquier *lease* activo en el backend. Cuando hay una salida energizada, parpadea mostrando el contador de salidas activas.
+![Pantalla principal con proyecto Demo activo](screenshots/01_proyectos_demo.png)
 
 ---
 
-## 3. Proyectos y configuración de conexión PLC
+<a id="s2"></a>
+## 2. Cargar el proyecto Demo
 
-En la pestaña **Proyectos** puedes crear nuevas máquinas, consultar el progreso de verificación I/O o pulsar **Cargar Proyecto Demo** para probar la aplicación completa sin PLC físico (24 señales con cableado, ASi e IO-Link, cilindro acoplado, árbol de enclavamientos y 4 servos/variadores de ejemplo).
+En **Proyecto → Proyectos & PLC**, pulsa **Cargar Proyecto Demo**. El proyecto Demo está pensado para recorrer la aplicación sin PLC físico y contiene ejemplos de todos los apartados:
 
-![Pantalla de Proyectos con el proyecto Demo activo](screenshots/01_proyectos_demo.png)
+| Apartado | Qué incluye |
+|---|---|
+| Señales | 30 señales: DI, DO, AI y AO; cableado directo, ASi, IO-Link y señales de handshake robot |
+| I/O Check | Estados OK, NOK y pendientes; cruce y foto de ejemplo; analógicas con rangos Siemens/Omron |
+| Redes | 7 dispositivos IP, topología simulada con baseline y último escaneo, ASi e IO-Link |
+| Hardware | 4 bastidores y módulos con designaciones como `550A1`, `551A1` |
+| Motion | 1 cilindro, 4 servos/variadores, 2 robots (ABB mock y Kawasaki EtherNet/IP) y handshake PLC↔robot |
+| Diagnóstico | 2 árboles de enclavamientos, 10 variables en Watchtable, esquema de ejemplo |
+| Elementos | 12 elementos de ejemplo con avance PEM parcial |
+| Checklist | 15 puntos con estados OK, NOK, NA y pendientes |
+| Auditoría | Archivos de ejemplo para analizar XML, `.L5X` y EPLAN |
 
-### Configurar la conexión PLC
+**Cómo aprovecharlo:** pulsa el botón **Simulador** y ve accionando DI, DO y analógicas; después recorre I/O Check, Watchtable, Auto-cableado y Handshake. El esquema Demo está indexado para que puedas abrir sus hojas desde los botones de salto.
 
-Pulsa el botón **PLC** de cualquier proyecto para abrir el editor de conexión. Puedes elegir entre:
-
-- **`MockPLCDriver` (Simulador):** pruebas offline sin hardware.
-- **`OPC UA` (`asyncua`):** recomendado para Siemens S7-1200/1500 y Omron NJ/NX. Permite definir **Endpoint URL** (`opc.tcp://IP:4840`), **Usuario OPC UA** y **Contraseña OPC UA** (con botón de mostrar/ocultar). Si dejas el usuario vacío, conecta en modo anónimo. Las credenciales quedan guardadas en SQLite y nunca se muestran en los logs ni en el endpoint de salud.
-- **`Siemens S7` (`python-snap7`):** acceso clásico por IP, Rack, Slot y puerto `102` (`%I`, `%Q`, `%M`, `%IW`, `%QW`, `DBx.DBX`).
-- **`Omron EtherNet/IP CIP` (`pycomm3`):** lectura/escritura simbólica por nombre de variable global (puerto `44818`).
-- **`Rockwell Logix CIP` (`pycomm3`):** ControlLogix / CompactLogix (puerto `44818`, `Slot = 0` para CompactLogix o slot del procesador en ControlLogix).
-
-![Modal de configuración de conexión PLC en modo OPC UA con usuario y contraseña](screenshots/02_conexion_plc_opcua.png)
-
-Antes de salir a máquina, usa:
-- **Probar TCP / Driver:** comprueba que la librería esté disponible, verifica conectividad TCP al puerto del PLC y muestra la latencia en `ms`.
-- **Reconectar:** reinicia la sesión del driver tras cambiar parámetros o cableado.
+> Si ya tenías el proyecto Demo de una versión anterior, al recargarlo se completa con los ejemplos nuevos (watch, checklist, elementos, esquema).
 
 ---
 
-## 4. Importador inteligente de señales
+<a id="s3"></a>
+## 3. Proyectos, PLC, esquemas y backups
 
-En la pestaña **Importar** puedes arrastrar o seleccionar cualquier archivo `.csv`, `.xlsx` o `.xlsm`. La app detecta automáticamente delimitador (`;`, `,`, `TAB`), codificación (`UTF-8` / `CP1252`), fabricante y perfil:
+### 3.1. Crear, editar y eliminar un proyecto
+
+En **Proyectos & PLC**:
+
+- **Nuevo proyecto:** nombre, cliente y código de máquina.
+- **Botón lápiz:** edita los metadatos del proyecto.
+- **Botón papelera:** pide confirmación y elimina toda la información del proyecto.
+- La tarjeta muestra el **progreso de I/O Check** (`OK` sobre el total de señales).
+
+### 3.2. Configurar la conexión del PLC
+
+Pulsa **PLC** en la tarjeta del proyecto. Puedes usar:
+
+| Driver | Cuándo usarlo | Datos principales |
+|---|---|---|
+| **Mock** | Probar la app sin hardware | Simulador interno |
+| **OPC UA** | Siemens S7-1200/1500 y Omron NJ/NX; también DB.PLC/SISTEMA/PROYECTO | Endpoint `opc.tcp://IP:4840`, usuario y contraseña opcionales |
+| **Siemens S7** | Acceso clásico por IP | IP, rack, slot y puerto 102 |
+| **Omron EtherNet/IP CIP** | Omron por variables globales | IP, puerto 44818 |
+| **Rockwell Logix CIP** | ControlLogix/CompactLogix | IP, puerto 44818 y slot |
+
+Prueba siempre con **Probar TCP / Driver** antes de salir a máquina. El resultado muestra si la librería está instalada, si el puerto responde y la latencia. Si cambias de IP o de configuración, usa **Reconectar**.
+
+> Las credenciales OPC UA se guardan en SQLite, no se muestran en los logs ni en el endpoint de salud y **no se exportan** en el backup `.zip`.
+
+### 3.3. Adjuntar el esquema eléctrico PDF
+
+En la misma pantalla del proyecto, sección **Esquemas Eléctricos (PDF)**:
+
+1. Pulsa **Subir esquema PDF**.
+2. La app indexa las páginas y los marcadores (hojas IEC, secciones, tags).
+3. Desde I/O Check, motores, variadores, robots o averías puedes pulsar el botón de esquema y abrir la página exacta.
+
+Si el PDF no tiene marcadores, el visor sigue sirviendo para abrirlo, pero las búsquedas automáticas serán menos precisas. Para un resultado óptimo, exporta el PDF con sus marcadores de hoja.
+
+![Configuración de conexión PLC con OPC UA](screenshots/02_conexion_plc_opcua.png)
+
+### 3.4. Exportar e importar el proyecto
+
+- **Exportar .zip:** genera un backup completo para llevar a otro PC o compartir con un compañero.
+- **Importar proyecto (.zip):** crea un proyecto nuevo con ese backup.
+
+Incluye señales, conexiones (sin credenciales), robots y sus variables, topología, fotos, PDFs, checklist, designaciones de hardware, elementos y reglas. Los archivos se guardan dentro de `backend/data/`; para una copia manual basta copiar esa carpeta.
+
+---
+
+<a id="s4"></a>
+## 4. Importar el RESUMEN y otros listados
+
+Ve a **Proyecto → Importar (RESUMEN / CAD)**.
+
+### 4.1. Formatos aceptados
 
 - **TIA Portal (Siemens):** `Name`, `Logical Address`, `Data Type`, `Comment`.
 - **Sysmac Studio (Omron):** `Name`, `Data Type`, `AT`, `Comment`.
 - **Studio 5000 (Rockwell):** `NAME`, `DATATYPE`, `SPECIFIER`, `DESCRIPTION`.
-- **Listados eléctricos tipo Eplan y SEE Electrical (IGE+XAO):** `Armario`/`Localización`, `Módulo`/`Tarjeta PLC`, `Canal`/`Borna PLC`, `Hilo`/`Equipotencial`, `Mnemónico`, `NO/NC`, rangos analógicos y metadatos de bus (`ASi` / `IO-Link`).
-- **Selector de hoja:** si subes un Excel multi-hoja genérico, aparece un desplegable para elegir la hoja exacta.
+- **Eplan / SEE Electrical:** `Mnemónico`, dirección, `Tarjeta PLC`, `Canal`, `Hilo`, `NO/NC`, armario, bus y datos analógicos.
+- **Libros `PSXXXX_RESUMEN.xlsm`:** el modo más completo.
 
-![Importador inteligente con plantilla TIA Portal y mapeo automático de columnas](screenshots/03_importador.png)
+Si subes un Excel con varias hojas, la app pide elegir la hoja. Los archivos de ejemplo están en la propia pantalla.
 
-### Modo Libro Resumen (`PSXXXX_RESUMEN.xlsm`)
+### 4.2. Qué importa el libro RESUMEN
 
-Si subes un libro multi-hoja tipo `PSXXXX_RESUMEN.xlsm` (con pestañas `IN`, `OUT` y al menos una de `Red Ethernet`, `IO PLC`, `IO ASI-3`, `IO ASI-5`, `EV`, `MOT`), SignalCopilot activa automáticamente el **Modo Libro Resumen**:
+- **IN / OUT / IN2 / OUT2:** señales, direcciones, descripciones, NO/NC, bus ASi/IO-Link y metadatos.
+- **Red Ethernet / IP PROFINET:** PLC, pasarelas ASi, masters IO-Link y dispositivos IP.
+- **Servos y variadores:** equipos de las hojas visibles de servos/variadores y de la red. Se importan modelo, referencia e IP.
+- **Elementos:** hojas `ZONA`, `ROBOT`, `MOT`, `EV`, `PUERTA`, `PTO*`, `PRODUCTO*` y `PALLET*`, con sus bloques, zona, tag HMI y columnas `TEST I/O`, `TEST PROG.` y `TEST HMI`.
+- **Actuadores:** a partir de las electroválvulas y señales del RESUMEN se crean/sincronizan cilindros para el banco de accionamientos.
 
-- Lee **`Red Ethernet`** para detectar el PLC (Siemens, Omron o Rockwell), su IP y las pasarelas ASi (deduplicando filas sin IP).
-- Procesa **`IN` y `OUT`**, filtra reservas (`LIBRE` / `RESERVA`) opcionalmente, genera tags únicos y extrae variables simbólicas Omron (`IN_NODO0_0`, `OUT_NODO0_0`...) desde las columnas `MAPEO IN/OUT OMRON`.
-- Cruza direcciones con **`IO ASI-5`**, **`IO ASI-3`** e **`IO ASI FIELDBUS`** para etiquetar automáticamente esclavo, bit y modelo.
-- Detecta e importa los equipos listados en `Servos SIEMENS`, `Servos OMRON`, `Variadores SIEMENS`, `Variadores OMRON` y `Variadores LENZE`.
-- Opciones configurables antes de confirmar: *Incluir reservas (`LIBRE`)*, *Actualizar IP/fabricante PLC*, *Importar marcas `TEST I/O = TRUE` como OK* y *Reemplazar / Combinar*.
+Antes de confirmar, revisa la vista previa y elige:
+
+- **Incluir reservas (`LIBRE` / `RESERVA`)**: normalmente desactivado.
+- **Importar marcas `TEST I/O = TRUE` como OK**: para partir del estado que ya tengas en el Excel.
+- **Reemplazar / Combinar**: si combinas, se actualizan las señales existentes por tag; si reemplazas, se ajusta la lista a la del archivo.
+
+Al reimportar, las marcas de test de los elementos que hayas hecho **en la app** se conservan mientras el Excel siga en blanco; si el Excel trae un `TRUE`, se actualiza a hecho.
+
+> Las hojas ocultas no se importan (se consideran plantillas o datos no usados). Si necesitas una hoja oculta, hazla visible y reimporta.
+
+![Importador inteligente de señales](screenshots/03_importador.png)
+
+### 4.3. Secuencia recomendada de importación
+
+1. Crea el proyecto.
+2. Configura la conexión PLC (o Mock).
+3. Sube el **RESUMEN** y confirma.
+4. Sube el **esquema PDF**.
+5. Importa los backups de robots (si los tienes).
+6. Entra en **Proyecto → Comprobador** y revisa las discrepancias.
+7. Genera la checklist y empieza las pruebas.
 
 ---
 
+<a id="s5"></a>
 ## 5. I/O Check a pie de máquina
 
-La pestaña **I/O Check** concentra las tres herramientas diarias de verificación en planta, junto con un buscador y filtros rápidos por red (`Todos | Cable | ASi | IO-Link`).
+**I/O Check** es la pantalla de campo. Tiene cuatro vistas: **Signal Hunter (DI)**, **Salidas (DO)**, **Analógicas (AI/AO)** y **NC & Rebotes**.
 
-### 5.1. Signal Hunter (Entradas Digitales — DI)
+### 5.1. Elementos comunes
 
-Activa el modo escucha en tiempo real:
+- **Buscador:** busca por tag, `PLC.IN[X]`, `%I`, dirección, descripción, ASi, IO-Link, hilo...
+- **Filtros:** bus (`Todos`, `Cable`, `ASi`, `IO-Link`, `ConveyLinx`), seguridad (`Todas`, `Estándar`, `Safety`) y estado (`Todos`, `Pend.`, `OK`, `NOK`, `Cruces`).
+- **Ordenación:** por referencia PLC, dirección, tag o estado.
+- **Descripción:** aparece bajo el tag en DI, DO y en la lista de AI/AO para distinguir variables parecidas.
 
-1. **(Opcional) Selecciona una "Señal esperada"** para activar el **detector automático de cruces**.
-2. Cuando alguien acciona un sensor en campo (o pulsas **Pulso** en el **Simulador** lateral), suena un aviso y aparece una **tarjeta gigante** con:
-   - Flanco detectado (`0 → 1` o `1 → 0`), lógica `NO/NC` y **badge `ASi` / `IO-Link`** con nodo o puerto.
-   - Tag, dirección PLC, armario, módulo, canal, hilo y descripción.
-   - Aviso de **REBOTE** si la señal conmuta demasiadas veces en 3 segundos.
-3. Si esperabas la señal X y se activa la señal Y, aparece un banner amarillo de **posible cruce de cables** con un botón de un toque para **Registrar Cruce (X ↔ Y)** en ambas señales.
-4. Valida con botones grandes táctiles: **OK**, **NOK**, **CRUCE**, nota rápida o **Foto** (en móvil abre directamente la cámara trasera).
+### 5.2. Signal Hunter (DI)
 
-![I/O Check en modo Signal Hunter con tarjeta gigante ASi y panel lateral Simulador](screenshots/04_io_signal_hunter_sim.png)
+1. Opcionalmente elige una **señal esperada** en el desplegable (buscador con descripción).
+2. Activa la escucha; el botón cambia a **Esperando flanco...**.
+3. Cuando alguien acciona el sensor en campo (o el Simulador):
+   - suena el aviso, aparece una tarjeta grande con flanco `0→1`/`1→0`, tag, dirección, descripción, armario, módulo, canal, hilo y bus;
+   - si esperabas una señal y cambió otra, aparece el aviso de **posible cruce** y puedes registrar el cruce en ambas señales;
+   - se detectan **rebotes** si hay demasiados flancos en pocos segundos.
+4. Marca **OK**, **NOK**, **Cruce** o añade una nota/foto. El botón **Auto-siguiente** salta a la siguiente DI pendiente al marcar una OK. **Agrupar por armario** ayuda cuando hay muchas tarjetas.
 
-### 5.2. Salidas Seguras (DO)
+La tarjeta muestra el **estado físico** (LED grande), la **dirección**, la **referencia PLC** y el bus. El estado de la señal se guarda en SQLite y se sincroniza por WebSocket con otros técnicos.
 
-Para evitar dejar bobinas, motores o electroválvulas forzadas por olvido (por ejemplo, si la tablet pierde cobertura Wi-Fi), todas las salidas se gestionan mediante un **watchdog en backend**:
+![I/O Check con Signal Hunter y simulador](screenshots/04_io_signal_hunter_sim.png)
 
-- **Pulso momentáneo:** activa la salida durante el tiempo elegido (`0.5 s` a `5.0 s`) con barra de cuenta atrás y apagado automático.
-- **Mantener pulsado (*Deadman / Jog*):** mantiene la salida activa solo mientras tienes el dedo/ratón pulsado (renueva *heartbeat* cada `200 ms`; si se suelta o se corta el WebSocket, se apaga sola).
-- **Pedir confirmación:** casilla opcional para solicitar confirmación antes de energizar.
+### 5.3. Salidas (DO)
 
-![Pruebas seguras de Salidas Digitales (DO) con modo pulso y deadman](screenshots/05_io_salidas_do.png)
+- **Pulso:** energiza la salida el tiempo elegido (normalmente entre 0,5 y 5 s) y la apaga sola.
+- **Mantener pulsado (deadman/jog):** la salida solo permanece activa mientras mantienes pulsado; si sueltas o se corta la conexión, se apaga.
+- La opción **Pedir confirmación** evita activar salidas por accidente.
+- Las salidas **F-DO/Safety** están bloqueadas para forzado.
+- **STOP ALL DO** de la barra superior apaga todo el proyecto inmediatamente.
 
-### 5.3. Verificador de Analógicas (AI / AO)
+![Pruebas de salidas digitales](screenshots/05_io_salidas_do.png)
 
-Muestra simultáneamente:
-- Valor en **unidades de ingeniería** (`bar`, `°C`, `L/min`, `kg`, `%`...), **corriente (`mA`)**, **valor crudo PLC** (`0–27648` Siemens, `0–8000` Omron, `0–16383` Rockwell) y **porcentaje**.
-- **Gráfica SVG en vivo** con líneas de referencia de `4 mA` y `20 mA`.
-- Alertas inmediatas de **Rotura de hilo (`< 3.6 mA`)** y **Saturación (`> 20.5 mA`)**.
-- **Prueba de linealidad en 3 puntos (`0% / 50% / 100%`):** captura el valor leído en cada punto y calcula automáticamente el error máximo `%FS`.
-- En salidas analógicas (`AO`), incluye deslizador y botones rápidos (`0% / 25% / 50% / 75% / 100%`) para mandar consignas.
+### 5.4. Analógicas (AI/AO)
 
-![Verificador de señales analógicas 4-20 mA con tendencia en vivo y prueba de linealidad](screenshots/06_io_analogicas.png)
+- Muestra **valor de ingeniería**, **valor crudo**, **mA**, **porcentaje** y una **gráfica en vivo**.
+- Detecta **rotura de hilo** y **saturación**.
+- **Linealidad:** captura 0 %, 50 % y 100 %, calcula el error máximo y guarda el resultado.
+- En AO hay deslizador y botones `0/25/50/75/100 %` para enviar consignas.
 
----
+![Verificador de analógicas 4-20 mA](screenshots/06_io_analogicas.png)
 
-## 6. Servos y Variadores
+### 5.5. NC & Rebotes
 
-La pestaña **Servos / Variadores** ayuda a resolver los cuellos de botella más frecuentes en puesta en marcha de ejes y cintas (**Siemens S200/S210/G120C**, **Omron 1S/G5/MX2** y **Lenze i550/Motec**):
-
-### 6.1. Equipos del proyecto y estado
-
-Lista todos los servos y variadores (creados manualmente, cargados desde Demo o importados desde un `PSXXXX_RESUMEN.xlsm`) con su estado (`PENDING`, `WIRING_OK`, `TUNED`, `FAULT`) y badges de **relación de inercias** y **% par pico**.
-
-### 6.2. Dimensionado rápido (Inercia y Par)
-
-Calculadora en tiempo real para detectar antes de perder horas en autotune si el motor está mal dimensionado o si falta reductora:
-
-- Calcula la **inercia reflejada** y la **relación de inercias** (`JL / (i² · Jm)`):
-  - `≤ 5:1` → **OK**
-  - `5:1 – 10:1` → **WARNING**
-  - `> 10:1` → **CRITICAL** (muestra la **reductora mínima recomendada** para bajar a `5:1`).
-- Calcula el **par de aceleración**, **par pico requerido** y **% sobre el par del motor**.
-- Con la casilla **Eje vertical**, añade margen de gravedad y advierte sobre freno de retención 24 VDC y resistencia de frenado regenerativo.
-- Permite guardar los valores directamente en el equipo seleccionado.
-
-![Calculadora de dimensionado de inercia y par para servo eje vertical](screenshots/07_servos_dimensionado.png)
-
-### 6.3. Conexionado, Autotune y Parámetros clave
-
-Incluye checklists de cableado guardables en SQLite por equipo (alimentación/PE apantallado, conector encoder/OCC, freno 24 VDC, doble canal **STO**, red PROFINET/EtherCAT, resistencia de frenado, finales de carrera), guía paso a paso de **autotune** y tabla de parámetros clave para cada familia.
-
-![Checklist de conexionado, guía de autotune y parámetros clave para servo/variador](screenshots/08_servos_autotune_fallos.png)
-
-### 6.4. Buscador de fallos y síntomas
-
-Permite filtrar por fabricante (`Siemens`, `Omron`, `Lenze`), categoría (`Servo` / `Variador`) o texto libre (códigos como `F07900`, `F07452`, `F30002`, `Err 16.0`, `Err 85.0`, `E37`, `0x2310`, `0x3210`, `0xFF06`, o síntomas como `vibra`, `STO`, `eje cae`, `giro invertido`), devolviendo causa probable y acción correctiva.
+- **Chequeo NC:** comprueba en un clic que setas, relés, térmicos y presostatos NC estén sanos (`1`).
+- **Rebotes:** lista las señales con conmutaciones anormales en la ventana de 5 s, con nº de flancos y severidad.
 
 ---
 
-## 7. Diagnóstico online y redes ASi / IO-Link
+<a id="s6"></a>
+## 6. Redes & Hardware
 
-La pestaña **Diagnóstico** ofrece cinco herramientas en vivo:
+La pestaña **Redes & Hardware** tiene cinco vistas:
 
-1. **ASi / IO-Link:** agrupa las señales por esclavo **ASi** (`3A`, `4A`, `4B`, `1-001`...) y por puerto **IO-Link** (`P1..P8`). Muestra alerta si hay un **esclavo ASi sin direccionar en Dirección 0**, fallos `MISSING` / `PERIPHERAL_FAULT` / `CONFIG_ERROR`, y eventos IO-Link (`NO_DEVICE`, `WRONG_DEVICE`, `EVENT_WARNING`) con código y lectura en vivo.
+1. **Config. Hardware:** dibujo por bastidores y módulos; estado (OK/aviso/error), canales, rango de direcciones, IP y modelo. Puedes editar la **designación eléctrica** de cada módulo (por ejemplo `550A1`) y guardarla en el proyecto.
+2. **Dispositivos IP:** inventario de PLCs, pasarelas, masters IO-Link, servos, variadores, switches y módulos remotos. Permite sincronizar con el proyecto, comprobar ping/TCP y ver latencia/errores. En la demo puedes probar el simulador para no depender de la red real.
+3. **Escáner / PN / ECAT:** descubrimiento de dispositivos IP, PROFINET DCP (ver, parpadear LED, fijar IP/nombre) y EtherCAT. El modo simulado permite practicar sin hardware.
+4. **Topología:** inventario esperado frente a nodos/vecinos LLDP/SNMP detectados. Guarda una **baseline** y muestra altas/bajas de nodos y enlaces. Incluye SNMPv2c y SNMPv3.
+5. **ASi / IO-Link:** agrupa señales por esclavo ASi y puerto IO-Link; avisa de esclavos en dirección 0 o con fallo, y de eventos/errores IO-Link. Muestra lecturas en vivo.
 
-![Vista de diagnóstico de redes AS-Interface (ASi) y puertos IO-Link](screenshots/09_diagnostico_asi_iolink.png)
+![Diagnóstico de redes ASi e IO-Link](screenshots/09_diagnostico_asi_iolink.png)
 
-2. **Chequeo NC:** verifica en un clic que todas las setas de emergencia, relés de seguridad, térmicos y presostatos normalmente cerrados estén en estado sano (`1`).
-3. **Rebotes (*Chattering*):** lista entradas digitales que conmutan con frecuencia anormal en la ventana móvil de 5 segundos (indicando número de flancos, Hz aproximados y severidad `WARNING` / `CRITICAL`).
-4. **Cilindros (Banco de actuadores):** agrupa bobina(s) + finales de carrera, ejecuta un **ciclo seguro** avance/retroceso vigilado por watchdog, mide los **tiempos en `ms`** y alerta automáticamente de **`SENSORS_INVERTED`**, **`BOTH_SENSORS_ON`** o **`TIMEOUT`**.
-5. **¿Por qué no arranca? (Enclavamientos):** evalúa en vivo un árbol lógico `AND` / `OR` de condiciones de marcha, resaltando en rojo exactamente qué bit bloquea el arranque de la línea.
-
-![Monitor de enclavamientos ¿Por qué no arranca? resaltando en rojo el bit bloqueante](screenshots/10_diagnostico_enclavamientos.png)
-
----
-
-## 8. Auditoría estática offline
-
-La pestaña **Auditoría** permite revisar el programa antes de llegar a planta sin estar conectado al PLC:
-
-- **Auditoría XML / `.L5X`:** analiza exportaciones de **TIA Portal Openness (XML)**, **Sysmac Studio (PLCopen XML)** y **Rockwell Studio 5000 (`.L5X`)** detectando:
-  - **`DOUBLE_COIL` (`CRITICAL`):** posibles dobles escrituras sobre la misma salida física.
-  - **`UNUSED_IO` (`WARNING`):** señales declaradas en la tabla que no se usan en la lógica.
-  - **`UNDECLARED_TAG` (`WARNING`):** variables tipo E/S usadas en la lógica que faltan en la tabla del proyecto.
-  - **`MISSING_METADATA` (`INFO`):** señales usadas sin descripción o dirección.
-- **Cruce PLC vs. Eplan / SEE Electrical:** compara la tabla del proyecto contra el listado eléctrico Excel/CSV exportado desde Eplan o SEE Electrical para detectar `MISSING_IN_PLC`, `MISSING_IN_EPLAN`, `ADDRESS_MISMATCH`, `IOTYPE_MISMATCH` y `LOGIC_MISMATCH`.
-- Incluye **archivos de ejemplo** listos para auditar en un clic y guarda el **historial de auditorías** en SQLite.
-
-![Auditoría estática XML de TIA Portal detectando doble bobina, tag no declarado y E/S sin usar](screenshots/11_auditoria_xml.png)
+> **Hardware config** se calcula a partir de los campos `cabinet`, `module`, `channel` y `bus_type` de las señales. Si faltan módulos, revisa la importación o corrige esos campos.
 
 ---
 
-## 9. Informe de pruebas de inicio PEM e incidencias
+<a id="s7"></a>
+## 7. Actuadores & Motion
 
-En la pestaña **Informe PEM** ves el resumen ejecutivo de avance (Total, OK, NOK, Cruces, Pendientes y % progreso), las **incidencias** (con ubicación, hilo, cruce detectado y miniaturas de fotos adjuntas) y la tabla de **linealidad analógica**.
+La pestaña **Actuadores & Motion** tiene cinco vistas:
 
-![Pantalla del informe de pruebas de inicio PEM con KPIs e incidencias](screenshots/12_informes_fat.png)
+### 7.1. Accionamientos / EV
 
-Desde los botones superiores puedes descargar en vivo:
-- **Exportar Excel (`.xlsx`):** libro estilizado con 4 pestañas (`Resumen PEM`, `Listado IO` incluyendo columna `Red / Nodo`, `Analógicas` e `Incidencias`).
-- **Informe PEM (`.pdf`):** informe profesional apaisado listo para imprimir o firmar (con bloques de firma de puesta en marcha, eléctrico y cliente) e incrustación automática de las fotos subidas.
+Banco de cilindros/electroválvulas con sus finales de carrera. Permite lanzar un **ciclo vigilado**, medir tiempos en milisegundos y detectar `TIMEOUT`, `BOTH_SENSORS_ON` o **sensores invertidos**. En la Demo hay un cilindro ASi y su electroválvula.
+
+![Banco de cilindros y electroneumática](kaizen/img/kaizen_actuators_cylinders.png)
+
+### 7.2. Motores & Cintas
+
+Inventario/diagnóstico de motores y transportadores presentes en las señales o en las hojas `MOT` del RESUMEN. Muestra el estado en vivo y el mapeo de señales relacionadas.
+
+### 7.3. Servos & Variadores
+
+- Lista de equipos con su estado (`PENDING`, `WIRING_OK`, `TUNED`, `FAULT`).
+- **Dimensionado:** inercia reflejada, relación de inercias, par de aceleración, par pico y porcentaje de par; aviso de eje vertical/freno/regenerativa y reductora recomendada.
+- **Checklist de cableado/autotune:** alimentación, PE, encoder, freno, STO, red, resistencia de frenado, finales de carrera.
+- **Ficha de motor:** potencia, RPM y corriente de placa; además puedes quitar el freno/térmico con confirmación.
+- **Buscador de fallos:** filtra por fabricante, categoría o síntoma/código (`F07900`, `Err 16.0`, `0x2310`, `vibra`, `STO`, etc.) y muestra causa/acción.
+
+![Servos y variadores: dimensionado y autotune](screenshots/08_servos_autotune_fallos.png)
+
+### 7.4. Robots
+
+- Alta de robots con marca, modelo, controlador, protocolo, IP/puerto y variables.
+- **Plantillas:** Siemens/ABB, KUKA, Fanuc, Kawasaki, etc. Kawasaki usa por defecto `ethernet_ip` y puerto **23**.
+- **Importar backup:** sube los archivos del respaldo del robot (ABB `.cfg`, KUKA `.dat`, Fanuc `.ls`, Kawasaki `.as`...). La app detecta las señales y crea/actualiza las variables. En Kawasaki también lee `varini` del `.PROGRAM` y `.ROBOTDATA`.
+- **Live:** muestra variables de estado, programa, error, servo ON, sincronismo, tiempo de ciclo y E/S. En la Demo, el robot ABB usa `mock` y el Kawasaki está configurado por EtherNet/IP sin robot físico.
+
+### 7.5. Handshake PLC↔Robot
+
+1. Añade las señales DI/DO del handshake o pulsa **Autodetectar** para buscar patrones conocidos.
+2. Pulsa **Iniciar** y acciona/observa las señales.
+3. La app muestra el orden esperado, los flancos, el tiempo entre pasos y marca **OK**, **FUERA DE ORDEN**, **EXTRA** o **TIMEOUT**.
+4. El proyecto Demo ya trae 6 señales de handshake (`DO_Robot_Enable`, `DI_Robot_Ready`, `DO_Robot_Start`, `DI_Robot_CycleDone`, `DO_Robot_Reset`, `DI_Robot_Error`).
 
 ---
 
-## 10. Consejos prácticos en planta
+<a id="s8"></a>
+## 8. Diagnóstico Online
 
-- **Trabajo con dos personas:** lleva el portátil junto al armario PLC (conectado por cable Ethernet a la red de máquina) y abre SignalCopilot desde el móvil/tablet por Wi-Fi usando el botón **QR Móvil** para pulsar `OK / NOK / Foto` caminando por la línea.
-- **Primera prueba segura:** antes de conectar salidas reales a un PLC, valida tu lista importada con `MockPLCDriver` y utiliza el **Auditor XML** para cazar dobles bobinas.
-- **Copia de seguridad:** todo el proyecto (señales, fotos, auditorías y equipos) vive dentro de `backend/data/`; copiar esa carpeta te sirve como backup portable de la puesta en marcha.
-- **Servos con vibración en autotune:** revisa primero la **Relación de inercias** en **Servos / Variadores → Dimensionado**. Si supera `10:1`, no pierdas tiempo forzando ganancias: ajusta reductora o mecánica antes del autotune.
+Aquí se agrupan las herramientas de diagnóstico en vivo:
+
+- **¿Por qué no arranca?:** evalúa un árbol `AND`/`OR` con valores esperados y marca en rojo el bit que bloquea. En la Demo hay un árbol de marcha general y otro de permisivo robot.
+- **Watchtable:** añade señales o variables OPC UA y observa su valor; en variables no-Safety puedes escribir consignas. En la Demo hay 10 variables precargadas.
+- **Osciloscopio / Trace:** captura hasta 8 canales durante 30 s y exporta a CSV para ver microcortes, rebotes o retrasos.
+- **Explorador OPC UA:** navega el árbol del servidor y añade nodos a Watchtable.
+- **Visor DB PLC:** muestra en árbol los valores de `DB.PLC`, `DB.SISTEMA` y `DB.PROYECTO` por OPC UA. Si el driver principal es S7, la app abre una conexión OPC UA aparte al puerto 4840 de la IP configurada.
+- **Visor PLC.IN2:** muestra **TRUE/FALSE** de `PLC.IN2[X].ON` en el rango `Desde/Hasta` que elijas (por defecto 1–248 en JUNO), con auto actualización. Es una herramienta de solo lectura.
+- **Chequeo NC:** repaso de entradas NC en reposo.
+- **Rebotes:** entradas con conmutación anómala.
+- **Auto-cableado DO→DI:** define pares salida/entrada (o usa **Autosugerir pares**), selecciona el pulso y ejecuta el **Watchdog**. La app activa la DO, comprueba que la DI esperada responde, mide el tiempo y registra el resultado. En Demo hay un par de ejemplo del cilindro; las F-DO se bloquean.
+
+> **Visor DB/IN2 y OPC UA:** el PLC debe tener el servidor OPC UA accesible. Si no lo tiene, verás el error de conexión y valores vacíos; no es un fallo de la app. La app usa la IP y credenciales de la conexión activa.
+
+![Diagnóstico de enclavamientos ¿Por qué no arranca?](screenshots/10_diagnostico_enclavamientos.png)
+
+---
+
+<a id="s9"></a>
+## 9. Inventario de elementos y avance PEM
+
+En **Informe PEM → Elementos & zonas** tienes el inventario importado de las hojas de elementos del RESUMEN:
+
+- **Tipos:** zona, robot, motor, electroválvula, puerta, puesto (`PTO*`), producto y pallet.
+- **Datos por elemento:** tipo, grupo/bloque, número, nombre, descripción, tag HMI, zona, programa PLC y los tres tests.
+- **Vista:** KPIs de elementos y avance; tarjetas por zona (pulsa una para filtrar); filtros por tipo, zona, estado y texto.
+- **Marcar tests:** pulsa `TEST I/O`, `TEST PROG.` o `TEST HMI` en cada fila. Si una hoja no tiene esa columna, aparece `—` y no cuenta.
+- **Persistencia:** las marcas hechas en la app se guardan y se conservan al reimportar si el Excel sigue en blanco.
+- Los elementos también viajan en el backup `.zip`.
+
+**Ejemplo de lectura:** una zona con 20 elementos y 3 tests por elemento tiene 60 casillas; el porcentaje de avance PEM se calcula sobre las casillas aplicables. Las zonas sin tests se muestran como “sin tests”.
+
+---
+
+<a id="s10"></a>
+## 10. Comprobador RESUMEN ↔ Esquema
+
+En **Proyecto → Comprobador** la app cruza las señales y servo/variadores del proyecto con los marcadores del esquema PDF:
+
+- **Módulos/tarjetas del esquema sin referencia en el RESUMEN:** busca hojas de tipo `MÓDULO/TARJETA … E/S o CONTAJE` y comprueba si alguna de sus etiquetas aparece en las señales o variadores.
+- **Servos/variadores del RESUMEN sin hoja en el esquema:** busca por tag o por número de hoja IEC (por ejemplo `316M1` → hoja `0316`).
+- **Señales con dirección repetida**, **señales con la misma referencia PLC** y **servos/variadores duplicados**.
+- Si no hay esquema o variadores, muestra un aviso informativo; no es un error del proyecto.
+
+Cada aviso con página tiene botón **Ver hoja p.X** para abrirla en el visor. La comprobación se basa en los marcadores del PDF, no en el texto de todas las páginas, para evitar falsos positivos.
+
+**Consejo:** tras importar el RESUMEN o cambiar el esquema, ejecuta este comprobador antes de empezar a probar en campo.
+
+---
+
+<a id="s11"></a>
+## 11. Informe PEM, checklist y exportaciones
+
+La pestaña **Informe PEM** tiene tres vistas:
+
+### 11.1. Resumen & incidencias
+
+- KPIs: total, OK, NOK, cruces, pendientes y progreso.
+- **Incidencias**: señales NOK/cruce con ubicación, hilo, cruce detectado y miniaturas de fotos.
+- **Linealidad analógica:** resumen de los puntos 0/50/100.
+
+### 11.2. Elementos & zonas
+
+Es el inventario de la sección 9, con avance por zona. Se usa para preparar el estado real de la PEM antes de cerrar el informe.
+
+### 11.3. Checklist Pre-Arranque
+
+Checklist por secciones (seguridad, eléctrico/neumática, motores, comunicaciones) con estados `PENDIENTE`, `OK`, `NOK`, `NA`, notas y responsable. Puedes añadir, editar y borrar puntos. El Demo ya trae una checklist con estados variados.
+
+### 11.4. Exportar
+
+- **Exportar Excel (`.xlsx`):** libro con resumen, listado de E/S, analógicas, incidencias, checklist, motores, robots y topología/equipos según el contenido del proyecto.
+- **Informe PEM (`.pdf`):** documento apaisado para imprimir/firmar, con resumen, incidencias, robots, topología y evidencias fotográficas.
+- **Hoja As-Built (`.xlsx`):** orientada a cambios de campo, cruces, motores invertidos y notas para EPLAN/SEE Electrical.
+
+Los nombres de archivo son `PEM_<proyecto>.xlsx` y `PEM_<proyecto>.pdf`.
+
+![Informe PEM y checklist](screenshots/12_informes_fat.png)
+
+---
+
+<a id="s12"></a>
+## 12. Auditoría estática offline
+
+En **Proyecto → Auditoría Offline** puedes revisar el programa antes de ir a planta:
+
+- **XML / `.L5X`:** analiza TIA Portal Openness (XML), Sysmac Studio (PLCopen XML) y Rockwell Studio 5000 (`.L5X`). Detecta `DOUBLE_COIL`, `UNUSED_IO`, `UNDECLARED_TAG` y `MISSING_METADATA`.
+- **Cruce PLC vs. EPLAN / SEE Electrical:** compara la tabla del proyecto con un Excel/CSV eléctrico y detecta `MISSING_IN_PLC`, `MISSING_IN_EPLAN`, `ADDRESS_MISMATCH`, `IOTYPE_MISMATCH` y `LOGIC_MISMATCH`.
+- Archivos de ejemplo en un clic e historial de auditorías.
+
+![Auditoría XML de TIA Portal](screenshots/11_auditoria_xml.png)
+
+---
+
+<a id="s13"></a>
+## 13. Instalador, actualización y copia de seguridad
+
+- **Instalador:** `SignalCopilot-Setup-<versión>.exe`, con el paquete embebido; funciona sin internet si Python 3.11+ ya está instalado. Si no hay Python, ofrece descargar e instalar Python 3.12.
+- **Instalación por usuario:** `%LOCALAPPDATA%\SignalCopilot`; no requiere administrador. Al actualizar conserva `backend\data\` (proyectos, fotos, PDFs).
+- **Lanzador:** `SignalCopilot.exe` comprueba el healthcheck, inicia el backend, abre el navegador y muestra las IPs LAN. Se puede ejecutar con `--port` o `--no-browser`.
+- **Actualización:** la app consulta GitHub Releases, descarga el `SignalCopilot-win64.zip` y aplica la actualización sin tocar los datos.
+- **Backup manual:** **Exportar .zip** o copiar `backend/data/`. El ZIP del proyecto omite credenciales.
+- **Desinstalación:** entrada en Aplicaciones instaladas; elimina la instalación (guarda una copia de `backend/data` antes si quieres conservar los proyectos).
+
+---
+
+<a id="s14"></a>
+## 14. Puesta en marcha paso a paso
+
+Este es el orden recomendado para una máquina real:
+
+1. **Crear proyecto** y configurar cliente/código de máquina.
+2. **Conectar PLC:** driver, IP y prueba TCP. Si es S7 y quieres Visor DB/IN2, comprueba que el puerto OPC UA 4840 es accesible.
+3. **Importar el RESUMEN** (revisa la vista previa y las opciones).
+4. **Subir el esquema PDF** y comprobar que se indexan las hojas.
+5. **Cruzar datos:** Proyecto → Comprobador. Corrige tarjetas o servos sin hoja y señales duplicadas.
+6. **Preparar el proyecto:** importa backups de robots, revisa variadores/checklist y designaciones de hardware.
+7. **I/O Check:** empieza por las DI de seguridad, usa Signal Hunter con el móvil; después salidas, analógicas y NC/rebotes.
+8. **Redes:** revisa dispositivos IP, topología, ASi e IO-Link; si usas DB.PLC/SISTEMA/PROYECTO, abre el Visor DB.
+9. **Motion:** cilindros, motores, servos/variadores, robots y handshake PLC↔robot.
+10. **Diagnóstico:** “¿Por qué no arranca?”, Watchtable, Trace y auto-cableado DO→DI.
+11. **Elementos:** marca TEST I/O, PROG. y HMI en **Informe PEM → Elementos & zonas**.
+12. **Cierre:** completa checklist, revisa incidencias y exporta Excel/PDF. Genera **Exportar .zip** como backup.
+
+---
+
+<a id="s15"></a>
+## 15. Problemas frecuentes
+
+**No conecta con el PLC.** Revisa IP, puerto, driver, firewall y que el PLC permita conexiones. Usa **Probar TCP / Driver** y la consola del backend.
+
+**El Visor DB o PLC.IN2 no muestra valores.** El PLC debe tener servidor OPC UA accesible en 4840. La app intenta usar el driver OPC UA si es el principal; si el driver es S7, abre una conexión OPC UA independiente con la misma IP. Si el PLC no expone OPC UA, verás `SIN DATOS` / error.
+
+**Una señal aparece sin descripción.** Vuelve a importar el RESUMEN o corrige la descripción en el proyecto; la búsqueda y las tarjetas usan ese texto.
+
+**No encuentro la hoja de un servo.** Sube el PDF con marcadores y ejecuta el Comprobador; si el PDF no tiene marcadores de servo, la app no puede deducir la hoja.
+
+**Las pruebas de un elemento se han quedado a cero.** Los tests del Excel pueden venir vacíos; márcalos en **Elementos & zonas**. Si reimportas, las marcas de la app se conservan mientras el Excel siga en blanco.
+
+**He perdido una salida energizada.** Pulsa **STOP ALL DO** en la barra superior. Para evitar dejar salidas forzadas, usa siempre pulso o deadman y no cierres la pestaña mientras una DO esté activa.
+
+**La demo no tiene el esquema o el watch.** Vuelve a pulsar **Cargar Proyecto Demo** en la versión actual; se completa con los ejemplos nuevos.

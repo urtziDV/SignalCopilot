@@ -1,28 +1,41 @@
 import copy
+import io
 import json
+import logging
+from datetime import datetime, timezone
 
+from PIL import Image, ImageDraw
+from pypdf import PdfWriter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.db.models import (
     Actuator,
     CheckEvent,
+    ChecklistItem,
     DriveAsset,
     ElementAsset,
+    HardwareModuleDesignation,
     InterlockTree,
     NetworkDevice,
     PLCConnection,
     Project,
     RobotAsset,
+    SchematicDocument,
     Signal,
     TopologySnapshot,
+    WatchItem,
 )
 from app.drivers.mock_driver import MockPLCDriver
 from app.drivers.registry import registry
 from app.services.network_topology import scan_network_topology
+from app.services.plc_refs import infer_signal_plc_ref
+from app.services.schematic_indexer import index_schematic_pdf
 
 
 DEMO_PROJECT_NAME = "Línea Empaquetado P01 (Demo)"
+logger = logging.getLogger(__name__)
 
 
 DEMO_SIGNALS: list[dict] = [
@@ -545,15 +558,23 @@ async def seed_demo_project(db: AsyncSession, force_new: bool = False) -> Projec
         existing_res = await db.execute(select(Project).where(Project.name == DEMO_PROJECT_NAME))
         existing = existing_res.scalars().first()
         if existing is not None:
-            await _ensure_demo_signals(existing.id, db)
-            await _ensure_demo_diagnostics(existing.id, db)
-            await _ensure_demo_drives(existing.id, db)
-            await _ensure_demo_network_devices(existing.id, db)
-            await _ensure_demo_robots(existing.id, db)
-            await _ensure_demo_topology(existing.id, db)
-            await _ensure_demo_elements(existing.id, db)
-            rt = await registry.ensure_runtime(existing.id, db)
-            await _configure_demo_cylinder(existing.id, db, rt.driver)
+            existing_id = existing.id
+            await _ensure_demo_signals(existing_id, db)
+            await _ensure_demo_diagnostics(existing_id, db)
+            await _ensure_demo_crossing_example(existing_id, db)
+            await _ensure_demo_drives(existing_id, db)
+            await _ensure_demo_network_devices(existing_id, db)
+            await _ensure_demo_robots(existing_id, db)
+            await _ensure_demo_topology(existing_id, db)
+            await _ensure_demo_elements(existing_id, db)
+            await _ensure_demo_watch_items(existing_id, db)
+            await _ensure_demo_checklist(existing_id, db)
+            await _ensure_demo_schematic(existing_id, db)
+            await _ensure_demo_network_health(existing_id, db)
+            await _ensure_demo_hardware_designations(existing_id, db)
+            rt = await registry.ensure_runtime(existing_id, db)
+            await _configure_demo_cylinder(existing_id, db, rt.driver)
+            await db.refresh(existing)
             return existing
 
     project = Project(
@@ -593,14 +614,22 @@ async def seed_demo_project(db: AsyncSession, force_new: bool = False) -> Projec
     await db.commit()
     await db.refresh(project)
 
-    await _ensure_demo_diagnostics(project.id, db)
-    await _ensure_demo_drives(project.id, db)
-    await _ensure_demo_network_devices(project.id, db)
-    await _ensure_demo_robots(project.id, db)
-    await _ensure_demo_topology(project.id, db)
-    await _ensure_demo_elements(project.id, db)
-    rt = await registry.ensure_runtime(project.id, db)
-    await _configure_demo_cylinder(project.id, db, rt.driver)
+    project_id = project.id
+    await _ensure_demo_diagnostics(project_id, db)
+    await _ensure_demo_crossing_example(project_id, db)
+    await _ensure_demo_drives(project_id, db)
+    await _ensure_demo_network_devices(project_id, db)
+    await _ensure_demo_robots(project_id, db)
+    await _ensure_demo_topology(project_id, db)
+    await _ensure_demo_elements(project_id, db)
+    await _ensure_demo_watch_items(project_id, db)
+    await _ensure_demo_checklist(project_id, db)
+    await _ensure_demo_schematic(project_id, db)
+    await _ensure_demo_network_health(project_id, db)
+    await _ensure_demo_hardware_designations(project_id, db)
+    rt = await registry.ensure_runtime(project_id, db)
+    await _configure_demo_cylinder(project_id, db, rt.driver)
+    await db.refresh(project)
     return project
 
 
@@ -703,7 +732,81 @@ async def _ensure_demo_diagnostics(project_id: int, db: AsyncSession) -> None:
                     tree_json=json.dumps(tree),
                 )
             )
+
+    existing_trees = await db.execute(
+        select(InterlockTree).where(InterlockTree.project_id == project_id)
+    )
+    if not any(t.name == "Permisivo Robot (handshake demo)" for t in existing_trees.scalars().all()):
+        estop = by_tag.get("DI_EStop_Cab01")
+        ready = by_tag.get("DI_Robot_Ready")
+        error = by_tag.get("DI_Robot_Error")
+        enable = by_tag.get("DO_Robot_Enable")
+        if all(x is not None for x in (estop, ready, error, enable)):
+            robot_tree = {
+                "id": "root",
+                "label": "Permisivo Robot ABB (handshake)",
+                "op": "AND",
+                "children": [
+                    {"id": "r-estop", "label": "Seta de emergencia armada", "signal_id": estop, "expected_value": True},
+                    {"id": "r-ready", "label": "Robot listo", "signal_id": ready, "expected_value": True},
+                    {"id": "r-error", "label": "Robot sin error", "signal_id": error, "expected_value": False},
+                    {"id": "r-enable", "label": "Habilitación PLC -> robot", "signal_id": enable, "expected_value": True},
+                ],
+            }
+            db.add(
+                InterlockTree(
+                    project_id=project_id,
+                    name="Permisivo Robot (handshake demo)",
+                    description="Ejemplo de permisivo para arranque de robot con señales de handshake y seguridad.",
+                    tree_json=json.dumps(robot_tree),
+                )
+            )
     await db.commit()
+
+
+async def _ensure_demo_crossing_example(project_id: int, db: AsyncSession) -> None:
+    """Seed one crossed-wire pair with a sample photo so the PEM report has evidence."""
+    res = await db.execute(
+        select(Signal).where(
+            Signal.project_id == project_id,
+            Signal.tag.in_(("DI_Photo_BoxIn", "DI_Photo_BoxOut")),
+        )
+    )
+    signals = {s.tag: s for s in res.scalars().all()}
+    first = signals.get("DI_Photo_BoxIn")
+    second = signals.get("DI_Photo_BoxOut")
+    if first is None or second is None:
+        return
+    if first.check_status != "PENDING" or second.check_status != "PENDING":
+        return
+    try:
+        settings.UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+        photo_path = settings.UPLOADS_DIR / "demo_crossing.png"
+        if not photo_path.exists():
+            img = Image.new("RGB", (720, 420), (15, 23, 42))
+            draw = ImageDraw.Draw(img)
+            draw.rectangle((30, 30, 690, 390), outline=(245, 158, 11), width=6)
+            draw.rectangle((90, 120, 330, 300), fill=(30, 41, 59), outline=(56, 189, 248), width=4)
+            draw.rectangle((390, 120, 630, 300), fill=(30, 41, 59), outline=(244, 63, 94), width=4)
+            draw.line((330, 210, 390, 210), fill=(244, 63, 94), width=8)
+            draw.text((110, 150), "DEMO", fill=(148, 163, 184))
+            draw.text((110, 180), "X1: 101 / 102", fill=(241, 245, 249))
+            draw.text((410, 150), "CRUCE", fill=(244, 63, 94))
+            draw.text((410, 180), "FOTO EJEMPLO", fill=(241, 245, 249))
+            img.save(photo_path, format="PNG")
+        rel_url = "/uploads/demo_crossing.png"
+        now = datetime.now(timezone.utc)
+        for sig, other in ((first, second), (second, first)):
+            sig.check_status = "CROSSED"
+            sig.crossed_with_tag = other.tag
+            sig.photo_path = rel_url
+            sig.notes = "Cruce de ejemplo en demo: hilos 101/102 intercambiados en X1."
+            sig.checked_by = "Equipo Demo"
+            sig.checked_at = now
+        await db.commit()
+    except Exception:
+        logger.exception("No se pudo crear el ejemplo de cruce del proyecto %s", project_id)
+        await db.rollback()
 
 
 async def _ensure_demo_drives(project_id: int, db: AsyncSession) -> None:
@@ -1005,6 +1108,8 @@ async def _ensure_demo_elements(project_id: int, db: AsyncSession) -> None:
         ("PUERTA", "PUERTA", "1", "101B1", "PUERTA CELULA", "PUERTA{1}", "1", "PUERTA", True, True, True),
         ("PTO", "PTO_TOMA", "1", "PTO_TOMA1", "PTO TOMA", "PTO_TOMA{1}", "1", "PTO_XXXX", False, False, False),
         ("PRODUCTO", "FORMADORA_CAJA", "201", "", "FORMADORA DE CAJAS", "FORMADORA_CAJA{1}", "1", "PRODUCTO (ENTRADA)", True, False, False),
+        ("PALLET", "DESAPILAPALETAS", "351", "DESAPILAPALETAS1", "DESAPILAPALETAS", "DESAPILAPALETAS{1}", "2", "PALLET (SALIDA)", True, False, False),
+        ("PALLET", "ENFARDADORA", "361", "ENFARDADORA1", "ENFARDADORA", "ENFARDADORA{1}", "2", "PALLET (SALIDA)", True, True, False),
     ]
     added = False
     for etype, group, number, name, desc, tag, zone, sheet, tio, tprog, thmi in demo_elements:
@@ -1030,6 +1135,225 @@ async def _ensure_demo_elements(project_id: int, db: AsyncSession) -> None:
         existing_keys.add((sheet, group, number))
         added = True
     if added:
+        await db.commit()
+
+
+async def _ensure_demo_watch_items(project_id: int, db: AsyncSession) -> None:
+    existing = await db.execute(select(WatchItem).where(WatchItem.project_id == project_id))
+    if existing.scalars().first() is not None:
+        return
+    res = await db.execute(select(Signal).where(Signal.project_id == project_id))
+    by_tag = {s.tag: s for s in res.scalars().all()}
+    wanted = [
+        ("DI_EStop_Cab01", "Seguridad: seta de emergencia"),
+        ("DI_SafetyRelay_OK", "Seguridad: relé de puertas"),
+        ("DI_AirPressure_OK", "Neumática: presostato general"),
+        ("DO_Cyl01_Extend", "Cilindro empujador 01: avance"),
+        ("DI_Cyl01_Extended", "Cilindro empujador 01: final de carrera"),
+        ("AI_PT_MainAir", "Presión de aire (IO-Link)"),
+        ("AI_TT_Sealer", "Temperatura de sellado"),
+        ("DO_Robot_Enable", "Handshake robot: habilitación"),
+        ("DI_Robot_Ready", "Handshake robot: listo"),
+        ("DI_Robot_CycleDone", "Handshake robot: ciclo completado"),
+    ]
+    for tag, notes in wanted:
+        sig = by_tag.get(tag)
+        if sig is None:
+            continue
+        db.add(
+            WatchItem(
+                project_id=project_id,
+                signal_id=sig.id,
+                label=sig.tag,
+                address=sig.address,
+                data_type=sig.data_type,
+                plc_ref=infer_signal_plc_ref(sig.tag, sig.plc_ref),
+                notes=notes,
+            )
+        )
+    await db.commit()
+
+
+async def _ensure_demo_checklist(project_id: int, db: AsyncSession) -> None:
+    from app.api.routes_checklist import DEFAULT_CHECKLIST_TEMPLATE
+
+    res = await db.execute(
+        select(ChecklistItem).where(ChecklistItem.project_id == project_id).order_by(ChecklistItem.sort_order, ChecklistItem.id)
+    )
+    items = list(res.scalars().all())
+    statuses = ["OK", "OK", "OK", "OK", "OK", "OK", "OK", "NOK", "OK", "OK", "PENDING", "OK", "OK", "PENDING"]
+    notes = {
+        7: "Prueba de estanqueidad pendiente de ajuste en campo.",
+        10: "Servo vertical 320M1 en FAULT de demo; revisar freno y autotune.",
+        13: "Repasar eventos de puertos IO-Link antes del cierre.",
+    }
+    now = datetime.now(timezone.utc)
+    if not items:
+        for idx, (section, title) in enumerate(DEFAULT_CHECKLIST_TEMPLATE):
+            db.add(
+                ChecklistItem(
+                    project_id=project_id,
+                    section=section,
+                    title=title,
+                    status=statuses[idx] if idx < len(statuses) else "PENDING",
+                    notes=notes.get(idx, ""),
+                    checked_by="Equipo Demo" if idx < len(statuses) and statuses[idx] != "PENDING" else "",
+                    checked_at=now if idx < len(statuses) and statuses[idx] != "PENDING" else None,
+                    sort_order=idx,
+                )
+            )
+        db.add(
+            ChecklistItem(
+                project_id=project_id,
+                section="Comunicaciones",
+                title="Red EtherCAT sin errores RX/CRC ni dispositivos ausentes",
+                status="NA",
+                notes="No aplica: la demo usa PROFINET, ASi e IO-Link.",
+                checked_by="Equipo Demo",
+                checked_at=now,
+                sort_order=len(DEFAULT_CHECKLIST_TEMPLATE),
+            )
+        )
+        await db.commit()
+        return
+    # Existing demo created before this enhancement: only fill statuses if untouched.
+    if any(item.status != "PENDING" for item in items):
+        return
+    max_order = max((item.sort_order for item in items), default=-1)
+    for idx, item in enumerate(items):
+        if idx >= len(statuses):
+            break
+        item.status = statuses[idx]
+        item.notes = notes.get(idx, "")
+        if item.status != "PENDING":
+            item.checked_by = "Equipo Demo"
+            item.checked_at = now
+    if not any("EtherCAT" in item.title for item in items):
+        db.add(
+            ChecklistItem(
+                project_id=project_id,
+                section="Comunicaciones",
+                title="Red EtherCAT sin errores RX/CRC ni dispositivos ausentes",
+                status="NA",
+                notes="No aplica: la demo usa PROFINET, ASi e IO-Link.",
+                checked_by="Equipo Demo",
+                checked_at=now,
+                sort_order=max_order + 1,
+            )
+        )
+    await db.commit()
+
+
+async def _ensure_demo_schematic(project_id: int, db: AsyncSession) -> None:
+    existing = await db.execute(select(SchematicDocument).where(SchematicDocument.project_id == project_id))
+    if existing.scalars().first() is not None:
+        return
+    try:
+        writer = PdfWriter()
+        for _ in range(6):
+            writer.add_blank_page(width=842, height=595)
+
+        writer.add_outline_item("0001 PORTADA", 0)
+        arm = writer.add_outline_item("0100 +A1 ARMARIO PRINCIPAL", 1)
+        seg = writer.add_outline_item("0101 +A1 SEGURIDAD", 1, parent=arm)
+        for tag in ("DI_EStop_Cab01", "DI_SafetyRelay_OK", "DI_Thermal_Conv01", "DI_AirPressure_OK", "DI_Btn_Start", "DI_Btn_Reset"):
+            writer.add_outline_item(tag, 1, parent=seg)
+        cyl = writer.add_outline_item("0102 +A1 CILINDRO EMPUJADOR ASi", 2, parent=arm)
+        for tag in ("DI_Cyl01_Retracted", "DI_Cyl01_Extended", "DO_Cyl01_Extend", "DO_Stopper_Open"):
+            writer.add_outline_item(tag, 2, parent=cyl)
+        io_page = writer.add_outline_item("0103 +A1 ENTRADAS ASi / IO-LINK", 3, parent=arm)
+        for tag in (
+            "DI_Photo_BoxIn",
+            "DI_Photo_BoxOut",
+            "AI_PT_MainAir",
+            "AI_TT_Sealer",
+            "AI_LT_GlueTank",
+            "AI_FT_Cooling",
+            "AO_VFD_Conv01_Ref",
+        ):
+            writer.add_outline_item(tag, 3, parent=io_page)
+        writer.add_outline_item("0316 +A1 SERVO GARRA 316M1", 4)
+        writer.add_outline_item("0320 +A1 SERVO EJE Z 320M1", 4)
+        writer.add_outline_item("0181 +A1 VARIADOR CINTA 181A1", 4)
+        writer.add_outline_item("0176 +A1 VARIADOR TRANSPORTE 176A1", 4)
+        robot = writer.add_outline_item("0500 +A1 CELULA ROBOT", 5)
+        writer.add_outline_item("ROB-ABB-01", 5, parent=robot)
+        writer.add_outline_item("ROB-KAW-01", 5, parent=robot)
+        for tag in ("DO_Robot_Enable", "DO_Robot_Start", "DI_Robot_Ready", "DI_Robot_CycleDone", "DI_Robot_Error"):
+            writer.add_outline_item(tag, 5, parent=robot)
+
+        sch_dir = settings.UPLOADS_DIR / "schematics"
+        sch_dir.mkdir(parents=True, exist_ok=True)
+        path = sch_dir / f"demo_schematic_{project_id}.pdf"
+        buf = io.BytesIO()
+        writer.write(buf)
+        data = buf.getvalue()
+        path.write_bytes(data)
+        idx = index_schematic_pdf(path)
+        db.add(
+            SchematicDocument(
+                project_id=project_id,
+                filename="DEMO_ESQUEMA_ELECTRICO.pdf",
+                stored_path=str(path),
+                file_size_bytes=len(data),
+                page_count=idx["page_count"],
+                bookmark_count=idx["bookmark_count"],
+                bookmarks_json=json.dumps(idx["bookmarks"], ensure_ascii=False),
+            )
+        )
+        await db.commit()
+    except Exception:
+        logger.exception("No se pudo crear el esquema demo del proyecto %s", project_id)
+        await db.rollback()
+
+
+async def _ensure_demo_network_health(project_id: int, db: AsyncSession) -> None:
+    res = await db.execute(select(NetworkDevice).where(NetworkDevice.project_id == project_id))
+    devices = list(res.scalars().all())
+    if not devices:
+        return
+    if not all((d.last_status or "UNKNOWN") in ("UNKNOWN", "OFFLINE") for d in devices):
+        return
+    now = datetime.now(timezone.utc)
+    health = {
+        "PLC01": ("ONLINE", 4.2, ""),
+        "SW01": ("ONLINE", 1.8, ""),
+        "ASI-GW1": ("ONLINE", 3.4, ""),
+        "IOL-M1": ("ONLINE", 2.7, ""),
+        "ET200-01": ("DEGRADED", 22.5, "Latencia alta en red (simulado)"),
+        "316M1": ("ONLINE", 3.9, ""),
+        "181A1": ("ONLINE", 5.0, ""),
+    }
+    for dev in devices:
+        status, latency, error = health.get(dev.tag, ("ONLINE", 8.0, ""))
+        dev.last_status = status
+        dev.last_latency_ms = latency
+        dev.last_ping_ok = True
+        dev.last_tcp_ok = True if dev.tcp_port else None
+        dev.last_error = error
+        dev.last_checked_at = now
+    await db.commit()
+
+
+async def _ensure_demo_hardware_designations(project_id: int, db: AsyncSession) -> None:
+    res = await db.execute(
+        select(HardwareModuleDesignation).where(HardwareModuleDesignation.project_id == project_id)
+    )
+    existing = {row.module_key: row for row in res.scalars().all()}
+    wanted = {
+        "rack0|slot0|CPU": "550A1",
+        "rack0|+A1|DI16x24VDC_01": "551A1",
+        "rack0|+A1|DQ16x24VDC_01": "552A1",
+        "rack0|+A1|DI16x24VDC_02": "553A1",
+        "rack0|+A1|DQ16x24VDC_02": "554A1",
+    }
+    changed = False
+    for key, designation in wanted.items():
+        if key in existing:
+            continue
+        db.add(HardwareModuleDesignation(project_id=project_id, module_key=key, designation=designation))
+        changed = True
+    if changed:
         await db.commit()
 
 

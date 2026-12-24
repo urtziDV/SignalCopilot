@@ -144,12 +144,12 @@ def test_checklist_autoseed_crud_and_reports():
             assert demo.status_code == 200
             pid = demo.json()["id"]
 
-            # Auto-seed 14 items
+            # The demo seeds 14 template items plus one demo-only EtherCAT item.
             cl = client.get(f"/api/projects/{pid}/checklist")
             assert cl.status_code == 200
             data = cl.json()
-            assert len(data["items"]) == 14
-            assert data["summary"]["total"] == 14
+            assert len(data["items"]) == 15
+            assert data["summary"]["total"] == 15
             first_id = data["items"][0]["id"]
 
             # PATCH status + notes
@@ -241,6 +241,6 @@ def test_project_backup_zip_roundtrip():
             assert len(new_acts) == len(orig_acts)
 
             new_cl = client.get(f"/api/projects/{new_pid}/checklist").json()
-            assert len(new_cl["items"]) == 14
+            assert len(new_cl["items"]) == 15
     finally:
         asyncio.run(registry.shutdown_all())
