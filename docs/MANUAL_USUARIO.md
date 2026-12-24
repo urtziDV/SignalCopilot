@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.6
+> **Versión de referencia:** 0.8.7
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -524,7 +524,8 @@ La pestaña **Ayuda 3D** es una guía visual para quien empieza: explica criteri
 ### 16.3. Fotocélula con espejo
 
 - Cambia entre **Diagonal (correcta)** y **Enfrentadas**.
-- En diagonal, la fotocélula va **por encima del pallet** en un lado y el espejo **por debajo** en el lado opuesto; el haz cruza las tablas superiores y detecta el pallet.
+- En diagonal, la fotocélula va **por encima del pallet** en un lado (unos **50 mm sobre la parte superior**) y el espejo **por debajo** en el lado opuesto; el haz cruza las tablas superiores y detecta el pallet.
+- Los soportes van **laterales al transportador** y tienen un **ajuste máximo de 300 mm** de altura. La escena muestra la guía de ajuste del soporte.
 - Enfrentadas a media altura, el haz puede pasar entre los tacos y no detectar el pallet.
 - Gira la escena para ver la diagonal y el punto donde corta la tabla superior.
 

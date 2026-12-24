@@ -334,6 +334,23 @@ function drawMeasure(
   ctx.restore();
 }
 
+function drawAdjustmentRail(
+  ctx: CanvasRenderingContext2D,
+  project: Projector,
+  x: number,
+  y: number,
+  zCenter: number,
+  range = 300,
+) {
+  const z0 = Math.max(0, zCenter - range / 2);
+  const z1 = z0 + range;
+  drawBox(ctx, project, x - 7, y - 7, z0, 14, 14, range, '#fbbf24', 0.24);
+  drawBox(ctx, project, x - 11, y - 11, z0 - 5, 22, 22, 10, '#f59e0b', 0.9);
+  drawBox(ctx, project, x - 11, y - 11, z1 - 5, 22, 22, 10, '#f59e0b', 0.9);
+  const label = project(x, y, z1 - 15);
+  drawCanvasLabel(ctx, label.x - 18, label.y, 'Ajuste 300 mm', '#fde68a', { align: 'right', size: 9 });
+}
+
 function drawSensor(
   ctx: CanvasRenderingContext2D,
   project: Projector,
@@ -460,16 +477,19 @@ export function HelpPage() {
     }
 
     if (topic === 'mirror') {
-      const highZ = mirrorMode === 'diagonal' ? 600 : 220;
+      const sensorY = 230;
+      const mirrorY = 630;
+      const highZ = mirrorMode === 'diagonal' ? PALLET_TOP + 50 : 220;
       const lowZ = mirrorMode === 'diagonal' ? 100 : 220;
       const diagonal = mirrorMode === 'diagonal';
-      drawSensor(ctx, project, 660, 180, highZ, '#38bdf8', 'Fotocélula');
-      drawSensor(ctx, project, 660, 670, lowZ, '#a78bfa', 'Espejo');
-      drawBeam(ctx, project, { x: 660, y: 180, z: highZ }, { x: 660, y: 670, z: lowZ }, diagonal ? '#34d399' : '#fb7185', false);
+      drawAdjustmentRail(ctx, project, 660, sensorY, highZ);
+      drawSensor(ctx, project, 660, sensorY, highZ, '#38bdf8', 'Fotocélula');
+      drawSensor(ctx, project, 660, mirrorY, lowZ, '#a78bfa', 'Espejo');
+      drawBeam(ctx, project, { x: 660, y: sensorY, z: highZ }, { x: 660, y: mirrorY, z: lowZ }, diagonal ? '#34d399' : '#fb7185', false);
       if (diagonal) {
         // Intersection of the diagonal beam with the top deck (z≈PALLET_TOP).
         const t = (highZ - PALLET_TOP) / Math.max(highZ - lowZ, 1);
-        const hitY = 180 + (670 - 180) * t;
+        const hitY = sensorY + (mirrorY - sensorY) * t;
         const hit = project(660, hitY, PALLET_TOP);
         ctx.save();
         ctx.beginPath();
@@ -485,6 +505,7 @@ export function HelpPage() {
         const hit = project(660, 430, 220);
         drawCanvasLabel(ctx, hit.x + 12, hit.y - 10, 'PASA ENTRE LOS TACOS', '#fda4af', { size: 11, weight: 800 });
       }
+
     }
 
     ctx.save();
@@ -761,9 +782,13 @@ export function HelpPage() {
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed opacity-90">
                   {mirrorOk
-                    ? 'Fotocélula por encima del pallet en un lado y espejo por debajo en el opuesto: el haz cruza la tabla superior y detecta el pallet.'
+                    ? 'Fotocélula a unos 50 mm sobre la parte superior del pallet en un lado y espejo por debajo en el opuesto: el haz cruza la tabla superior y detecta el pallet.'
                     : 'Con emisor y receptor enfrentados a media altura, el haz puede colarse entre los tacos y no detectar el pallet.'}
                 </p>
+              </div>
+              <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] leading-relaxed text-slate-300">
+                <div className="mb-1 flex items-center gap-1.5 font-extrabold text-sky-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Montaje</div>
+                Soportes laterales del transportador. La fotocélula va a unos <b className="text-slate-100">50 mm sobre la parte superior del pallet</b>; el soporte tiene un <b className="text-slate-100">ajuste máximo de 300 mm</b>.
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cómo comprobarlo</div>
