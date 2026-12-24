@@ -76,6 +76,30 @@ async def test_hardware_config_racks_faults_and_mock_toggle():
                 mod3 = next(m for m in main3["modules"] if m["module_key"] == mkey)
                 assert mod3["simulated_fault"] is False
 
+                # Inferred electrical designation: CPU from the PLC network tag,
+                # and fieldbus/drive cards from their own tag.
+                from app.api.routes_diagnostics import _inferred_designation
+
+                class _NetDev:
+                    def __init__(self, tag: str, ip_address: str):
+                        self.tag = tag
+                        self.ip_address = ip_address
+
+                net_tags = [_NetDev("PLC", "10.61.0.1"), _NetDev("550A1", "10.61.0.1"), _NetDev("316A1", "10.61.0.51")]
+                assert _inferred_designation(
+                    {"module_type": "CPU", "label": "PLC SIEMENS (siemens_s7)", "ip_address": "10.61.0.1"},
+                    net_tags,
+                ) == "550A1"
+                assert _inferred_designation(
+                    {"module_type": "ASI_SLAVE", "label": "59S1", "bus_type": "ASI"}, net_tags
+                ) == "59S1"
+                assert _inferred_designation(
+                    {"module_type": "SERVO", "label": "316M1", "bus_type": "ETHERNET"}, net_tags
+                ) == "316M1"
+                assert _inferred_designation(
+                    {"module_type": "DI", "label": "IN_W7", "bus_type": "HARDWIRED"}, net_tags
+                ) == ""
+
                 # ASi slave fault turns slave card ERROR
                 asi_rack = next(r for r in hw3["racks"] if r["kind"] == "fieldbus" and "ASi" in r["name"])
                 slave = asi_rack["modules"][1]

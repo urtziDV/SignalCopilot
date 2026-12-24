@@ -1,4 +1,5 @@
 import json
+import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -165,6 +166,31 @@ async def fieldbus_diagnostics(project_id: int, db: AsyncSession = Depends(get_d
     return get_fieldbus_diagnostics(signals, readings, rt.driver)
 
 
+CARD_DESIGNATION_RE = re.compile(r"\b(\d{2,4}[A-Z][A-Z0-9]{0,4})\b")
+
+
+def _inferred_designation(module: dict, net_devices: list[NetworkDevice]) -> str:
+    """Best-effort electrical nomenclature from imported network/device labels.
+
+    Explicit user designations always win; this only fills the empty badge so
+    CPU (e.g. 550A1) and fieldbus/drive tags are visible without manual entry.
+    """
+    module_type = str(module.get("module_type") or "").upper()
+    label = str(module.get("label") or "").strip()
+    if module_type == "CPU":
+        ip = str(module.get("ip_address") or "").strip()
+        for dev in net_devices:
+            tag = str(dev.tag or "").strip().upper()
+            if ip and str(dev.ip_address or "").strip() == ip and CARD_DESIGNATION_RE.fullmatch(tag):
+                return tag
+    match = CARD_DESIGNATION_RE.search(label)
+    if match:
+        return match.group(1)
+    if str(module.get("bus_type") or "").upper() in ("ASI", "IOLINK", "CONVEYLINX", "ETHERNET") and label:
+        return label.split(" (")[0].strip()[:32]
+    return ""
+
+
 @router.get("/hardware")
 async def hardware_config(project_id: int, db: AsyncSession = Depends(get_db)) -> dict:
     project = await db.get(Project, project_id)
@@ -204,7 +230,9 @@ async def hardware_config(project_id: int, db: AsyncSession = Depends(get_db)) -
     designation_map = {row.module_key: row.designation for row in designation_rows}
     for rack in config.get("racks", []):
         for module in rack.get("modules", []):
-            module["designation"] = designation_map.get(module.get("module_key", ""), "")
+            module_key = module.get("module_key", "")
+            explicit = designation_map.get(module_key, "").strip()
+            module["designation"] = explicit or _inferred_designation(module, net_devices)
     return config
 
 

@@ -4,7 +4,8 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.5.6  
+> **Versión de referencia:** 0.5.7
+
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
 ---
@@ -230,7 +231,7 @@ La tarjeta muestra el **estado físico** (LED grande), la **dirección**, la **r
 
 La pestaña **Redes & Hardware** tiene cinco vistas:
 
-1. **Config. Hardware:** dibujo por bastidores y módulos; estado (OK/aviso/error), canales, rango de direcciones, IP y modelo. Puedes editar la **designación eléctrica** de cada módulo (por ejemplo `550A1`) y guardarla en el proyecto.
+1. **Config. Hardware:** dibujo por bastidores y módulos; estado (OK/aviso/error), canales, rango de direcciones, IP y modelo. Puedes editar la **designación eléctrica** de cada módulo (por ejemplo `550A1`) y guardarla en el proyecto. Si está vacía, la app intenta autocompletarla con la nomenclatura de red (CPU) o con el tag del bus/variador.
 2. **Dispositivos IP:** inventario de PLCs, pasarelas, masters IO-Link, servos, variadores, switches y módulos remotos. Permite sincronizar con el proyecto, comprobar ping/TCP y ver latencia/errores. En la demo puedes probar el simulador para no depender de la red real.
 3. **Escáner / PN / ECAT:** descubrimiento de dispositivos IP, PROFINET DCP (ver, parpadear LED, fijar IP/nombre) y EtherCAT. El modo simulado permite practicar sin hardware.
 4. **Topología:** inventario esperado frente a nodos/vecinos LLDP/SNMP detectados. Guarda una **baseline** y muestra altas/bajas de nodos y enlaces. Incluye SNMPv2c y SNMPv3.
