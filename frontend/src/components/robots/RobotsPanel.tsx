@@ -722,7 +722,7 @@ export function RobotsPanel() {
             )}
 
             {/* Backup import */}
-            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 space-y-3">
+            <div className="hidden md:block rounded-2xl border border-slate-800 bg-slate-900 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-extrabold text-white flex items-center gap-2">

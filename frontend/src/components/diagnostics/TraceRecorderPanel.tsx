@@ -151,7 +151,7 @@ export function TraceRecorderPanel() {
               type="button"
               disabled={samples.length === 0}
               onClick={handleExportCsv}
-              className="min-h-[38px] px-3 rounded-xl border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-40 text-xs font-bold text-sky-300 flex items-center gap-1.5"
+              className="hidden md:flex min-h-[38px] px-3 rounded-xl border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-40 text-xs font-bold text-sky-300 items-center gap-1.5"
             >
               <Download className="h-3.5 w-3.5" /> Exportar CSV
             </button>

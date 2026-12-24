@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.5.10
+> **Versión de referencia:** 0.5.11
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -51,6 +51,16 @@ El lanzador intenta primero `127.0.0.1`; si ya hay una instancia de SignalCopilo
 - **Simulador:** abre el panel para inyectar señales, fallos y cambios en el PLC simulado.
 - **STOP ALL DO:** para todas las salidas digitales del proyecto y libera los pulsos/deadman activos. Úsalo siempre que pierdas el control de una salida.
 - **Tema e idioma:** alterna modo oscuro/claro y español/inglés (la traducción está orientada a navegación, acciones y avisos principales).
+
+### 1.3. Modo móvil (pruebas remotas)
+
+En pantallas pequeñas (menos de 768 px) la app se comporta como **herramienta remota de pruebas**:
+
+- Entra directamente en **I/O Check** y muestra una barra superior reducida: proyecto, conexión, tarjeta de red global y **STOP ALL DO**.
+- Las pestañas de navegación quedan como iconos: **Redes & Hardware, I/O Check, Actuadores & Motion y Diagnóstico Online**.
+- Se ocultan **Proyecto** e **Informe PEM**, y todos los controles de **importar, exportar, subir PDF, importar backups y exportar CSV**.
+- Las **fotos de evidencia** del I/O Check siguen disponibles desde el móvil.
+- Para importar el RESUMEN, subir esquemas, gestionar backups o exportar informes, usa el escritorio.
 
 ![Pantalla principal con proyecto Demo activo](screenshots/01_proyectos_demo.png)
 

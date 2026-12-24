@@ -322,6 +322,16 @@ function loadInitialTechnician(): string {
   }
 }
 
+function initialActiveTab(): AppTab {
+  try {
+    // On phones the app is a remote testing tool: skip the project/file hub.
+    if (window.matchMedia('(max-width: 767px)').matches) return 'iocheck';
+  } catch {
+    // Ignore environments without matchMedia.
+  }
+  return 'projects';
+}
+
 interface UiState {
   activeTab: AppTab;
   projectSubTab: ProjectSubTab;
@@ -363,7 +373,7 @@ interface UiState {
 }
 
 export const useUiStore = create<UiState>((set) => ({
-  activeTab: 'projects',
+  activeTab: initialActiveTab(),
   projectSubTab: 'list',
   networkSubTab: 'network',
   motionSubTab: 'actuators',

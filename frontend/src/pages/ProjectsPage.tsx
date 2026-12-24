@@ -378,12 +378,13 @@ export function ProjectsPage() {
           ].map((st) => {
             const Icon = st.icon;
             const active = projectSubTab === st.id;
+            const desktopOnly = st.id !== 'list';
             return (
               <button
                 key={st.id}
                 type="button"
                 onClick={() => setProjectSubTab(st.id)}
-                className={`min-h-[42px] px-3.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 transition ${
+                className={`${desktopOnly ? 'hidden md:flex' : 'flex'} min-h-[42px] px-3.5 rounded-lg text-xs sm:text-sm font-bold items-center gap-2 transition ${
                   active ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-slate-800'
                 }`}
               >
@@ -395,9 +396,9 @@ export function ProjectsPage() {
         </div>
       </div>
 
-      {projectSubTab === 'import' && <ImportPage />}
-      {projectSubTab === 'audit' && <AuditPage />}
-      {projectSubTab === 'check' && <ConsistencyPage />}
+      {projectSubTab === 'import' && <div className="hidden md:block"><ImportPage /></div>}
+      {projectSubTab === 'audit' && <div className="hidden md:block"><AuditPage /></div>}
+      {projectSubTab === 'check' && <div className="hidden md:block"><ConsistencyPage /></div>}
 
       {projectSubTab === 'list' && (
     <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-5 space-y-6">
@@ -408,7 +409,7 @@ export function ProjectsPage() {
             Siemens S7-1200/1500, Omron NJ/NX, Rockwell Logix, redes ASi, IO-Link y ConveyLinx en una sola herramienta local.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="hidden md:flex flex-wrap gap-2">
           <button
             onClick={handleLoadDemo}
             disabled={loading}
@@ -442,7 +443,7 @@ export function ProjectsPage() {
         </div>
       </div>
 
-      <div className="flex items-start gap-2 rounded-xl border border-slate-800 bg-slate-900/70 px-3.5 py-2.5 text-[11px] text-slate-400">
+      <div className="hidden md:flex items-start gap-2 rounded-xl border border-slate-800 bg-slate-900/70 px-3.5 py-2.5 text-[11px] text-slate-400">
         <Archive className="h-4 w-4 shrink-0 text-emerald-400" />
         <span>
           <b className="text-slate-200">Exportar .zip</b> genera un backup completo del proyecto (señales, conectores,
@@ -895,7 +896,7 @@ export function ProjectsPage() {
                       {p.customer || 'Sin cliente'} · <span className="font-mono-ind">{p.machine_code || '-'}</span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="hidden md:flex items-center gap-1">
                     <button
                       onClick={() => openEditProject(p)}
                       className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-sky-500/15 hover:text-sky-300"
@@ -956,14 +957,14 @@ export function ProjectsPage() {
                       await setActiveProject(p.id);
                       setProjectSubTab('import');
                     }}
-                    className="min-h-[46px] px-3 rounded-xl border border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-200 font-semibold text-sm"
+                    className="hidden md:inline-block min-h-[46px] px-3 rounded-xl border border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-200 font-semibold text-sm"
                     title="Importar señales desde CSV/XLSX/CAD (RESUMEN, TIA Portal, Sysmac, etc.)"
                   >
                     Importar señales
                   </button>
                   <a
                     href={api.exportProjectZipUrl(p.id)}
-                    className="min-h-[46px] px-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-semibold text-sm flex items-center gap-1.5"
+                    className="hidden md:flex min-h-[46px] px-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-semibold text-sm items-center gap-1.5"
                     title={`${t('proj.exportTitle')} — incluye señales, conexiones, robots, topología, fotos, PDFs y checklist; sin contraseñas`}
                   >
                     <Archive className="h-4 w-4" /> Exportar .zip
@@ -988,7 +989,7 @@ export function ProjectsPage() {
                 Adjunta los PDF exportados de SEE Electrical o EPLAN para indexar sus marcadores y saltar a la página del tag, servo o nodo ASi desde el I/O Check.
               </p>
             </div>
-            <label className="cursor-pointer min-h-[42px] px-4 flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs">
+            <label className="hidden md:flex cursor-pointer min-h-[42px] px-4 items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs">
               <Upload className="h-4 w-4" />
               {schBusy ? 'Indexando...' : 'Subir esquema PDF'}
               <input
@@ -1030,7 +1031,7 @@ export function ProjectsPage() {
                     </button>
                     <button
                       onClick={() => handleDeleteSchematic(doc)}
-                      className="min-h-[36px] px-2.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300"
+                      className="hidden md:inline-block min-h-[36px] px-2.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300"
                       title="Eliminar esquema"
                     >
                       <Trash2 className="h-4 w-4" />

@@ -56,7 +56,7 @@ export function ReportsPage() {
           </button>
           <a
             href={api.excelReportUrl(activeProjectId)}
-            className="min-h-[46px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center gap-2"
+            className="hidden md:flex min-h-[46px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm items-center gap-2"
           >
             <FileSpreadsheet className="h-5 w-5" />
             {t('reports.exportExcel')}
@@ -64,14 +64,14 @@ export function ReportsPage() {
           <a
             href={api.asBuiltExcelUrl(activeProjectId)}
             title="Cambios de campo, cruces, motores invertidos y notas para EPLAN / SEE Electrical"
-            className="min-h-[46px] px-4 rounded-xl border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-bold text-sm flex items-center gap-2"
+            className="hidden md:flex min-h-[46px] px-4 rounded-xl border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-bold text-sm items-center gap-2"
           >
             <FileSpreadsheet className="h-5 w-5" />
             Hoja As-Built (.xlsx)
           </a>
           <a
             href={api.pdfReportUrl(activeProjectId)}
-            className="min-h-[46px] px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm flex items-center gap-2"
+            className="hidden md:flex min-h-[46px] px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm items-center gap-2"
           >
             <FileText className="h-5 w-5" />
             {t('reports.exportPdf')}

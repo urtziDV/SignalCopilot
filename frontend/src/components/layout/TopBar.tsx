@@ -207,7 +207,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
     <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2 lg:px-5">
         {/* Brand */}
-        <div className="flex items-center gap-2 mr-1">
+        <div className="hidden sm:flex items-center gap-2 mr-1">
           <img
             src="/icon-192.png"
             alt="SignalCopilot"
@@ -376,7 +376,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
               })),
             ]}
             searchPlaceholder={t('top.searchAdapter')}
-            className="w-[235px] max-w-[280px]"
+            className="w-[155px] sm:w-[235px] max-w-[280px]"
             buttonClassName="min-h-[44px] bg-slate-900 text-[11px] font-bold"
             menuWidthClass="min-w-[280px]"
             ariaLabel={t('top.networkAdapter')}
@@ -387,7 +387,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
         <div className="flex-1" />
 
         {/* Multi-Technician Name + Online Peers */}
-        <div ref={techMenuRef} className="relative flex items-center gap-1.5">
+        <div ref={techMenuRef} className="relative hidden md:flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -469,7 +469,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
           <button
             onClick={() => setUpdateOpen(true)}
             title="Comprobar / instalar actualizaciones de GitHub"
-            className={`min-h-[38px] px-2.5 flex items-center gap-1.5 rounded-lg border text-[11px] font-mono-ind font-bold transition ${
+            className={`hidden md:flex min-h-[38px] px-2.5 items-center gap-1.5 rounded-lg border text-[11px] font-mono-ind font-bold transition ${
               updateStatus.state === 'ready'
                 ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200 animate-pulse'
                 : updateStatus.update_available || updateStatus.state === 'downloading'
@@ -497,7 +497,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
           onClick={() => setLanguage(language === 'es' ? 'en' : 'es')}
           title={t('top.languageTitle')}
           aria-label={t('top.languageTitle')}
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-1 rounded-lg border border-slate-700 bg-slate-900 text-sky-300 hover:bg-slate-800 transition text-xs font-extrabold"
+          className="hidden md:flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-lg border border-slate-700 bg-slate-900 text-sky-300 hover:bg-slate-800 transition text-xs font-extrabold"
         >
           <Languages className="h-5 w-5" />
           <span>{language.toUpperCase()}</span>
@@ -507,7 +507,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
           onClick={toggleTheme}
           title={theme === 'dark' ? t('top.themeLight') : t('top.themeDark')}
           aria-label={theme === 'dark' ? t('top.themeLight') : t('top.themeDark')}
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-amber-300 hover:bg-slate-800 transition"
+          className="hidden md:flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-amber-300 hover:bg-slate-800 transition"
         >
           {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5 text-slate-700" />}
         </button>
@@ -515,7 +515,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
         <button
           onClick={toggleSound}
           title={soundEnabled ? t('top.mute') : t('top.unmute')}
-          className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border text-sm font-semibold transition ${
+          className={`hidden sm:flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border text-sm font-semibold transition ${
             soundEnabled
               ? 'border-slate-700 bg-slate-900 text-amber-300 hover:bg-slate-800'
               : 'border-slate-800 bg-slate-950 text-slate-500 hover:bg-slate-900'
@@ -528,7 +528,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
           onClick={() => setHelpModalOpen(true)}
           title={t('top.help')}
           aria-label={t('top.help')}
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-sky-400 hover:bg-slate-800 transition"
+          className="hidden md:flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-sky-400 hover:bg-slate-800 transition"
         >
           <HelpCircle className="h-5 w-5" />
         </button>
@@ -536,7 +536,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
         <button
           onClick={() => setQrModalOpen(true)}
           title="Abrir en móvil/tablet por Wi-Fi"
-          className="min-h-[44px] px-3 flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800 text-sm font-semibold"
+          className="hidden md:flex min-h-[44px] px-3 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800 text-sm font-semibold"
         >
           <QrCode className="h-5 w-5 text-sky-400" />
           <span className="hidden xl:inline">{t('top.qrMobile')}</span>
@@ -545,7 +545,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
         {canSimulate && activeProjectId && (
           <button
             onClick={() => setMockDrawerOpen(!mockDrawerOpen)}
-            className={`min-h-[44px] px-3 flex items-center gap-1.5 rounded-lg border text-sm font-bold transition ${
+            className={`hidden sm:flex min-h-[44px] px-3 items-center gap-1.5 rounded-lg border text-sm font-bold transition ${
               mockDrawerOpen
                 ? 'border-amber-400 bg-amber-500/20 text-amber-200'
                 : 'border-amber-500/40 bg-slate-900 text-amber-300 hover:bg-amber-500/10'
@@ -579,18 +579,21 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
+          const desktopOnly = item.id === 'projects' || item.id === 'reports';
           return (
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`min-h-[46px] shrink-0 flex items-center gap-2 px-3.5 text-sm font-semibold border-b-2 transition ${
+              title={t(item.labelKey)}
+              aria-label={t(item.labelKey)}
+              className={`${desktopOnly ? 'hidden md:flex' : 'flex'} min-h-[46px] shrink-0 items-center gap-2 px-3.5 text-sm font-semibold border-b-2 transition ${
                 active
                   ? 'border-amber-400 text-amber-300 bg-slate-900/90'
                   : 'border-transparent text-slate-400 hover:text-slate-100 hover:bg-slate-800/40'
               }`}
             >
               <Icon className="h-4 w-4" />
-              <span>{t(item.labelKey)}</span>
+              <span className="hidden sm:inline">{t(item.labelKey)}</span>
             </button>
           );
         })}

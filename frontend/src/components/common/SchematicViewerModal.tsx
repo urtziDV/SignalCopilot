@@ -157,7 +157,7 @@ export function SchematicViewerModal() {
                 closeSchematicViewer();
                 setActiveTab('projects');
               }}
-              className="min-h-[42px] px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm"
+              className="hidden md:inline-flex min-h-[42px] px-5 items-center rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm"
             >
               Ir a Proyectos para subir PDF
             </button>
