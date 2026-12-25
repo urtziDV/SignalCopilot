@@ -11,6 +11,13 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: biblioteca ampliada de códigos de error y guías de resolución para variadores y servos Siemens, Omron y Lenze.
 
+## [0.8.34] - 2026-12-25
+
+### Corregido
+
+- El diálogo de actualizaciones se renderiza en `document.body` mediante un portal y ya no queda recortado por el `backdrop-filter` de la barra superior.
+- El diálogo se puede cerrar con la **X**, con **Escape** o pulsando fuera; además tiene scroll interno y `role="dialog"`/`aria-modal`.
+
 ## [0.8.33] - 2026-12-25
 
 ### Añadido
@@ -273,7 +280,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.33...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.34...HEAD
+[0.8.34]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.34
 [0.8.33]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.33
 [0.8.32]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.32
 [0.8.31]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.31

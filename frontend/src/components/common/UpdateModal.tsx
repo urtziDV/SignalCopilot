@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   Download,
@@ -59,6 +60,15 @@ export function UpdateModal({
     };
   }, [restarting]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !restarting) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, restarting, onClose]);
+
   if (!open || !status) return null;
 
   const handleCheck = async () => {
@@ -90,13 +100,16 @@ export function UpdateModal({
     }
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4"
       onClick={restarting ? undefined : onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Actualizaciones de SignalCopilot"
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-6 space-y-4 shadow-2xl"
+        className="w-full max-w-lg max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-6 space-y-4 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-2">
@@ -115,6 +128,8 @@ export function UpdateModal({
           {!restarting && (
             <button
               onClick={onClose}
+              aria-label="Cerrar actualizaciones"
+              title="Cerrar (Esc)"
               className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
             >
               <X className="h-4 w-4" />
@@ -217,6 +232,7 @@ export function UpdateModal({
           ) : null}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.33 · **BETA**
+> **Versión de referencia:** 0.8.34 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -445,7 +445,7 @@ En **Proyecto → Auditoría Offline** puedes revisar el programa antes de ir a 
 - **Instalador:** `SignalCopilot-Setup-<versión>.exe`, con el paquete embebido; funciona sin internet si Python 3.11+ ya está instalado. Si no hay Python, ofrece descargar e instalar Python 3.12.
 - **Instalación por usuario:** `%LOCALAPPDATA%\SignalCopilot`; no requiere administrador. Al actualizar conserva `backend\data\` (proyectos, fotos, PDFs).
 - **Lanzador:** `SignalCopilot.exe` comprueba el healthcheck, inicia el backend, abre el navegador y muestra las IPs LAN. Se puede ejecutar con `--port` o `--no-browser`.
-- **Actualización:** la app consulta GitHub Releases, descarga el `SignalCopilot-win64.zip` y aplica la actualización sin tocar los datos.
+- **Actualización:** la app consulta GitHub Releases, descarga el `SignalCopilot-win64.zip` y aplica la actualización sin tocar los datos. El diálogo de actualizaciones se cierra con **X**, con **Escape** o pulsando fuera.
 - **Backup manual:** **Exportar .zip** o copiar `backend/data/`. El ZIP del proyecto omite credenciales.
 - **Desinstalación:** entrada en Aplicaciones instaladas; elimina la instalación (guarda una copia de `backend/data` antes si quieres conservar los proyectos).
 
