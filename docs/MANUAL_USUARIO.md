@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.35 · **BETA**
+> **Versión de referencia:** 0.8.36 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -323,7 +323,7 @@ Inventario/diagnóstico de motores y transportadores presentes en las señales o
 - **Dimensionado:** inercia reflejada, relación de inercias, par de aceleración, par pico y porcentaje de par; aviso de eje vertical/freno/regenerativa y reductora recomendada.
 - **Checklist de cableado/autotune:** alimentación, PE, encoder, freno, STO, red, resistencia de frenado, finales de carrera.
 - **Ficha de motor:** potencia, RPM y corriente de placa; además puedes quitar el freno/térmico con confirmación.
-- **Biblioteca de fallos de accionamientos:** más de 40 fichas de Siemens (G120C/G120/S200/S210), Omron (MX2/1S/G5) y Lenze i550, con búsqueda normalizada (`F07900`, `7900`, `Err 16.0`, `0x3210`), filtros por fabricante, categoría, familia y tipo de evento (fallo, aviso o síntoma).
+- **Biblioteca de fallos de accionamientos:** 47 fichas de Siemens (G120C/G120/S200/S210), Omron (MX2/1S/G5) y Lenze (i550/Motec), con búsqueda normalizada (`F07900`, `7900`, `Err 16.0`, `0x3210`), filtros por fabricante, categoría, familia y tipo de evento (fallo, aviso o síntoma).
 - Cada ficha incluye significado, causas posibles, comprobaciones, resolución recomendada, notas de seguridad y la fuente oficial del manual con su versión, sección y fecha de revisión, además de enlace al fabricante.
 - **Añadir al informe PEM:** guarda el diagnóstico en el historial del proyecto vinculado a un variador/servo concreto, con las comprobaciones marcadas, resolución, notas y técnico. La próxima exportación PEM incluye la hoja / sección **Diagnóstico de accionamientos**.
 - **Historial de intervenciones:** permite filtrar por equipo, reabrir o marcar como resuelto y eliminar registros.

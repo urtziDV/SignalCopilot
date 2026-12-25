@@ -55,7 +55,7 @@ def test_fault_library_meta_and_intervention_history_reports():
         assert meta.status_code == 200
         info = meta.json()
         assert info["total"] >= 30
-        assert {"G120C", "S210", "MX2", "1S", "i550"}.issubset(set(info["families"]))
+        assert {"G120C", "S210", "MX2", "1S", "G5", "i550", "Motec"}.issubset(set(info["families"]))
         assert info["reviewed_at"]
 
         project = client.post("/api/projects/demo").json()

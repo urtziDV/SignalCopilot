@@ -11,6 +11,13 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.36] - 2026-12-26
+
+### Añadido
+
+- 7 fichas nuevas de Lenze 8200 motec (OC1, OC2, OC3, OC4, OC5, OC6 y LU) con fuente del manual oficial.
+- Cobertura de familia **Motec** en la biblioteca de fallos.
+
 ## [0.8.35] - 2026-12-25
 
 ### Añadido
@@ -298,7 +305,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.35...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.36...HEAD
+[0.8.36]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.36
 [0.8.35]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.35
 [0.8.34]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.34
 [0.8.33]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.33
