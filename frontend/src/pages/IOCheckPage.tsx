@@ -490,12 +490,12 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             )}
           </div>
         </div>
-        <span className="hidden sm:inline-flex">
+        <span className="hidden sm:inline-flex w-[72px] justify-center">
           <StatusBadge status={sig.check_status} />
         </span>
-        <div className="flex w-full md:w-auto items-center gap-1.5">
+        <div className="flex w-full md:w-[332px] md:flex-none md:justify-end items-center gap-1.5">
           {sig.is_safety ? (
-            <div className="min-h-[40px] flex-1 md:flex-none flex items-center justify-center gap-1.5 rounded-lg border border-amber-400/70 bg-amber-500/15 px-2 text-center text-[10px] font-extrabold text-amber-200">
+            <div className="min-h-[40px] flex-1 md:flex-none md:w-[132px] flex items-center justify-center gap-1.5 rounded-lg border border-amber-400/70 bg-amber-500/15 px-2 text-center text-[10px] font-extrabold text-amber-200">
               <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
               F-DO bloqueado
             </div>
@@ -503,7 +503,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             <button
               type="button"
               onClick={() => void handleDoPulse(sig)}
-              className={`min-h-[40px] flex-1 md:flex-none min-w-[108px] rounded-lg border px-3 text-xs font-extrabold flex items-center justify-center gap-1.5 transition active:scale-95 ${
+              className={`min-h-[40px] flex-1 md:flex-none md:w-[132px] min-w-[108px] rounded-lg border px-3 text-xs font-extrabold flex items-center justify-center gap-1.5 transition active:scale-95 ${
                 live
                   ? 'bg-orange-500 text-slate-950 border-orange-400'
                   : 'bg-orange-600/25 hover:bg-orange-600/40 border-orange-500/50 text-orange-200'
@@ -520,7 +520,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
               onPointerUp={() => stopHold(sig.id)}
               onPointerLeave={() => stopHold(sig.id)}
               onPointerCancel={() => stopHold(sig.id)}
-              className={`min-h-[40px] flex-1 md:flex-none min-w-[108px] select-none rounded-lg border px-3 text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
+              className={`min-h-[40px] flex-1 md:flex-none md:w-[132px] min-w-[108px] select-none rounded-lg border px-3 text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
                 live
                   ? 'bg-orange-500 text-slate-950 border-orange-400 shadow-inner'
                   : 'bg-slate-800 hover:bg-slate-700 border-dashed border-orange-500/60 text-orange-200'
@@ -555,7 +555,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
           >
             NOK
           </button>
-          {hasSchematics && (
+          {hasSchematics ? (
             <button
               type="button"
               onClick={() =>
@@ -571,8 +571,10 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             >
               <FileText className="h-4 w-4" />
             </button>
+          ) : (
+            <span className="hidden md:inline-block h-10 w-10" aria-hidden="true" />
           )}
-          {sig.photo_path && (
+          {sig.photo_path ? (
             <button
               type="button"
               onClick={() => setPhotoPreviewId(sig.id)}
@@ -587,6 +589,8 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
               />
               <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-slate-900" />
             </button>
+          ) : (
+            <span className="hidden md:inline-block h-10 w-10" aria-hidden="true" />
           )}
         </div>
       </div>
@@ -1227,7 +1231,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                   <button
                     type="button"
                     onClick={() => selectExpectedDi(isExpected ? null : sig.id)}
-                    className={`hidden md:inline-flex min-h-[34px] px-2.5 rounded-lg border text-[11px] font-bold items-center gap-1 transition ${
+                    className={`hidden md:inline-flex md:w-[108px] md:justify-center min-h-[34px] px-2.5 rounded-lg border text-[11px] font-bold items-center gap-1 transition ${
                       isExpected
                         ? 'border-sky-400 bg-sky-500 text-slate-950'
                         : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-500/60 hover:text-sky-300'
@@ -1241,10 +1245,10 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                     <Radar className="h-3.5 w-3.5" />
                     {isExpected ? 'Esperando' : 'Esperar'}
                   </button>
-                  <span className="hidden sm:inline-flex">
+                  <span className="hidden sm:inline-flex w-[72px] justify-center">
                     <StatusBadge status={sig.check_status} />
                   </span>
-                  <div className="flex w-full md:w-auto items-center gap-1.5">
+                  <div className="flex w-full md:w-[240px] md:flex-none md:justify-end items-center gap-1.5">
                     <button
                       onClick={() => handleCheck(sig, 'OK')}
                       title={sig.check_status === 'OK' ? 'Volver a PENDIENTE' : 'Marcar OK'}
@@ -1267,7 +1271,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                     >
                       NOK
                     </button>
-                    {hasSchematics && (
+                    {hasSchematics ? (
                       <button
                         onClick={() =>
                           openSchematicViewer({
@@ -1282,6 +1286,8 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                       >
                         <FileText className="h-4 w-4" />
                       </button>
+                    ) : (
+                      <span className="hidden md:inline-block h-10 w-10" aria-hidden="true" />
                     )}
                     <label className="cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-300">
                       <Camera className="h-4 w-4" />
@@ -1296,7 +1302,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                         }}
                       />
                     </label>
-                    {sig.photo_path && (
+                    {sig.photo_path ? (
                       <button
                         type="button"
                         onClick={() => setPhotoPreviewId(sig.id)}
@@ -1311,6 +1317,8 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                         />
                         <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-slate-900" />
                       </button>
+                    ) : (
+                      <span className="hidden md:inline-block h-10 w-10" aria-hidden="true" />
                     )}
                   </div>
                 </div>
