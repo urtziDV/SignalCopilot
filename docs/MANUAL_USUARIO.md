@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.31
+> **Versión de referencia:** 0.8.32
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -201,6 +201,11 @@ Al reimportar, las marcas de test de los elementos que hayas hecho **en la app**
 - **Ordenación:** por referencia PLC, dirección, tag o estado.
 - **Descripción:** aparece bajo el tag en DI, DO y en la lista de AI/AO para distinguir variables parecidas.
 - **Etiquetas visibles también en móvil:** se mantienen la referencia `PLC.IN[X]`/`PLC.OUT[X]`, el estado normal `NC`/`NO`, `F-DI`/`F-DO`, el bus (`ASI 1-001`, IO-Link, etc.) y el estado de comprobación; el armario/módulo/canal y el hilo siguen en la línea de descripción.
+- **Modo operador:** la cabecera de pestañas, búsqueda y filtros queda fija en escritorio al hacer scroll. Los filtros, la búsqueda, el orden, el modo compacto y las preferencias de DI/DO se guardan por proyecto.
+- **Atajos de teclado:** `J`/`↓` y `K`/`↑` recorren las señales visibles, `O` marca OK, `N` marca NOK, `Enter` fija la señal DI activa como esperada y `Esc` quita la selección activa. Los atajos no actúan mientras se escribe en un campo.
+- **Siguiente pendiente:** salta a la siguiente señal pendiente de la vista actual; en DI también la deja como señal esperada.
+- **Selección múltiple:** marca casillas de varias filas y usa la barra azul para marcar OK/NOK, volver a pendiente o limpiar la selección. **Seleccionar visibles** selecciona todas las filas del filtro actual.
+- **Compacto:** reduce la altura de fila para ver más señales en campo.
 
 ### 5.2. Signal Hunter (DI)
 

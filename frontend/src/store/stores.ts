@@ -230,16 +230,34 @@ export const useLiveStore = create<LiveState>((set) => ({
     set((state) => {
       const readings = { ...state.readings };
       const analogHistory = { ...state.analogHistory };
+      const isSameReading = (previous: LiveReading | undefined, next: LiveReading) => {
+        if (!previous) return false;
+        return (
+          previous.signal_id === next.signal_id &&
+          previous.io_type === next.io_type &&
+          previous.raw_value === next.raw_value &&
+          previous.bool_value === next.bool_value &&
+          (previous.plc_bool_value ?? null) === (next.plc_bool_value ?? null) &&
+          previous.eng_value === next.eng_value &&
+          previous.ma_value === next.ma_value &&
+          previous.percent === next.percent &&
+          previous.fault === next.fault
+        );
+      };
+      let changed = false;
       for (const [k, v] of Object.entries(values)) {
         const id = Number(k);
+        const previous = state.readings[id];
+        if (isSameReading(previous, v)) continue;
+        changed = true;
         readings[id] = v;
-        if ((v.io_type === 'AI' || v.io_type === 'AO') && v.ma_value !== null) {
+        if ((v.io_type === 'AI' || v.io_type === 'AO') && v.ma_value !== null && previous?.ma_value !== v.ma_value) {
           const prev = analogHistory[id] || [];
           const next = prev.length >= MAX_HISTORY ? [...prev.slice(prev.length - MAX_HISTORY + 1), v.ma_value] : [...prev, v.ma_value];
           analogHistory[id] = next;
         }
       }
-      return { readings, analogHistory };
+      return changed ? { readings, analogHistory } : state;
     }),
 
   applyEdge: (edge) =>

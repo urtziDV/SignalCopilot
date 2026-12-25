@@ -1,17 +1,21 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useLiveSocket } from './api/useLiveSocket';
 import { QrModal } from './components/layout/QrModal';
 import { TopBar } from './components/layout/TopBar';
 import { HelpModal } from './components/common/HelpModal';
 import { SchematicViewerModal } from './components/common/SchematicViewerModal';
 import { MockSimulatorDrawer } from './components/mock/MockSimulatorDrawer';
-import { IOCheckPage } from './pages/IOCheckPage';
-import { LayoutPage } from './pages/LayoutPage';
-import { HelpPage } from './pages/HelpPage';
-import { DiagnosticsPage } from './pages/DiagnosticsPage';
-import { ProjectsPage } from './pages/ProjectsPage';
-import { ReportsPage } from './pages/ReportsPage';
 import { applyThemeToDocument, useProjectStore, useUiStore } from './store/stores';
+
+// Carga diferida por pestaña: el primer pintado no descarga todos los visores.
+const ProjectsPage = lazy(() => import('./pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })));
+const LayoutPage = lazy(() => import('./pages/LayoutPage').then((m) => ({ default: m.LayoutPage })));
+const DiagnosticsPage = lazy(() =>
+  import('./pages/DiagnosticsPage').then((m) => ({ default: m.DiagnosticsPage })),
+);
+const IOCheckPage = lazy(() => import('./pages/IOCheckPage').then((m) => ({ default: m.IOCheckPage })));
+const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
+const HelpPage = lazy(() => import('./pages/HelpPage').then((m) => ({ default: m.HelpPage })));
 
 export function App() {
   const { activeProjectId, fetchProjects } = useProjectStore();
@@ -44,14 +48,22 @@ export function App() {
       <TopBar sendWs={sendMessage} />
 
       <main className="flex-1 pb-10">
-        {activeTab === 'projects' && <ProjectsPage />}
-        {activeTab === 'layout' && <LayoutPage />}
-        {activeTab === 'network_hw' && <DiagnosticsPage section="network_hw" />}
-        {activeTab === 'iocheck' && <IOCheckPage sendWs={sendMessage} />}
-        {activeTab === 'motion' && <DiagnosticsPage section="motion" />}
-        {activeTab === 'diagnostics' && <DiagnosticsPage section="online" />}
-        {activeTab === 'reports' && <ReportsPage />}
-        {activeTab === 'help' && <HelpPage />}
+        <Suspense
+          fallback={
+            <div className="flex min-h-[50vh] items-center justify-center text-sm font-bold text-slate-400">
+              Cargando visor…
+            </div>
+          }
+        >
+          {activeTab === 'projects' && <ProjectsPage />}
+          {activeTab === 'layout' && <LayoutPage />}
+          {activeTab === 'network_hw' && <DiagnosticsPage section="network_hw" />}
+          {activeTab === 'iocheck' && <IOCheckPage sendWs={sendMessage} />}
+          {activeTab === 'motion' && <DiagnosticsPage section="motion" />}
+          {activeTab === 'diagnostics' && <DiagnosticsPage section="online" />}
+          {activeTab === 'reports' && <ReportsPage />}
+          {activeTab === 'help' && <HelpPage />}
+        </Suspense>
       </main>
 
       <MockSimulatorDrawer />

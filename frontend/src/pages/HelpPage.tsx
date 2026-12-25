@@ -268,17 +268,23 @@ function drawSoftShadow(
   ctx.restore();
 }
 
-function drawConveyor(ctx: CanvasRenderingContext2D, project: Projector, rollerPhase = 0) {
+function drawConveyorBody(ctx: CanvasRenderingContext2D, project: Projector) {
   const length = CONVEYOR_X1 - CONVEYOR_X0;
   const width = CONVEYOR_Y1 - CONVEYOR_Y0;
   drawSoftShadow(ctx, project, CONVEYOR_X0, CONVEYOR_Y0, 2, length, width);
   drawBox(ctx, project, CONVEYOR_X0, CONVEYOR_Y0, 40, length, width, 80, '#334155', 0.96);
   drawBox(ctx, project, CONVEYOR_X0, CONVEYOR_Y0 + 10, 120, length, 24, 42, '#475569', 0.95);
   drawBox(ctx, project, CONVEYOR_X0, CONVEYOR_Y1 - 34, 120, length, 24, 42, '#475569', 0.95);
+  for (let x = CONVEYOR_X0 + 50; x <= CONVEYOR_X1 - 50; x += 70) {
+    drawBox(ctx, project, x, CONVEYOR_Y0 + 34, 132, 24, width - 68, 18, '#94a3b8', 0.92);
+  }
+}
+
+function drawConveyorMarks(ctx: CanvasRenderingContext2D, project: Projector, rollerPhase = 0) {
+  const width = CONVEYOR_Y1 - CONVEYOR_Y0;
   let index = 0;
   for (let x = CONVEYOR_X0 + 50; x <= CONVEYOR_X1 - 50; x += 70) {
     const rollerLength = width - 68;
-    drawBox(ctx, project, x, CONVEYOR_Y0 + 34, 132, 24, rollerLength, 18, '#94a3b8', 0.92);
     // Marcas que avanzan sobre los rodillos para dar sensación de giro.
     for (let mark = 0; mark < 2; mark += 1) {
       const along = (((rollerPhase + index * 43 + mark * (rollerLength / 2)) % rollerLength) + rollerLength) % rollerLength;
@@ -286,6 +292,11 @@ function drawConveyor(ctx: CanvasRenderingContext2D, project: Projector, rollerP
     }
     index += 1;
   }
+}
+
+function drawConveyor(ctx: CanvasRenderingContext2D, project: Projector, rollerPhase = 0) {
+  drawConveyorBody(ctx, project);
+  drawConveyorMarks(ctx, project, rollerPhase);
 }
 
 function drawPhotoBarrier(
@@ -611,6 +622,8 @@ export function HelpPage() {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const backgroundCacheRef = useRef<HTMLCanvasElement | null>(null);
+  const backgroundCacheKeyRef = useRef('');
   const dragRef = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null);
   const touchPointersRef = useRef(new Map<number, { x: number; y: number }>());
   const pinchRef = useRef<{ distance: number; zoom: number } | null>(null);
@@ -717,11 +730,37 @@ export function HelpPage() {
 
     const project = projectFactory(size.w, size.h, view);
     beginCanvasLabelFrame();
-    drawFloor(ctx, project, size.w, size.h);
     const usesReference = topic === 'barriers' || topic === 'muting';
     const floorReference = usesReference && barrierRef === 'floor';
     const rollerPhase = simState === 'idle' ? 0 : simTime * SIM_SPEED * simSpeed * (simDirection === 'forward' ? 1 : -1);
-    if (!floorReference && layers.conveyor) drawConveyor(ctx, project, rollerPhase);
+    // Suelo y cuerpo del conveyor son estáticos: se dibujan una sola vez por vista,
+    // tamaño y capas. Solo las marcas de los rodillos y el resto de la escena se repintan.
+    const backgroundKey = [
+      size.w,
+      size.h,
+      view.yaw,
+      view.pitch,
+      view.zoom,
+      dpr,
+      floorReference ? 1 : 0,
+      layers.conveyor ? 1 : 0,
+    ].join('|');
+    let background = backgroundCacheRef.current;
+    if (!background || backgroundCacheKeyRef.current !== backgroundKey) {
+      background = background ?? document.createElement('canvas');
+      background.width = canvas.width;
+      background.height = canvas.height;
+      const backgroundCtx = background.getContext('2d');
+      if (backgroundCtx) {
+        backgroundCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawFloor(backgroundCtx, project, size.w, size.h);
+        if (!floorReference && layers.conveyor) drawConveyorBody(backgroundCtx, project);
+      }
+      backgroundCacheRef.current = background;
+      backgroundCacheKeyRef.current = backgroundKey;
+    }
+    ctx.drawImage(background, 0, 0, size.w, size.h);
+    if (!floorReference && layers.conveyor) drawConveyorMarks(ctx, project, rollerPhase);
     const palletBaseZ = usesReference ? (floorReference ? 0 : CONVEYOR_TOP) : CONVEYOR_TOP;
     const showMovingPallet = usesReference && simState !== 'idle';
     const palletOffset = showMovingPallet ? simPos - PALLET_X0 : 0;

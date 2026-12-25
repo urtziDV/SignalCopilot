@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -38,6 +38,111 @@ import { sound } from '../utils/sound';
 type SubTab = 'DI' | 'DO' | 'ANALOG' | 'NC_CHATTER';
 type SortField = 'plc_ref' | 'address' | 'tag' | 'status';
 type SortDir = 'asc' | 'desc';
+type IOCheckPrefs = {
+  subTab: SubTab;
+  busFilter: 'ALL' | BusType;
+  safetyFilter: 'ALL' | 'STANDARD' | 'SAFETY';
+  statusFilter: 'ALL' | CheckStatus;
+  sortBy: SortField;
+  sortDir: SortDir;
+  search: string;
+  groupByZone: boolean;
+  autoNext: boolean;
+  doMode: 'pulse' | 'hold';
+  doView: 'list' | 'cards';
+  compactMode: boolean;
+};
+const IO_PREFS_DEFAULT: IOCheckPrefs = {
+  subTab: 'DI',
+  busFilter: 'ALL',
+  safetyFilter: 'ALL',
+  statusFilter: 'ALL',
+  sortBy: 'plc_ref',
+  sortDir: 'asc',
+  search: '',
+  groupByZone: false,
+  autoNext: true,
+  doMode: 'pulse',
+  doView: 'list',
+  compactMode: false,
+};
+const IO_PREFS_STORAGE_KEY = 'signalcopilot.iocheck.prefs.v1';
+
+function OperatorKeyboardShortcuts({
+  signals,
+  activeId,
+  onActive,
+  onCheck,
+  onEnter,
+}: {
+  signals: Signal[];
+  activeId: number | null;
+  onActive: (id: number | null) => void;
+  onCheck: (sig: Signal, status: 'OK' | 'NOK') => void;
+  onEnter: (sig: Signal) => void;
+}) {
+  const latest = useRef({ signals, activeId, onActive, onCheck, onEnter });
+  latest.current = { signals, activeId, onActive, onCheck, onEnter };
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (!['j', 'k', 'arrowdown', 'arrowup', 'o', 'n', 'enter', 'escape'].includes(key)) return;
+
+      const state = latest.current;
+      const list = state.signals;
+      if (!list.length) return;
+      let index = list.findIndex((sig) => sig.id === state.activeId);
+
+      if (key === 'escape') {
+        state.onActive(null);
+        return;
+      }
+      if (key === 'j' || key === 'arrowdown') {
+        event.preventDefault();
+        index = index < 0 ? 0 : Math.min(list.length - 1, index + 1);
+        state.onActive(list[index].id);
+        return;
+      }
+      if (key === 'k' || key === 'arrowup') {
+        event.preventDefault();
+        index = index < 0 ? list.length - 1 : Math.max(0, index - 1);
+        state.onActive(list[index].id);
+        return;
+      }
+      if (key === 'o' || key === 'n') {
+        if (index < 0 || event.repeat) return;
+        event.preventDefault();
+        state.onCheck(list[index], key === 'o' ? 'OK' : 'NOK');
+        return;
+      }
+      if (key === 'enter') {
+        if (target instanceof HTMLElement && target.closest('button, a, label')) return;
+        if (index < 0) {
+          index = 0;
+          state.onActive(list[index].id);
+          return;
+        }
+        state.onEnter(list[index]);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  return null;
+}
 
 const STATUS_RANK: Record<CheckStatus, number> = {
   PENDING: 0,
@@ -160,8 +265,15 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
   const { t } = useI18n();
   const { activeProjectId, signals, schematics, upsertLocalSignal } = useProjectStore();
   const hasSchematics = schematics.length > 0;
-  const { readings, lastEdge, clearLastEdge, analogHistory, leases, peers, clientId, driverType, connectionMode } =
-    useLiveStore();
+  const readings = useLiveStore((state) => state.readings);
+  const lastEdge = useLiveStore((state) => state.lastEdge);
+  const clearLastEdge = useLiveStore((state) => state.clearLastEdge);
+  const analogHistory = useLiveStore((state) => state.analogHistory);
+  const leases = useLiveStore((state) => state.leases);
+  const peers = useLiveStore((state) => state.peers);
+  const clientId = useLiveStore((state) => state.clientId);
+  const driverType = useLiveStore((state) => state.driverType);
+  const connectionMode = useLiveStore((state) => state.connectionMode);
   const { expectedDiId, setExpectedDiId, showToast, setMockDrawerOpen, openSchematicViewer, technicianName } = useUiStore();
   const showSimulatorControls = useShowSimulatorControls();
 
@@ -177,6 +289,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
   const [sortBy, setSortBy] = useState<SortField>('plc_ref');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [noteDraft, setNoteDraft] = useState('');
   const [doMode, setDoMode] = useState<'pulse' | 'hold'>('pulse');
   const [doView, setDoView] = useState<'list' | 'cards'>('list');
@@ -189,11 +302,98 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
   const [photoPreviewId, setPhotoPreviewId] = useState<number | null>(null);
   const [autoNext, setAutoNext] = useState(true);
   const [groupByZone, setGroupByZone] = useState(false);
+  const [compactMode, setCompactMode] = useState(false);
+  const [activeRowId, setActiveRowId] = useState<number | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
+  const [prefsProjectId, setPrefsProjectId] = useState<number | null>(null);
+  const [topBarHeight, setTopBarHeight] = useState(64);
   const [ncReport, setNcReport] = useState<NCRestReport | null>(null);
   const [chatterReport, setChatterReport] = useState<ChatteringReport | null>(null);
   const [diagLoading, setDiagLoading] = useState(false);
   const holdIntervalRef = useRef<number | null>(null);
   const activeHoldSigRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const header = document.querySelector('header');
+    if (!header) return;
+    const update = () => setTopBarHeight(header.getBoundingClientRect().height);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!activeProjectId) {
+      setPrefsProjectId(null);
+      return;
+    }
+    let prefs: IOCheckPrefs = { ...IO_PREFS_DEFAULT };
+    try {
+      const raw = localStorage.getItem(`${IO_PREFS_STORAGE_KEY}.${activeProjectId}`);
+      if (raw) prefs = { ...IO_PREFS_DEFAULT, ...(JSON.parse(raw) as Partial<IOCheckPrefs>) };
+    } catch {
+      // Prefer defaults if storage is unavailable or malformed.
+    }
+    setSubTab(prefs.subTab);
+    setBusFilter(prefs.busFilter);
+    setSafetyFilter(prefs.safetyFilter);
+    setStatusFilter(prefs.statusFilter);
+    setSortBy(prefs.sortBy);
+    setSortDir(prefs.sortDir);
+    setSearch(prefs.search);
+    setGroupByZone(prefs.groupByZone);
+    setAutoNext(prefs.autoNext);
+    setDoMode(prefs.doMode);
+    setDoView(prefs.doView);
+    setCompactMode(prefs.compactMode);
+    setSelectedIds(new Set());
+    setActiveRowId(null);
+    setPrefsProjectId(activeProjectId);
+  }, [activeProjectId]);
+
+  useEffect(() => {
+    if (!activeProjectId || prefsProjectId !== activeProjectId) return;
+    const prefs: IOCheckPrefs = {
+      subTab,
+      busFilter,
+      safetyFilter,
+      statusFilter,
+      sortBy,
+      sortDir,
+      search,
+      groupByZone,
+      autoNext,
+      doMode,
+      doView,
+      compactMode,
+    };
+    try {
+      localStorage.setItem(`${IO_PREFS_STORAGE_KEY}.${activeProjectId}`, JSON.stringify(prefs));
+    } catch {
+      // Storage can be unavailable in private browsing; the UI still works.
+    }
+  }, [
+    activeProjectId,
+    prefsProjectId,
+    subTab,
+    busFilter,
+    safetyFilter,
+    statusFilter,
+    sortBy,
+    sortDir,
+    search,
+    groupByZone,
+    autoNext,
+    doMode,
+    doView,
+    compactMode,
+  ]);
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+    setActiveRowId(null);
+  }, [subTab]);
 
   const diSignals = useMemo(() => signals.filter((s) => s.io_type === 'DI'), [signals]);
   const doSignals = useMemo(() => signals.filter((s) => s.io_type === 'DO'), [signals]);
@@ -282,7 +482,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
   };
 
   const filterList = (list: Signal[]) => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     const filtered = list.filter((s) => {
       if (busFilter !== 'ALL' && s.bus_type !== busFilter) return false;
       if (safetyFilter === 'SAFETY' && !s.is_safety) return false;
@@ -302,6 +502,9 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
     });
     return sortSignals(filtered, sortBy, sortDir);
   };
+
+  const visibleRowsForOperator =
+    subTab === 'DI' ? filterList(diSignals) : subTab === 'DO' ? filterList(doSignals) : [];
 
   const handleCheck = async (
     sig: Signal,
@@ -364,6 +567,87 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
       }
     } catch (e) {
       showToast(`Error: ${(e as Error).message}`, 'error');
+    }
+  };
+
+  const focusRow = (id: number | null) => {
+    setActiveRowId(id);
+    if (id !== null) {
+      window.requestAnimationFrame(() => {
+        document.querySelector(`[data-signal-row="${id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    }
+  };
+
+  const toggleRowSelection = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const selectVisibleRows = () => {
+    if (!visibleRowsForOperator.length) {
+      showToast('No hay señales visibles para seleccionar', 'info');
+      return;
+    }
+    setSelectedIds(new Set(visibleRowsForOperator.map((sig) => sig.id)));
+  };
+
+  const goToNextPending = () => {
+    if (!visibleRowsForOperator.length) {
+      showToast('No hay señales visibles', 'info');
+      return;
+    }
+    let start = -1;
+    if (activeRowId !== null) start = visibleRowsForOperator.findIndex((sig) => sig.id === activeRowId);
+    else if (subTab === 'DI' && expectedDiId !== null) {
+      start = visibleRowsForOperator.findIndex((sig) => sig.id === expectedDiId);
+    }
+    const ordered =
+      start >= 0
+        ? [...visibleRowsForOperator.slice(start + 1), ...visibleRowsForOperator.slice(0, start + 1)]
+        : visibleRowsForOperator;
+    const next = ordered.find((sig) => sig.check_status === 'PENDING');
+    if (!next) {
+      showToast('No hay señales pendientes en la vista actual', 'info');
+      return;
+    }
+    focusRow(next.id);
+    if (subTab === 'DI') selectExpectedDi(next.id);
+    showToast(`Siguiente pendiente: ${next.tag} (${next.address})`, 'info');
+  };
+
+  const handleBulkCheck = async (status: 'OK' | 'NOK' | 'PENDING') => {
+    const targets = signals.filter(
+      (sig) =>
+        selectedIds.has(sig.id) &&
+        (sig.io_type === 'DI' || sig.io_type === 'DO') &&
+        sig.check_status !== status,
+    );
+    if (!targets.length) {
+      showToast('No hay señales seleccionadas que cambiar', 'info');
+      return;
+    }
+    try {
+      const updatedSignals: Signal[] = [];
+      for (const sig of targets) {
+        const updated = await api.checkSignal(sig.id, {
+          check_status: status,
+          checked_by: status === 'PENDING' ? undefined : technicianName || undefined,
+        });
+        updatedSignals.push(updated);
+      }
+      updatedSignals.forEach((updated) => upsertLocalSignal(updated));
+      showToast(
+        `${updatedSignals.length} señales → ${status}`,
+        status === 'OK' ? 'ok' : status === 'PENDING' ? 'info' : 'warn',
+      );
+      setSelectedIds(new Set());
+    } catch (e) {
+      showToast(`Error en acción masiva: ${(e as Error).message}`, 'error');
     }
   };
 
@@ -437,11 +721,24 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
     return (
       <div
         key={sig.id}
-        className={`flex flex-col md:flex-row md:flex-wrap md:items-center gap-2 md:gap-3 px-3 sm:px-4 py-3 transition ${
+        data-signal-row={sig.id}
+        className={`flex flex-col md:flex-row md:flex-wrap md:items-center gap-2 md:gap-3 px-3 sm:px-4 ${
+          compactMode ? 'py-1.5' : 'py-3'
+        } transition [content-visibility:auto] ${
+          compactMode ? '[contain-intrinsic-size:52px]' : '[contain-intrinsic-size:76px]'
+        } ${activeRowId === sig.id ? 'ring-1 ring-inset ring-sky-400/70' : ''} ${
           live ? 'bg-orange-500/10' : 'hover:bg-slate-800/40'
         }`}
       >
         <div className="flex min-w-0 w-full md:flex-1 md:min-w-[200px] items-start gap-3">
+          <input
+            type="checkbox"
+            checked={selectedIds.has(sig.id)}
+            onChange={() => toggleRowSelection(sig.id)}
+            onClick={(event) => event.stopPropagation()}
+            aria-label={`Seleccionar ${sig.tag}`}
+            className="mt-1 h-4 w-4 shrink-0 rounded border-slate-600 bg-slate-950 accent-sky-500"
+          />
           <div
             title={`Salida física ${sig.address}: ${live ? 'ON' : 'OFF'}`}
             className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border ${
@@ -630,8 +927,20 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
 
   return (
     <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-3 lg:py-5 space-y-4">
+      <OperatorKeyboardShortcuts
+        signals={visibleRowsForOperator}
+        activeId={activeRowId}
+        onActive={focusRow}
+        onCheck={(sig, status) => void handleCheck(sig, status)}
+        onEnter={(sig) => {
+          if (subTab === 'DI') selectExpectedDi(sig.id);
+        }}
+      />
       {/* Sub-navigation + Search + Filters (2 aligned rows) */}
-      <div className="space-y-2.5">
+      <div
+        className="md:sticky z-20 -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 pt-2 pb-3 rounded-b-2xl border-b border-slate-800/80 bg-slate-950/95 backdrop-blur space-y-2.5"
+        style={{ top: topBarHeight }}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex max-w-full overflow-x-auto rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
             {[
@@ -771,7 +1080,46 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             })}
           </div>
 
-          <div className="flex items-center gap-1.5 ml-auto">
+          <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+            {(subTab === 'DI' || subTab === 'DO') && (
+              <>
+                <button
+                  type="button"
+                  onClick={goToNextPending}
+                  title="Ir a la siguiente señal pendiente de la vista actual"
+                  className="min-h-[38px] px-3 rounded-xl border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-xs font-bold text-sky-300 flex items-center gap-1.5"
+                >
+                  <FastForward className="h-3.5 w-3.5" />
+                  Siguiente pendiente
+                </button>
+                <button
+                  type="button"
+                  onClick={selectVisibleRows}
+                  title="Seleccionar todas las señales visibles para acciones masivas"
+                  className="min-h-[38px] px-3 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-bold text-slate-200 flex items-center gap-1.5"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Seleccionar visibles
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCompactMode((value) => !value)}
+                  title="Alternar filas compactas"
+                  aria-pressed={compactMode}
+                  className={`min-h-[38px] px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+                    compactMode
+                      ? 'border-sky-400 bg-sky-500/20 text-sky-300'
+                      : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200'
+                  }`}
+                >
+                  <List className="h-3.5 w-3.5" />
+                  Compacto
+                </button>
+              </>
+            )}
+            <span className="hidden xl:inline-flex items-center rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-1 text-[10px] font-bold text-slate-400">
+              J/K navegar · O OK · N NOK · Enter esperar
+            </span>
             <SearchableSelect
               value={sortBy}
               onChange={(val) => setSortBy(val as SortField)}
@@ -807,6 +1155,42 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             </button>
           </div>
         </div>
+
+        {selectedIds.size > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/10 px-3 py-2">
+            <span className="text-xs font-extrabold text-sky-300">
+              {selectedIds.size} seleccionada{selectedIds.size === 1 ? '' : 's'}
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleBulkCheck('OK')}
+              className="min-h-[34px] px-3 rounded-lg bg-emerald-600 text-white text-xs font-extrabold hover:bg-emerald-500"
+            >
+              Marcar OK
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleBulkCheck('NOK')}
+              className="min-h-[34px] px-3 rounded-lg bg-rose-600 text-white text-xs font-extrabold hover:bg-rose-500"
+            >
+              Marcar NOK
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleBulkCheck('PENDING')}
+              className="min-h-[34px] px-3 rounded-lg border border-slate-600 bg-slate-900 text-slate-200 text-xs font-bold hover:bg-slate-800"
+            >
+              Volver a pendiente
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              className="min-h-[34px] px-3 rounded-lg border border-slate-700 bg-slate-950 text-slate-300 text-xs font-bold hover:bg-slate-800"
+            >
+              Limpiar selección
+            </button>
+          </div>
+        )}
       </div>
 
       {/* ================== DI: SIGNAL HUNTER ================== */}
@@ -1154,22 +1538,36 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
               return (
                 <div
                   key={sig.id}
-                  className={`flex flex-col md:flex-row md:flex-wrap md:items-center gap-2 md:gap-3 px-3 sm:px-4 py-3 transition ${
+                  data-signal-row={sig.id}
+                  className={`flex flex-col md:flex-row md:flex-wrap md:items-center gap-2 md:gap-3 px-3 sm:px-4 ${
+                    compactMode ? 'py-1.5' : 'py-3'
+                  } transition [content-visibility:auto] ${
+                    compactMode ? '[contain-intrinsic-size:54px]' : '[contain-intrinsic-size:78px]'
+                  } ${activeRowId === sig.id ? 'ring-1 ring-inset ring-sky-400/70' : ''} ${
                     isExpected
                       ? 'bg-sky-500/15 border-l-4 border-sky-400'
                       : 'hover:bg-slate-800/40'
                   }`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => selectExpectedDi(isExpected ? null : sig.id)}
-                    title={
-                      isExpected
-                        ? 'Dejar de esperar esta señal (volver a modo libre)'
-                        : 'Marcar como señal esperada en Signal Hunter'
-                    }
-                    className="flex w-full md:flex-1 md:min-w-[180px] items-start md:items-center gap-3 text-left cursor-pointer"
-                  >
+                  <div className="flex w-full md:flex-1 md:min-w-[180px] items-start gap-2">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(sig.id)}
+                      onChange={() => toggleRowSelection(sig.id)}
+                      onClick={(event) => event.stopPropagation()}
+                      aria-label={`Seleccionar ${sig.tag}`}
+                      className="mt-1 h-4 w-4 shrink-0 rounded border-slate-600 bg-slate-950 accent-sky-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => selectExpectedDi(isExpected ? null : sig.id)}
+                      title={
+                        isExpected
+                          ? 'Dejar de esperar esta señal (volver a modo libre)'
+                          : 'Marcar como señal esperada en Signal Hunter'
+                      }
+                      className="flex flex-1 min-w-0 items-start md:items-center gap-3 text-left cursor-pointer"
+                    >
                     <div
                       title={`Estado físico ${sig.address}: ${live ? 'ON' : 'OFF'}`}
                       className={`h-4 w-4 shrink-0 rounded-full border ${
@@ -1227,7 +1625,8 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                           ))}
                       </div>
                     </div>
-                  </button>
+                    </button>
+                  </div>
                   <button
                     type="button"
                     onClick={() => selectExpectedDi(isExpected ? null : sig.id)}
