@@ -380,7 +380,7 @@ export function HelpPage() {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [barrierHeight, setBarrierHeight] = useState(200);
   const [barrierRef, setBarrierRef] = useState<BarrierRef>('floor');
-  const [mutingHeight, setMutingHeight] = useState(300);
+  const [mutingHeight, setMutingHeight] = useState(225);
   const [loaded, setLoaded] = useState(true);
   const [mirrorMode, setMirrorMode] = useState<MirrorMode>('diagonal');
 
@@ -448,7 +448,9 @@ export function HelpPage() {
       const referenceZ = barrierRef === 'rollers' ? CONVEYOR_TOP : 0;
       const beamZ = referenceZ + mutingHeight;
       const blocked = mutingHeight > 0 && mutingHeight <= (loaded ? 450 : 150);
-      const beamColor = blocked ? '#fb7185' : '#34d399';
+      // Zona válida: 50-100 mm por encima de la parte superior del pallet (150 mm sobre la referencia).
+      const mutingInRange = mutingHeight >= 200 && mutingHeight <= 250;
+      const beamColor = mutingInRange && !blocked ? '#34d399' : '#fb7185';
       // La barrera y las fotocélulas comparten la misma referencia que el ejemplo de barreras.
       drawPhotoBarrier(ctx, project, barrierX, referenceZ + 200, {
         referenceZ,
@@ -523,8 +525,9 @@ export function HelpPage() {
 
   const barrierLow = barrierHeight < BARRIER_MIN_GAP;
   const barrierOk = !barrierLow && barrierHeight <= BARRIER_MAX_GAP;
-  const mutingLow = mutingHeight <= 150;
-  const mutingHigh = mutingHeight > 450;
+  const mutingBelowPallet = mutingHeight <= 150;
+  const mutingLow = mutingHeight < 200;
+  const mutingHigh = mutingHeight > 250;
   const mutingOk = !mutingLow && !mutingHigh;
   const mirrorOk = mirrorMode === 'diagonal';
 
@@ -716,13 +719,22 @@ export function HelpPage() {
                   onChange={(e) => setMutingHeight(Number(e.target.value))}
                   className="w-full accent-amber-400"
                 />
+                <div className="flex items-center justify-between gap-2 text-[10px]">
+                  <span className="text-slate-500">Sobre la parte superior del pallet</span>
+                  <span className={`font-bold ${mutingOk ? 'text-emerald-300' : 'text-rose-300'}`}>
+                    {mutingHeight <= 150 ? 'Por debajo del pallet' : `${mutingHeight - 150} mm`}
+                  </span>
+                </div>
+                <div className="text-[10px] leading-snug text-slate-500">
+                  Correcto: <b className="text-slate-300">50–100 mm</b> por encima del pallet.
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Pallet</span>
                   <div className="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5">
                     <button type="button" onClick={() => setLoaded(false)} className={`min-h-[30px] rounded-md px-2.5 text-[10px] font-bold ${!loaded ? 'bg-sky-500 text-slate-950' : 'text-slate-300'}`}>Vacío</button>
                     <button type="button" onClick={() => setLoaded(true)} className={`min-h-[30px] rounded-md px-2.5 text-[10px] font-bold ${loaded ? 'bg-amber-500 text-slate-950' : 'text-slate-300'}`}>Con carga</button>
                   </div>
-                  <button type="button" onClick={() => setMutingHeight(300)} className="min-h-[30px] rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20">Altura correcta</button>
+                  <button type="button" onClick={() => setMutingHeight(225)} className="min-h-[30px] rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20">Altura correcta</button>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Referencia</span>
@@ -735,16 +747,18 @@ export function HelpPage() {
               <div className={`rounded-xl border p-3 text-xs ${mutingOk ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-rose-500/40 bg-rose-500/10 text-rose-200'}`}>
                 <div className="flex items-center gap-2 font-extrabold">
                   {mutingOk ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-                  {mutingLow ? 'Demasiado baja' : mutingHigh ? 'Demasiado alta' : 'Altura correcta'}
+                  {mutingBelowPallet ? 'Por debajo del pallet' : mutingLow ? 'Demasiado cerca del pallet' : mutingHigh ? 'Demasiado alta' : 'Altura correcta'}
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed opacity-90">
-                  {mutingLow
-                    ? 'El haz corta el pallet vacío: el muting se activa sin carga y la protección se anula.'
-                    : mutingHigh
-                      ? 'El haz pasa por encima de la carga: el muting no se activa cuando el pallet va cargado.'
-                      : loaded
-                        ? 'Con carga, el haz queda cortado y el muting se activa.'
-                        : 'Con el pallet vacío, el haz queda libre: el muting no se activa.'}
+                  {mutingBelowPallet
+                    ? 'El haz queda por debajo de la parte superior del pallet (150 mm): el pallet vacío lo corta y el muting se activa sin carga.'
+                    : mutingLow
+                      ? 'El haz queda a menos de 50 mm sobre la parte superior del pallet; debe estar entre 50 y 100 mm por encima.'
+                      : mutingHigh
+                        ? 'El haz queda a más de 100 mm sobre la parte superior del pallet; puede no detectar correctamente la carga.'
+                        : loaded
+                          ? 'Con carga, el haz queda cortado y el muting se activa.'
+                          : 'Con el pallet vacío, el haz queda libre: el muting no se activa.'}
                 </p>
               </div>
               <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] leading-relaxed text-slate-300">

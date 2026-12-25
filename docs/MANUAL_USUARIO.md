@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.15
+> **Versión de referencia:** 0.8.16
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -518,11 +518,11 @@ Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barr
 - Elige **Vacío** o **Con carga** y mueve la altura de las fotocélulas. El pallet se dibuja a escala con largueros, tacos y tablas superiores, ajustado al ancho del conveyor y con **150 mm de altura**.
 - La escena usa la **misma referencia que Barreras**: con **Suelo** se oculta el conveyor y el pallet queda apoyado en el suelo; con **Rodillos** se muestra el conveyor y el pallet sobre los rodillos. La altura de las fotocélulas se mide desde esa misma referencia.
 - La escena muestra la **barrera fotoeléctrica emisor/receptor** que se va a mutear, con dos fotocélulas de muting, espejos en el poste opuesto y **haces cruzados**.
-- **Montaje:** las dos fotocélulas van una a cada lado del conveyor, a unos **200 mm antes de la barrera**; los espejos van en el poste opuesto de la barrera y los haces se cruzan unos **100 mm antes** del eje de la barrera. La escena muestra una **cota vertical dinámica desde el suelo hasta el haz** y una cota horizontal de 200 mm hasta la barrera.
-- **Altura:** las fotocélulas deben quedar **justo por encima del pallet vacío**, de modo que:
-  - el pallet vacío pase sin cortar el haz (el muting no se activa);
-  - un pallet con carga sí corte el haz (el muting se activa).
-- Si están demasiado bajas, el pallet vacío activa el muting indebidamente; si están demasiado altas, la carga no lo activa.
+- **Montaje:** las dos fotocélulas van una a cada lado del conveyor, a unos **200 mm antes de la barrera**; los espejos van en el poste opuesto de la barrera y los haces se cruzan unos **100 mm antes** del eje de la barrera. La escena muestra una **cota vertical dinámica desde la referencia (suelo o rodillos) hasta el haz** y una cota horizontal de 200 mm hasta la barrera.
+- **Altura:** la zona correcta es **50–100 mm por encima de la parte superior del pallet**. Con un pallet de 150 mm, el haz debe quedar entre **200 y 250 mm sobre la referencia**.
+- Si el haz queda **por debajo de la altura del pallet (150 mm)**, es incorrecto: el pallet vacío lo corta y el muting se activa sin carga.
+- Si queda entre la parte superior del pallet y **50 mm por encima**, es incorrecto por demasiado cerca.
+- Si queda a **más de 100 mm por encima** de la parte superior del pallet, es incorrecto por demasiado alto: puede no detectar la carga.
 
 ### 16.3. Fotocélula con espejo
 
