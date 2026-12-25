@@ -22,9 +22,10 @@ const PALLET_Y1 = 1200;
 const PALLET_TOP = CONVEYOR_TOP + 150;
 const LOAD_TOP = 600;
 const BARRIER_X = 2300;
-const MUTING_SENSOR_X = 2100;
+// Muting secuencial: dos haces en cotas distintas, el 1 aguas arriba del 2.
+const MUTING_BEAM_1_X = 1900;
+const MUTING_BEAM_2_X = 2100;
 const MIRROR_X = 1300;
-const MIRROR_CLEARANCE = 50;
 const PHOTO_Y_NEAR = 300;
 const PHOTO_Y_FAR = 1300;
 const BARRIER_MIN_GAP = 165;
@@ -37,7 +38,7 @@ type SimState = 'idle' | 'running' | 'paused';
 
 const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
   { id: 'barriers', label: 'Barreras y resguardos', subtitle: 'Hueco válido: 165–200 mm' },
-  { id: 'muting', label: 'Fotocélulas de muting', subtitle: 'Haces cruzados + espejos · detectar la carga' },
+  { id: 'muting', label: 'Fotocélulas de muting', subtitle: 'Secuencia 1 → 2 → barrera · espejos' },
   { id: 'mirror', label: 'Fotocélula con espejo', subtitle: 'Montaje en diagonal para pallets' },
 ];
 
@@ -553,20 +554,23 @@ export function HelpPage() {
 
     if (topic === 'muting') {
       const barrierX = BARRIER_X;
-      const sensorX = MUTING_SENSOR_X;
-      const mirrorX = barrierX - MIRROR_CLEARANCE;
+      const beam1X = MUTING_BEAM_1_X;
+      const beam2X = MUTING_BEAM_2_X;
       const referenceZ = barrierRef === 'rollers' ? CONVEYOR_TOP : 0;
       const beamZ = referenceZ + mutingHeight;
       // Zona válida: 50-100 mm por encima de la parte superior del pallet (150 mm sobre la referencia).
       const mutingInRange = mutingHeight >= 200 && mutingHeight <= 250;
-      // La carga entra en la zona de muting antes de llegar a la barrera.
-      const loadDetected =
-        loaded &&
-        simPos + 1100 > sensorX &&
-        simPos + 100 < barrierX;
-      const mutingActive = mutingInRange && loadDetected;
-      const blocked = !mutingInRange || loadDetected;
-      const beamColor = blocked ? '#fb7185' : '#34d399';
+      const loadX0 = simPos + 100;
+      const loadX1 = simPos + 1100;
+      const beam1Cut = loaded && loadX1 > beam1X && loadX0 < beam1X;
+      const beam2Cut = loaded && loadX1 > beam2X && loadX0 < beam2X;
+      // Secuencia: 1.ª fotocélula, 2.ª fotocélula y, mientras ambas siguen cortadas, la barrera.
+      // La baliza se mantiene hasta que el pallet termina de cruzar la barrera.
+      const mutingActive = mutingInRange && loaded && loadX1 > beam2X && loadX0 <= barrierX;
+      const beam1Blocked = !mutingInRange || beam1Cut;
+      const beam2Blocked = !mutingInRange || beam2Cut;
+      const beam1Color = beam1Blocked ? '#fb7185' : '#34d399';
+      const beam2Color = beam2Blocked ? '#fb7185' : '#34d399';
       const flash = simState === 'running' ? 0.5 + 0.5 * Math.sin(simTime * 10) : 1;
       // La barrera y las fotocélulas comparten la misma referencia que el ejemplo de barreras.
       drawPhotoBarrier(ctx, project, barrierX, referenceZ + 200, {
@@ -577,26 +581,17 @@ export function HelpPage() {
         mutingActive,
         flash,
       });
-      // Dos fotocélulas (una por lateral), 200 mm antes de la barrera.
-      drawSensor(ctx, project, sensorX, PHOTO_Y_NEAR, beamZ, '#38bdf8', 'Muting 1');
-      drawSensor(ctx, project, sensorX, PHOTO_Y_FAR, beamZ, '#38bdf8', 'Muting 2');
-      // Espejos 50 mm antes del eje de la barrera, en el lado opuesto.
-      drawSensor(ctx, project, mirrorX, PHOTO_Y_FAR, beamZ, '#a78bfa', 'Espejo 1');
-      drawSensor(ctx, project, mirrorX, PHOTO_Y_NEAR, beamZ, '#a78bfa', 'Espejo 2');
-      // Haces cruzados; el cruce queda en el punto medio entre fotocélula y espejo.
-      drawBeam(ctx, project, { x: sensorX, y: PHOTO_Y_NEAR, z: beamZ }, { x: mirrorX, y: PHOTO_Y_FAR, z: beamZ }, beamColor, blocked);
-      drawBeam(ctx, project, { x: sensorX, y: PHOTO_Y_FAR, z: beamZ }, { x: mirrorX, y: PHOTO_Y_NEAR, z: beamZ }, beamColor, blocked);
-      const crossX = (sensorX + mirrorX) / 2;
-      const crossBefore = barrierX - crossX;
-      const cross = project(crossX, (PHOTO_Y_NEAR + PHOTO_Y_FAR) / 2, beamZ);
-      ctx.beginPath();
-      ctx.arc(cross.x, cross.y, 5, 0, Math.PI * 2);
-      ctx.fillStyle = '#fbbf24';
-      ctx.fill();
-      drawCanvasLabel(ctx, cross.x + 14, cross.y - 28, 'Cruce de haces', '#fde68a', { size: 10, weight: 800 });
-      drawCanvasLabel(ctx, cross.x + 14, cross.y - 10, `≈${Math.round(crossBefore)} mm antes de la barrera`, '#cbd5e1', { size: 9 });
-      drawFloorMeasureX(ctx, project, sensorX, barrierX, 1450, 0, '≈200 mm', '#38bdf8');
-      drawFloorMeasureX(ctx, project, mirrorX, barrierX, 1515, 0, `${MIRROR_CLEARANCE} mm`, '#a78bfa');
+      // Muting 1 (aguas arriba) y su espejo en el lado opuesto.
+      drawSensor(ctx, project, beam1X, PHOTO_Y_NEAR, beamZ, '#38bdf8', 'Muting 1');
+      drawSensor(ctx, project, beam1X, PHOTO_Y_FAR, beamZ, '#a78bfa', 'Espejo 1');
+      // Muting 2 (más cerca de la barrera) y su espejo en el lado opuesto.
+      drawSensor(ctx, project, beam2X, PHOTO_Y_FAR, beamZ, '#38bdf8', 'Muting 2');
+      drawSensor(ctx, project, beam2X, PHOTO_Y_NEAR, beamZ, '#a78bfa', 'Espejo 2');
+      // Haces rectos y paralelos: el 1 se corta antes que el 2.
+      drawBeam(ctx, project, { x: beam1X, y: PHOTO_Y_NEAR, z: beamZ }, { x: beam1X, y: PHOTO_Y_FAR, z: beamZ }, beam1Color, beam1Blocked);
+      drawBeam(ctx, project, { x: beam2X, y: PHOTO_Y_FAR, z: beamZ }, { x: beam2X, y: PHOTO_Y_NEAR, z: beamZ }, beam2Color, beam2Blocked);
+      drawFloorMeasureX(ctx, project, beam2X, barrierX, 1450, 0, '≈200 mm', '#38bdf8');
+      drawFloorMeasureX(ctx, project, beam1X, beam2X, 1515, 0, '≈200 mm', '#38bdf8');
       // Acotación dinámica: altura del haz respecto a la misma referencia que la barrera.
       drawMeasure(ctx, project, 600, 1440, referenceZ, beamZ, `${mutingHeight} mm`, '#38bdf8');
       const heightBase = project(600, 1440, referenceZ);
@@ -657,12 +652,17 @@ export function HelpPage() {
   const currentTopic = TOPICS.find((t) => t.id === topic) ?? TOPICS[0];
   const canSimulate = topic === 'barriers' || topic === 'muting';
   const simProgress = Math.max(0, Math.min(100, Math.round(((simPos - SIM_START_X) / (SIM_END_X - SIM_START_X)) * 100)));
+  const simLoadX0 = simPos + 100;
+  const simLoadX1 = simPos + 1100;
+  const simBeam1Cut = loaded && simLoadX1 > MUTING_BEAM_1_X && simLoadX0 < MUTING_BEAM_1_X;
+  const simBeam2Cut = loaded && simLoadX1 > MUTING_BEAM_2_X && simLoadX0 < MUTING_BEAM_2_X;
+  const simBarrierCut = loaded && simLoadX1 > BARRIER_X && simLoadX0 < BARRIER_X;
   const simMutingActive =
     topic === 'muting' &&
     mutingOk &&
     loaded &&
-    simPos + 1100 > MUTING_SENSOR_X &&
-    simPos + 100 < BARRIER_X;
+    simLoadX1 > MUTING_BEAM_2_X &&
+    simLoadX0 <= BARRIER_X;
 
   const toggleSimulation = () => {
     if (simState === 'running') {
@@ -843,6 +843,24 @@ export function HelpPage() {
                   <span className="ml-auto font-mono-ind text-[10px] text-slate-500">{simProgress}%</span>
                 )}
               </div>
+              {topic === 'muting' && (
+                <>
+                  <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-extrabold">
+                    <span className={`rounded-md border px-1 py-1 ${mutingOk && simBeam1Cut ? 'border-sky-400/60 bg-sky-500/20 text-sky-200' : 'border-slate-800 bg-slate-950 text-slate-500'}`}>
+                      1. Muting 1
+                    </span>
+                    <span className={`rounded-md border px-1 py-1 ${mutingOk && simBeam2Cut ? 'border-sky-400/60 bg-sky-500/20 text-sky-200' : 'border-slate-800 bg-slate-950 text-slate-500'}`}>
+                      2. Muting 2
+                    </span>
+                    <span className={`rounded-md border px-1 py-1 ${mutingOk && simBarrierCut ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200' : 'border-slate-800 bg-slate-950 text-slate-500'}`}>
+                      3. Barrera
+                    </span>
+                  </div>
+                  <div className="text-[10px] leading-snug text-slate-500">
+                    Secuencia: 1.ª fotocélula → 2.ª fotocélula → barrera.
+                  </div>
+                </>
+              )}
               {simMutingActive && (
                 <div className="flex items-center gap-1.5 rounded-lg border border-white/30 bg-white/10 px-2 py-1 text-[10px] font-extrabold text-white">
                   <i className="h-2 w-2 animate-pulse rounded-full bg-white shadow-[0_0_12px_3px_rgba(255,255,255,0.9)]" />
@@ -973,7 +991,7 @@ export function HelpPage() {
               </div>
               <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] leading-relaxed text-slate-300">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-sky-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Montaje</div>
-                Barrera fotoeléctrica (emisor/receptor) entre los postes. La altura de las fotocélulas se mide desde la <b className="text-slate-100">misma referencia</b> que la barrera: <b className="text-slate-100">Suelo</b> (sin conveyor) o <b className="text-slate-100">Rodillos</b> (con conveyor). Dos fotocélulas a unos <b className="text-slate-100">200 mm antes de la barrera</b>, con espejos <b className="text-slate-100">50 mm antes de la barrera</b> en el lado opuesto; con esa geometría los haces cruzados se cruzan a unos <b className="text-slate-100">125 mm antes</b> del eje de la barrera.
+                Barrera fotoeléctrica (emisor/receptor) entre los postes. La altura de las fotocélulas se mide desde la <b className="text-slate-100">misma referencia</b> que la barrera: <b className="text-slate-100">Suelo</b> (sin conveyor) o <b className="text-slate-100">Rodillos</b> (con conveyor). Dos fotocélulas <b className="text-slate-100">escalonadas</b>: Muting 1 a 400 mm y Muting 2 a 200 mm antes de la barrera, cada una con su espejo en el lado opuesto a la misma cota. La secuencia debe ser <b className="text-slate-100">Muting 1 → Muting 2 → barrera</b>, sin dejar de cortar las anteriores; la baliza blanca del emisor se enciende al completarse.
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cómo comprobarlo</div>

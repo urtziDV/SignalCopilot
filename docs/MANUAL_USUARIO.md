@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.21
+> **Versión de referencia:** 0.8.22
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -519,14 +519,16 @@ Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barr
 - Elige **Vacío** o **Con carga** y mueve la altura de las fotocélulas. Los pallets se dibujan a escala **EU 1200 × 800 × 150 mm** (largo × ancho × alto), con largueros, tacos y tablas superiores. El conveyor (2200 × 1000 mm), el suelo, las barreras, los sensores y el resto de elementos se han escalado en consecuencia.
 - La carga es un **paletizado de cajas**: 24 cajas de cartón (4 × 3 por capa, 2 capas), con cinta en la capa superior. El conjunto mide 1000 × 600 × 300 mm sobre el pallet.
 - La escena usa la **misma referencia que Barreras**: con **Suelo** se oculta el conveyor y el pallet queda apoyado en el suelo; con **Rodillos** se muestra el conveyor y el pallet sobre los rodillos. La altura de las fotocélulas se mide desde esa misma referencia.
-- La escena muestra la **barrera fotoeléctrica emisor/receptor** que se va a mutear, con dos fotocélulas de muting, espejos **50 mm antes de la barrera** y **haces cruzados**.
-- **Montaje:** las dos fotocélulas van una a cada lado del conveyor, a unos **200 mm antes de la barrera**; los espejos van en el lado opuesto, **al menos 50 mm antes de la barrera**. Con esa geometría los haces se cruzan a unos **125 mm antes** del eje de la barrera. La escena muestra una **cota vertical dinámica desde la referencia (suelo o rodillos) hasta el haz**, una cota horizontal de 200 mm hasta la barrera y una cota de 50 mm del espejo a la barrera.
+- La escena muestra la **barrera fotoeléctrica emisor/receptor** que se va a mutear, con dos fotocélulas de muting **escalonadas** y sus espejos.
+- **Montaje:** las dos fotocélulas van en cotas distintas: **Muting 1 a 400 mm** y **Muting 2 a 200 mm** antes de la barrera, una en cada lateral del conveyor. Cada una tiene su espejo en el lado opuesto, a la misma cota. Los espejos quedan a **400 y 200 mm** de la barrera, cumpliendo el mínimo de **50 mm**.
+- **Secuencia:** primero se corta **Muting 1**; después **Muting 2** sin dejar de cortar Muting 1; finalmente la **barrera** mientras siguen cortadas las dos fotocélulas. La escena muestra una cota vertical dinámica desde la referencia hasta el haz y dos cotas horizontales de 200 mm (separación entre fotocélulas y de Muting 2 a la barrera).
+- La baliza blanca del emisor se enciende cuando se completa la secuencia y permanece mientras el pallet termina de cruzar la barrera.
 - **Altura:** la zona correcta es **50–100 mm por encima de la parte superior del pallet**. Con un pallet de 150 mm, el haz debe quedar entre **200 y 250 mm sobre la referencia**.
 - Si el haz queda **por debajo de la altura del pallet (150 mm)**, es incorrecto: el pallet vacío lo corta y el muting se activa sin carga.
 - Si queda entre la parte superior del pallet y **50 mm por encima**, es incorrecto por demasiado cerca.
 - Si queda a **más de 100 mm por encima** de la parte superior del pallet, es incorrecto por demasiado alto: puede no detectar la carga.
 - **Simulación:** con **Iniciar** se ve el pallet cargado o vacío pasando bajo la barrera; se puede **Pausar**, **Reanudar** o **Detener**. La altura, la referencia y el estado de carga se pueden cambiar en marcha.
-- **Baliza de muting:** si la barrera y las fotocélulas están correctamente posicionadas, al detectar la carga antes de que corte la barrera aparece una **baliza blanca parpadeante sobre el emisor** con el rótulo `MUTING`, y el panel muestra `MUTING ACTIVO`. Con el pallet vacío o con una altura incorrecta no se activa.
+- **Baliza de muting:** si la barrera y las fotocélulas están correctamente posicionadas y se completa la secuencia `Muting 1 → Muting 2 → barrera`, aparece una **baliza blanca parpadeante sobre el emisor** con el rótulo `MUTING`, y el panel muestra `MUTING ACTIVO`. La baliza permanece hasta que el pallet termina de cruzar la barrera. Con el pallet vacío o con una altura incorrecta no se activa.
 
 ### 16.3. Fotocélula con espejo
 
