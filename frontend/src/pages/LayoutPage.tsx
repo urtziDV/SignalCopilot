@@ -146,6 +146,7 @@ export function LayoutPage() {
   const [onlyPositioned, setOnlyPositioned] = useState(false);
   const [pageValue, setPageValue] = useState('');
   const [view, setView] = useState<View>(DEFAULT_VIEW);
+  const [cameraFocus, setCameraFocus] = useState<{ x: number; y: number } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -158,6 +159,8 @@ export function LayoutPage() {
   const lastTapRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const viewRef = useRef(view);
   viewRef.current = view;
+  const cameraFocusRef = useRef(cameraFocus);
+  cameraFocusRef.current = cameraFocus;
   const sizeRef = useRef(size);
   sizeRef.current = size;
 
@@ -186,6 +189,7 @@ export function LayoutPage() {
     setQuery('');
     setEditMode(false);
     setView(DEFAULT_VIEW);
+    setCameraFocus(null);
     setPageValue('');
   }, [load]);
 
@@ -251,6 +255,14 @@ export function LayoutPage() {
             </span>
           )}
         </div>
+
+        <button
+          type="button"
+          onClick={() => focusNode(node)}
+          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 text-[11px] font-extrabold text-sky-300 hover:bg-sky-500/20"
+        >
+          <Crosshair className="h-3.5 w-3.5" /> Enfocar cámara
+        </button>
 
         <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs">
           {node.kind === 'signal' && (
@@ -425,9 +437,9 @@ export function LayoutPage() {
     let scale = Math.min((size.w * 0.82) / 1000, (size.h * 0.84) / Math.max(maxVertical, 1)) * zoom;
     const cx = size.w / 2;
     const cy = size.h * 0.48;
-    // El giro y el zoom se hacen sobre el centro del plano, no sobre la esquina (0, 0).
-    const pivotX = 500;
-    const pivotY = 500;
+    // El giro y el zoom se hacen sobre el centro del plano, o sobre el elemento enfocado.
+    const pivotX = cameraFocus?.x ?? 500;
+    const pivotY = cameraFocus?.y ?? 500;
     const project = (x: number, y: number, z: number) => {
       const dx = x - pivotX;
       const dy = y - pivotY;
@@ -507,6 +519,7 @@ export function LayoutPage() {
     }).sort((a, b) => a.depth - b.depth);
 
     const hits: HitPoint[] = [];
+    const labelRects: Array<{ left: number; top: number; right: number; bottom: number }> = [];
     for (const item of items) {
       const { node, base, top, color } = item;
       const selected = selectedKey === node.node_key;
@@ -616,8 +629,31 @@ export function LayoutPage() {
         const text = nodeLabel(node);
         ctx.font = '700 11px Inter, system-ui, sans-serif';
         const width = ctx.measureText(text).width;
-        const lx = top.x + 11;
-        const ly = top.y - 12;
+        const baseLx = top.x + 11;
+        const baseLy = top.y - 12;
+        const candidates: Array<[number, number]> = [
+          [baseLx, baseLy],
+          [baseLx, baseLy + 24],
+          [baseLx, baseLy - 24],
+          [baseLx, baseLy + 48],
+          [baseLx, baseLy - 48],
+        ];
+        let lx = baseLx;
+        let ly = baseLy;
+        let placed = false;
+        for (const [cx, cy] of candidates) {
+          const candidate = { left: cx - 2, top: cy - 14, right: cx + width + 14, bottom: cy + 8 };
+          if (!labelRects.some((r) => candidate.left < r.right && candidate.right > r.left && candidate.top < r.bottom && candidate.bottom > r.top)) {
+            lx = cx;
+            ly = cy;
+            labelRects.push(candidate);
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) {
+          labelRects.push({ left: lx - 2, top: ly - 14, right: lx + width + 14, bottom: ly + 8 });
+        }
         ctx.fillStyle = 'rgba(2,6,23,0.88)';
         ctx.strokeStyle = selected ? 'rgba(248,250,252,0.55)' : `${color}66`;
         ctx.lineWidth = 1;
@@ -645,7 +681,7 @@ export function LayoutPage() {
       ctx.textAlign = 'center';
       ctx.fillText('Sin elementos para los filtros actuales', size.w / 2, size.h / 2);
     }
-  }, [visibleNodes, selectedKey, hoverKey, labels, readings, size, view]);
+  }, [visibleNodes, selectedKey, hoverKey, labels, readings, size, view, cameraFocus]);
 
   const pointerPos = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -676,9 +712,10 @@ export function LayoutPage() {
     const scale = Math.min((w * 0.82) / 1000, (h * 0.84) / Math.max(maxVertical, 1)) * zoom;
     const x1 = (sx - w / 2) / scale;
     const y1 = (sy - h * 0.48) / (scale * sinP);
+    const focus = cameraFocusRef.current;
     return {
-      x: Math.max(0, Math.min(1000, x1 * cosY + y1 * sinY + 500)),
-      y: Math.max(0, Math.min(1000, -x1 * sinY + y1 * cosY + 500)),
+      x: Math.max(0, Math.min(1000, x1 * cosY + y1 * sinY + (focus?.x ?? 500))),
+      y: Math.max(0, Math.min(1000, -x1 * sinY + y1 * cosY + (focus?.y ?? 500))),
     };
   };
 
@@ -780,7 +817,7 @@ export function LayoutPage() {
         if (!tap.onNode && Math.hypot(pos.x - tap.x, pos.y - tap.y) <= 8) {
           const lastTap = lastTapRef.current;
           if (lastTap && now - lastTap.time < 350 && Math.hypot(pos.x - lastTap.x, pos.y - lastTap.y) < 30) {
-            setView(DEFAULT_VIEW);
+            resetCamera();
             lastTapRef.current = null;
           } else {
             lastTapRef.current = { x: pos.x, y: pos.y, time: now };
@@ -841,6 +878,16 @@ export function LayoutPage() {
     } catch (e) {
       showToast(`Error reiniciando layout: ${(e as Error).message}`, 'error');
     }
+  };
+
+  const focusNode = (node: LayoutNode) => {
+    setCameraFocus({ x: node.x, y: node.y });
+    setView((prev) => ({ ...prev, zoom: Math.max(prev.zoom, 1.25) }));
+  };
+
+  const resetCamera = () => {
+    setCameraFocus(null);
+    setView(DEFAULT_VIEW);
   };
 
   if (!activeProjectId) {
@@ -983,7 +1030,7 @@ export function LayoutPage() {
                 const rect = event.currentTarget.getBoundingClientRect();
                 const x = event.clientX - rect.left;
                 const y = event.clientY - rect.top;
-                if (!findHit(x, y)) setView(DEFAULT_VIEW);
+                if (!findHit(x, y)) resetCamera();
               }}
               onPointerLeave={() => { if (!dragRef.current) setHoverKey(null); }}
               onWheel={(e) => {
@@ -1028,14 +1075,17 @@ export function LayoutPage() {
             onZoomOut={() => setView((v) => ({ ...v, zoom: Math.max(0.45, v.zoom / 1.15) }))}
             onRotateLeft={() => setView((v) => ({ ...v, yaw: v.yaw - 0.25 }))}
             onRotateRight={() => setView((v) => ({ ...v, yaw: v.yaw + 0.25 }))}
-            onReset={() => setView(DEFAULT_VIEW)}
+            onReset={resetCamera}
             presets={VIEW_PRESETS.map((preset) => ({
               label: preset.label,
               active:
                 Math.abs(view.yaw - preset.view.yaw) < 0.01 &&
                 Math.abs(view.pitch - preset.view.pitch) < 0.01 &&
                 Math.abs(view.zoom - preset.view.zoom) < 0.01,
-              onClick: () => setView(preset.view),
+              onClick: () => {
+                setCameraFocus(null);
+                setView(preset.view);
+              },
             }))}
           />
         </div>

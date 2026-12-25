@@ -51,6 +51,14 @@ const VIEW_PRESETS: Array<{ label: string; view: View }> = [
 ];
 type SimState = 'idle' | 'running' | 'paused';
 type HelpLayer = 'conveyor' | 'pallet' | 'load' | 'sensors' | 'measures';
+type CanvasLabelBox = { left: number; top: number; right: number; bottom: number };
+let canvasLabelBoxes: CanvasLabelBox[] = [];
+function beginCanvasLabelFrame() {
+  canvasLabelBoxes = [];
+}
+function overlapsLabelBox(a: CanvasLabelBox, b: CanvasLabelBox): boolean {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
 const LAYER_OPTIONS: Array<{ id: HelpLayer; label: string }> = [
   { id: 'conveyor', label: 'Conveyor' },
   { id: 'pallet', label: 'Pallet' },
@@ -110,20 +118,45 @@ function drawCanvasLabel(
   const size = options.size ?? 10;
   const weight = options.weight ?? 700;
   const align = options.align ?? 'left';
+  const padX = 5;
+  const padY = 3;
   ctx.save();
   ctx.font = `${weight} ${size}px Inter, system-ui, sans-serif`;
   const width = ctx.measureText(text).width;
+  // Evita solapes desplazando ligeramente la etiqueta; si no hay hueco, la dibuja en su sitio.
+  const offsets = [0, -16, 16, -32, 32, -48, 48];
+  let drawY = y;
   const left = align === 'center' ? x - width / 2 : align === 'right' ? x - width : x;
-  const padX = 5;
-  const padY = 3;
+  const originalBox: CanvasLabelBox = {
+    left: left - padX,
+    top: y - size / 2 - padY,
+    right: left + width + padX,
+    bottom: y + size / 2 + padY,
+  };
+  let box = originalBox;
+  for (const offset of offsets) {
+    const candidateY = y + offset;
+    const candidate: CanvasLabelBox = {
+      left: left - padX,
+      top: candidateY - size / 2 - padY,
+      right: left + width + padX,
+      bottom: candidateY + size / 2 + padY,
+    };
+    if (!canvasLabelBoxes.some((placed) => overlapsLabelBox(placed, candidate))) {
+      drawY = candidateY;
+      box = candidate;
+      break;
+    }
+  }
+  canvasLabelBoxes.push(box);
   ctx.fillStyle = options.background ?? 'rgba(2,6,23,0.82)';
   ctx.beginPath();
-  ctx.roundRect(left - padX, y - size / 2 - padY, width + padX * 2, size + padY * 2, 4);
+  ctx.roundRect(left - padX, drawY - size / 2 - padY, width + padX * 2, size + padY * 2, 4);
   ctx.fill();
   ctx.fillStyle = color;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, left, y);
+  ctx.fillText(text, left, drawY);
   ctx.restore();
 }
 
@@ -682,6 +715,7 @@ export function HelpPage() {
     ctx.clearRect(0, 0, size.w, size.h);
 
     const project = projectFactory(size.w, size.h, view);
+    beginCanvasLabelFrame();
     drawFloor(ctx, project, size.w, size.h);
     const usesReference = topic === 'barriers' || topic === 'muting';
     const floorReference = usesReference && barrierRef === 'floor';

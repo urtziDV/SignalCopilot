@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.27
+> **Versión de referencia:** 0.8.28
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -481,6 +481,7 @@ La detección es orientativa: se basa en que el PDF tenga capa de texto y en que
 ### 15.2. Interacción
 
 - **Clic en un punto:** abre su ficha (tipo, zona, dirección, referencia PLC, estado y valor en vivo).
+- **Enfocar cámara:** en la ficha del elemento seleccionado, centra el pivote de giro/zoom en ese punto. **Centrar** en la barra de cámara vuelve a la vista general. Las etiquetas se recolocan automáticamente para evitar solapes.
 - **Abrir en I/O Check:** salta a la prueba de esa señal; si es DI, la deja como señal esperada.
 - **Pulso 1 s:** fuerza un pulso en salidas digitales no Safety.
 - **Simular ON/OFF:** en entradas digitales cuando el proyecto está en modo simulador.
@@ -492,7 +493,7 @@ La detección es orientativa: se basa en que el PDF tenga capa de texto y en que
 - Activa **Editar posiciones** y arrastra los puntos en el plano.
 - Pulsa **Guardar posiciones** para guardarlas en el proyecto. **Reiniciar layout** elimina las posiciones guardadas y vuelve a la distribución automática.
 - **Solo posicionados** muestra únicamente los elementos colocados desde el esquema; desactívalo para ver también los que están en distribución automática.
-- **Etiquetas** muestra/oculta los nombres, y **Centrar vista** devuelve la cámara isométrica a su posición inicial.
+- **Etiquetas** muestra/oculta los nombres, y **Centrar** en la barra de cámara devuelve la vista isométrica a su posición inicial (también limpia el enfoque).
 - Arrastra el fondo para girar la cámara, usa la rueda para acercar/alejar o los botones de zoom y giro.
 
 > Las posiciones manuales se guardan en `layout_positions` dentro de la base de datos del proyecto.
@@ -514,7 +515,7 @@ Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barr
 - **Regla práctica:** el hueco inferior de la barrera fotoeléctrica debe quedar entre **165 y 200 mm** desde el suelo o desde los rodillos. Por debajo de 165 mm, el pallet vacío (130–165 mm) puede cortar o golpear la barrera; por encima de 200 mm queda un acceso inseguro.
 - Prueba los botones `150`, `200` y `300 mm` para ver la diferencia.
 
-La vista de Ayuda 3D dispone de **Capas** para mostrar u ocultar **Conveyor**, **Pallet**, **Carga**, **Sensores** y **Cotas**. Ocultar una capa solo afecta a la visualización; la simulación y la máquina de estados siguen funcionando. Los rodillos muestran marcas en movimiento sincronizadas con la simulación y los pallets y el conveyor tienen sombras suaves para mejorar la lectura de profundidad.
+La vista de Ayuda 3D dispone de **Capas** para mostrar u ocultar **Conveyor**, **Pallet**, **Carga**, **Sensores** y **Cotas**. Ocultar una capa solo afecta a la visualización; la simulación y la máquina de estados siguen funcionando. Los rodillos muestran marcas en movimiento sincronizadas con la simulación y los pallets y el conveyor tienen sombras suaves para mejorar la lectura de profundidad. Las etiquetas de la escena se recolocan automáticamente para evitar solapes.
 
 ### 16.2. Fotocélulas de muting
 
