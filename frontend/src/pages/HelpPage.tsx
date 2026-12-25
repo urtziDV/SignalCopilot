@@ -24,6 +24,7 @@ const LOAD_TOP = 600;
 const BARRIER_X = 2300;
 const MUTING_SENSOR_X = 2100;
 const MIRROR_X = 1300;
+const MIRROR_CLEARANCE = 50;
 const PHOTO_Y_NEAR = 300;
 const PHOTO_Y_FAR = 1300;
 const BARRIER_MIN_GAP = 165;
@@ -553,6 +554,7 @@ export function HelpPage() {
     if (topic === 'muting') {
       const barrierX = BARRIER_X;
       const sensorX = MUTING_SENSOR_X;
+      const mirrorX = barrierX - MIRROR_CLEARANCE;
       const referenceZ = barrierRef === 'rollers' ? CONVEYOR_TOP : 0;
       const beamZ = referenceZ + mutingHeight;
       // Zona válida: 50-100 mm por encima de la parte superior del pallet (150 mm sobre la referencia).
@@ -578,20 +580,23 @@ export function HelpPage() {
       // Dos fotocélulas (una por lateral), 200 mm antes de la barrera.
       drawSensor(ctx, project, sensorX, PHOTO_Y_NEAR, beamZ, '#38bdf8', 'Muting 1');
       drawSensor(ctx, project, sensorX, PHOTO_Y_FAR, beamZ, '#38bdf8', 'Muting 2');
-      // Espejos en el poste opuesto de la barrera.
-      drawSensor(ctx, project, barrierX, PHOTO_Y_FAR, beamZ, '#a78bfa', 'Espejo 1');
-      drawSensor(ctx, project, barrierX, PHOTO_Y_NEAR, beamZ, '#a78bfa', 'Espejo 2');
-      // Haces cruzados en X; se cruzan 100 mm antes del eje de la barrera.
-      drawBeam(ctx, project, { x: sensorX, y: PHOTO_Y_NEAR, z: beamZ }, { x: barrierX, y: PHOTO_Y_FAR, z: beamZ }, beamColor, blocked);
-      drawBeam(ctx, project, { x: sensorX, y: PHOTO_Y_FAR, z: beamZ }, { x: barrierX, y: PHOTO_Y_NEAR, z: beamZ }, beamColor, blocked);
-      const cross = project((sensorX + barrierX) / 2, (PHOTO_Y_NEAR + PHOTO_Y_FAR) / 2, beamZ);
+      // Espejos 50 mm antes del eje de la barrera, en el lado opuesto.
+      drawSensor(ctx, project, mirrorX, PHOTO_Y_FAR, beamZ, '#a78bfa', 'Espejo 1');
+      drawSensor(ctx, project, mirrorX, PHOTO_Y_NEAR, beamZ, '#a78bfa', 'Espejo 2');
+      // Haces cruzados; el cruce queda en el punto medio entre fotocélula y espejo.
+      drawBeam(ctx, project, { x: sensorX, y: PHOTO_Y_NEAR, z: beamZ }, { x: mirrorX, y: PHOTO_Y_FAR, z: beamZ }, beamColor, blocked);
+      drawBeam(ctx, project, { x: sensorX, y: PHOTO_Y_FAR, z: beamZ }, { x: mirrorX, y: PHOTO_Y_NEAR, z: beamZ }, beamColor, blocked);
+      const crossX = (sensorX + mirrorX) / 2;
+      const crossBefore = barrierX - crossX;
+      const cross = project(crossX, (PHOTO_Y_NEAR + PHOTO_Y_FAR) / 2, beamZ);
       ctx.beginPath();
       ctx.arc(cross.x, cross.y, 5, 0, Math.PI * 2);
       ctx.fillStyle = '#fbbf24';
       ctx.fill();
       drawCanvasLabel(ctx, cross.x + 14, cross.y - 28, 'Cruce de haces', '#fde68a', { size: 10, weight: 800 });
-      drawCanvasLabel(ctx, cross.x + 14, cross.y - 10, '100 mm antes de la barrera', '#cbd5e1', { size: 9 });
+      drawCanvasLabel(ctx, cross.x + 14, cross.y - 10, `≈${Math.round(crossBefore)} mm antes de la barrera`, '#cbd5e1', { size: 9 });
       drawFloorMeasureX(ctx, project, sensorX, barrierX, 1450, 0, '≈200 mm', '#38bdf8');
+      drawFloorMeasureX(ctx, project, mirrorX, barrierX, 1515, 0, `${MIRROR_CLEARANCE} mm`, '#a78bfa');
       // Acotación dinámica: altura del haz respecto a la misma referencia que la barrera.
       drawMeasure(ctx, project, 600, 1440, referenceZ, beamZ, `${mutingHeight} mm`, '#38bdf8');
       const heightBase = project(600, 1440, referenceZ);
@@ -968,7 +973,7 @@ export function HelpPage() {
               </div>
               <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] leading-relaxed text-slate-300">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-sky-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Montaje</div>
-                Barrera fotoeléctrica (emisor/receptor) entre los postes. La altura de las fotocélulas se mide desde la <b className="text-slate-100">misma referencia</b> que la barrera: <b className="text-slate-100">Suelo</b> (sin conveyor) o <b className="text-slate-100">Rodillos</b> (con conveyor). Dos fotocélulas a unos <b className="text-slate-100">200 mm antes de la barrera</b>, con espejos en el poste opuesto y haces cruzados que se cruzan unos <b className="text-slate-100">100 mm antes</b> del eje de la barrera.
+                Barrera fotoeléctrica (emisor/receptor) entre los postes. La altura de las fotocélulas se mide desde la <b className="text-slate-100">misma referencia</b> que la barrera: <b className="text-slate-100">Suelo</b> (sin conveyor) o <b className="text-slate-100">Rodillos</b> (con conveyor). Dos fotocélulas a unos <b className="text-slate-100">200 mm antes de la barrera</b>, con espejos <b className="text-slate-100">50 mm antes de la barrera</b> en el lado opuesto; con esa geometría los haces cruzados se cruzan a unos <b className="text-slate-100">125 mm antes</b> del eje de la barrera.
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cómo comprobarlo</div>
