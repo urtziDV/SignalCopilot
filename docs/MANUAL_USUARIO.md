@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.17
+> **Versión de referencia:** 0.8.18
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -509,13 +509,13 @@ Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barr
 ### 16.1. Barreras y resguardos
 
 - Mueve la altura del hueco inferior con el deslizador y cambia la referencia entre **Suelo** y **Rodillos**. Con **Suelo**, el pallet se apoya en el suelo y se oculta el conveyor; con **Rodillos**, el pallet y el conveyor se muestran en su posición real.
-- La escena muestra una **barrera fotoeléctrica de emisor y receptor**: emisor en un lateral del conveyor y receptor en el opuesto, con los haces entre ambos. Debajo queda el hueco inferior, con una **cota dinámica** que se mueve con el deslizador; se pone en verde cuando el hueco está entre **165 y 200 mm** y en rojo si queda por debajo o por encima. La acotación indica el punto de referencia (suelo/rodillos) y el borde inferior de la barrera.
+- La escena muestra una **barrera fotoeléctrica de emisor y receptor**: emisor en un lateral del conveyor y receptor en el opuesto, con los haces entre ambos. Debajo queda el hueco inferior, con una **cota dinámica** que se mueve con el deslizador; se pone en verde cuando el hueco está entre **165 y 200 mm** y en rojo si queda por debajo o por encima. La acotación indica el punto de referencia (suelo/rodillos) y el borde inferior de la barrera. El pallet de la escena es EU 1200 × 800 × 150 mm y el resto de la instalación está a escala.
 - **Regla práctica:** el hueco inferior de la barrera fotoeléctrica debe quedar entre **165 y 200 mm** desde el suelo o desde los rodillos. Por debajo de 165 mm, el pallet vacío (130–165 mm) puede cortar o golpear la barrera; por encima de 200 mm queda un acceso inseguro.
 - Prueba los botones `150`, `200` y `300 mm` para ver la diferencia.
 
 ### 16.2. Fotocélulas de muting
 
-- Elige **Vacío** o **Con carga** y mueve la altura de las fotocélulas. El pallet se dibuja a escala con largueros, tacos y tablas superiores, ajustado al ancho del conveyor y con **150 mm de altura**.
+- Elige **Vacío** o **Con carga** y mueve la altura de las fotocélulas. Los pallets se dibujan a escala **EU 1200 × 800 × 150 mm** (largo × ancho × alto), con largueros, tacos y tablas superiores. El conveyor (2200 × 1000 mm), el suelo, las barreras, los sensores y el resto de elementos se han escalado en consecuencia.
 - La escena usa la **misma referencia que Barreras**: con **Suelo** se oculta el conveyor y el pallet queda apoyado en el suelo; con **Rodillos** se muestra el conveyor y el pallet sobre los rodillos. La altura de las fotocélulas se mide desde esa misma referencia.
 - La escena muestra la **barrera fotoeléctrica emisor/receptor** que se va a mutear, con dos fotocélulas de muting, espejos en el poste opuesto y **haces cruzados**.
 - **Montaje:** las dos fotocélulas van una a cada lado del conveyor, a unos **200 mm antes de la barrera**; los espejos van en el poste opuesto de la barrera y los haces se cruzan unos **100 mm antes** del eje de la barrera. La escena muestra una **cota vertical dinámica desde la referencia (suelo o rodillos) hasta el haz** y una cota horizontal de 200 mm hasta la barrera.

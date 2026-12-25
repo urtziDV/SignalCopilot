@@ -8,11 +8,24 @@ type MirrorMode = 'diagonal' | 'opposed';
 type View = { yaw: number; pitch: number; zoom: number };
 type Projector = (x: number, y: number, z: number) => { x: number; y: number; depth: number };
 
-const FLOOR_W = 1200;
-const FLOOR_H = 800;
+const FLOOR_W = 2800;
+const FLOOR_H = 1600;
+const CONVEYOR_X0 = 300;
+const CONVEYOR_X1 = 2500;
+const CONVEYOR_Y0 = 300;
+const CONVEYOR_Y1 = 1300;
 const CONVEYOR_TOP = 150;
+const PALLET_X0 = 800;
+const PALLET_X1 = 2000;
+const PALLET_Y0 = 400;
+const PALLET_Y1 = 1200;
 const PALLET_TOP = CONVEYOR_TOP + 150;
 const LOAD_TOP = 600;
+const BARRIER_X = 2300;
+const MUTING_SENSOR_X = 2100;
+const MIRROR_X = 1300;
+const PHOTO_Y_NEAR = 300;
+const PHOTO_Y_FAR = 1300;
 const BARRIER_MIN_GAP = 165;
 const BARRIER_MAX_GAP = 200;
 const DEFAULT_VIEW: View = { yaw: -0.65, pitch: 0.9, zoom: 0.95 };
@@ -29,7 +42,7 @@ function projectFactory(w: number, h: number, view: View): Projector {
   const sinP = Math.sin(view.pitch);
   const cosP = Math.cos(view.pitch);
   const scale =
-    Math.min((w * 0.84) / 1350, (h * 0.84) / (FLOOR_H * sinP + 900 * cosP)) * view.zoom;
+    Math.min((w * 0.84) / (FLOOR_W * 1.125), (h * 0.84) / (FLOOR_H * sinP + 900 * cosP)) * view.zoom;
   const cx = w / 2;
   const cy = h * 0.53;
   // El giro y el zoom se hacen sobre el centro del plano, no sobre la esquina (0, 0).
@@ -157,11 +170,13 @@ function drawFloor(ctx: CanvasRenderingContext2D, project: Projector, w: number,
 }
 
 function drawConveyor(ctx: CanvasRenderingContext2D, project: Projector) {
-  drawBox(ctx, project, 120, 220, 40, 960, 360, 80, '#334155', 0.96);
-  drawBox(ctx, project, 120, 230, 120, 960, 24, 42, '#475569', 0.95);
-  drawBox(ctx, project, 120, 546, 120, 960, 24, 42, '#475569', 0.95);
-  for (let x = 170; x <= 1010; x += 70) {
-    drawBox(ctx, project, x, 254, 132, 24, 292, 18, '#94a3b8', 0.92);
+  const length = CONVEYOR_X1 - CONVEYOR_X0;
+  const width = CONVEYOR_Y1 - CONVEYOR_Y0;
+  drawBox(ctx, project, CONVEYOR_X0, CONVEYOR_Y0, 40, length, width, 80, '#334155', 0.96);
+  drawBox(ctx, project, CONVEYOR_X0, CONVEYOR_Y0 + 10, 120, length, 24, 42, '#475569', 0.95);
+  drawBox(ctx, project, CONVEYOR_X0, CONVEYOR_Y1 - 34, 120, length, 24, 42, '#475569', 0.95);
+  for (let x = CONVEYOR_X0 + 50; x <= CONVEYOR_X1 - 50; x += 70) {
+    drawBox(ctx, project, x, CONVEYOR_Y0 + 34, 132, 24, width - 68, 18, '#94a3b8', 0.92);
   }
 }
 
@@ -186,8 +201,8 @@ function drawPhotoBarrier(
     showGap = true,
   } = options;
   const top = 900;
-  const yNear = 180;
-  const yFar = 620;
+  const yNear = PHOTO_Y_NEAR;
+  const yFar = PHOTO_Y_FAR;
   if (showGap && bottom > referenceZ + 1) {
     drawBox(ctx, project, x - 2, yNear - 4, referenceZ, 4, yFar - yNear + 8, bottom - referenceZ, color, 0.05);
   }
@@ -201,7 +216,7 @@ function drawPhotoBarrier(
   if (bottom < top) {
     drawBox(ctx, project, x - 2, yNear + 22, bottom, 4, yFar - yNear - 44, top - bottom, color, 0.05);
   }
-  const title = project(x, 400, 922);
+  const title = project(x, (yNear + yFar) / 2, 922);
   drawCanvasLabel(ctx, title.x, title.y, label, color, { align: 'center', size: 10, weight: 800 });
   if (showTerminals) {
     const emitter = project(x, yNear, 560);
@@ -238,45 +253,45 @@ function drawFloorMeasureX(
 }
 
 function drawPallet(ctx: CanvasRenderingContext2D, project: Projector, baseZ = CONVEYOR_TOP) {
-  const x0 = 400;
-  const x1 = 760;
-  const y0 = 266;
-  const y1 = 534;
+  // Pallet EU: 1200 x 800 x 150 mm (largo x ancho x alto).
+  const x0 = PALLET_X0;
+  const x1 = PALLET_X1;
+  const y0 = PALLET_Y0;
+  const y1 = PALLET_Y1;
   const width = x1 - x0;
+  const depth = y1 - y0;
   const palletTop = baseZ + 150;
-  const topDeckZ = palletTop - 20;
+  const topDeckZ = palletTop - 22;
 
-  // Largueros inferiores (tres traviesas).
-  for (const y of [268, 389, 506]) {
-    drawBox(ctx, project, x0, y, baseZ, width, 28, 16, '#92400e', 0.96);
+  // Tres tablas inferiores de 100 mm.
+  for (const y of [y0, y0 + depth / 2 - 50, y1 - 100]) {
+    drawBox(ctx, project, x0, y, baseZ, width, 100, 22, '#92400e', 0.96);
   }
 
-  // Tacos 3 x 3 proporcionados, entre los largueros y el tablero superior.
-  const blockZ = baseZ + 16;
+  // Tacos 3 x 3 de 120 x 120 mm, entre las tablas inferiores y el tablero superior.
+  const blockZ = baseZ + 22;
   const blockHeight = topDeckZ - blockZ;
-  for (const x of [404, 570, 720]) {
-    for (const y of [280, 388, 496]) {
-      drawBox(ctx, project, x, y, blockZ, 40, 36, blockHeight, '#78350f', 0.98);
+  for (const x of [x0 + 10, (x0 + x1) / 2 - 60, x1 - 130]) {
+    for (const y of [y0 + 10, (y0 + y1) / 2 - 60, y1 - 130]) {
+      drawBox(ctx, project, x, y, blockZ, 120, 120, blockHeight, '#78350f', 0.98);
     }
   }
 
-  // Tablero superior con 8 tablas y sus huecos.
-  for (let i = 0; i < 8; i += 1) {
-    const y = y0 + i * 34;
-    drawBox(ctx, project, x0, y, topDeckZ, width, 20, 20, '#b45309', 0.98);
+  // Tablero superior con 7 tablas de 100 mm y sus huecos.
+  for (let i = 0; i < 7; i += 1) {
+    const y = y0 + (i * (depth - 100)) / 6;
+    drawBox(ctx, project, x0, y, topDeckZ, width, 100, 22, '#b45309', 0.98);
   }
-  // Pequeño refuerzo perimetral que da lectura de pallet completo.
-  drawBox(ctx, project, x0, y0, topDeckZ + 20, 16, y1 - y0, 12, '#92400e', 0.95);
-  drawBox(ctx, project, x1 - 16, y0, topDeckZ + 20, 16, y1 - y0, 12, '#92400e', 0.95);
 }
 
 function drawLoad(ctx: CanvasRenderingContext2D, project: Projector, baseZ = CONVEYOR_TOP) {
   const palletTop = baseZ + 150;
   const loadTop = palletTop + 300;
-  drawBox(ctx, project, 440, 300, palletTop, 280, 200, loadTop - palletTop, '#d97706', 0.96);
-  drawBox(ctx, project, 456, 316, loadTop, 248, 168, 24, '#fbbf24', 0.9);
-  drawBox(ctx, project, 456, 316, palletTop + 170, 248, 168, 8, '#92400e', 1);
-  drawBox(ctx, project, 456, 316, loadTop - 10, 248, 168, 8, '#92400e', 1);
+  // Carga de 1000 x 600 x 300 mm, centrada sobre el pallet EU.
+  drawBox(ctx, project, PALLET_X0 + 100, PALLET_Y0 + 100, palletTop, 1000, 600, loadTop - palletTop, '#d97706', 0.96);
+  drawBox(ctx, project, PALLET_X0 + 140, PALLET_Y0 + 140, loadTop, 920, 520, 24, '#fbbf24', 0.9);
+  drawBox(ctx, project, PALLET_X0 + 140, PALLET_Y0 + 140, palletTop + 170, 920, 520, 8, '#92400e', 1);
+  drawBox(ctx, project, PALLET_X0 + 140, PALLET_Y0 + 140, loadTop - 10, 920, 520, 8, '#92400e', 1);
 }
 
 function drawBeam(
@@ -429,22 +444,22 @@ export function HelpPage() {
       const ok = !tooLow && barrierHeight <= BARRIER_MAX_GAP;
       const color = ok ? '#34d399' : '#fb7185';
       // Barrera fotoeléctrica: emisor en un lateral y receptor en el opuesto.
-      drawPhotoBarrier(ctx, project, 850, barrierZ, {
+      drawPhotoBarrier(ctx, project, BARRIER_X, barrierZ, {
         referenceZ,
         color: ok ? '#34d399' : '#fb7185',
         label: tooLow ? 'PALLET VACÍO CORTA LA BARRERA' : ok ? 'BARRERA FOTOELÉCTRICA CORRECTA' : 'HUECO EXCESIVO',
         showTerminals: true,
       });
-      drawMeasure(ctx, project, 1040, 650, referenceZ, barrierZ, `${barrierHeight} mm`, color);
-      const lowPoint = project(1040, 650, referenceZ);
-      const highPoint = project(1040, 650, barrierZ);
+      drawMeasure(ctx, project, 2580, 1450, referenceZ, barrierZ, `${barrierHeight} mm`, color);
+      const lowPoint = project(2580, 1450, referenceZ);
+      const highPoint = project(2580, 1450, barrierZ);
       drawCanvasLabel(ctx, lowPoint.x - 12, lowPoint.y, barrierRef === 'rollers' ? 'RODILLOS' : 'SUELO', '#94a3b8', { align: 'right', size: 9 });
       drawCanvasLabel(ctx, highPoint.x - 12, highPoint.y, 'BORDE INFERIOR', '#94a3b8', { align: 'right', size: 9 });
     }
 
     if (topic === 'muting') {
-      const barrierX = 780;
-      const sensorX = 580;
+      const barrierX = BARRIER_X;
+      const sensorX = MUTING_SENSOR_X;
       const referenceZ = barrierRef === 'rollers' ? CONVEYOR_TOP : 0;
       const beamZ = referenceZ + mutingHeight;
       const blocked = mutingHeight > 0 && mutingHeight <= (loaded ? 450 : 150);
@@ -460,47 +475,47 @@ export function HelpPage() {
       });
       if (loaded) drawLoad(ctx, project, referenceZ);
       // Dos fotocélulas (una por lateral), 200 mm antes de la barrera.
-      drawSensor(ctx, project, sensorX, 180, beamZ, '#38bdf8', 'Muting 1');
-      drawSensor(ctx, project, sensorX, 620, beamZ, '#38bdf8', 'Muting 2');
+      drawSensor(ctx, project, sensorX, PHOTO_Y_NEAR, beamZ, '#38bdf8', 'Muting 1');
+      drawSensor(ctx, project, sensorX, PHOTO_Y_FAR, beamZ, '#38bdf8', 'Muting 2');
       // Espejos en el poste opuesto de la barrera.
-      drawSensor(ctx, project, barrierX, 620, beamZ, '#a78bfa', 'Espejo 1');
-      drawSensor(ctx, project, barrierX, 180, beamZ, '#a78bfa', 'Espejo 2');
+      drawSensor(ctx, project, barrierX, PHOTO_Y_FAR, beamZ, '#a78bfa', 'Espejo 1');
+      drawSensor(ctx, project, barrierX, PHOTO_Y_NEAR, beamZ, '#a78bfa', 'Espejo 2');
       // Haces cruzados en X; se cruzan 100 mm antes del eje de la barrera.
-      drawBeam(ctx, project, { x: sensorX, y: 180, z: beamZ }, { x: barrierX, y: 620, z: beamZ }, beamColor, blocked);
-      drawBeam(ctx, project, { x: sensorX, y: 620, z: beamZ }, { x: barrierX, y: 180, z: beamZ }, beamColor, blocked);
-      const cross = project((sensorX + barrierX) / 2, 400, beamZ);
+      drawBeam(ctx, project, { x: sensorX, y: PHOTO_Y_NEAR, z: beamZ }, { x: barrierX, y: PHOTO_Y_FAR, z: beamZ }, beamColor, blocked);
+      drawBeam(ctx, project, { x: sensorX, y: PHOTO_Y_FAR, z: beamZ }, { x: barrierX, y: PHOTO_Y_NEAR, z: beamZ }, beamColor, blocked);
+      const cross = project((sensorX + barrierX) / 2, (PHOTO_Y_NEAR + PHOTO_Y_FAR) / 2, beamZ);
       ctx.beginPath();
       ctx.arc(cross.x, cross.y, 5, 0, Math.PI * 2);
       ctx.fillStyle = '#fbbf24';
       ctx.fill();
       drawCanvasLabel(ctx, cross.x + 14, cross.y - 28, 'Cruce de haces', '#fde68a', { size: 10, weight: 800 });
       drawCanvasLabel(ctx, cross.x + 14, cross.y - 10, '100 mm antes de la barrera', '#cbd5e1', { size: 9 });
-      drawFloorMeasureX(ctx, project, sensorX, barrierX, 675, 0, '≈200 mm', '#38bdf8');
+      drawFloorMeasureX(ctx, project, sensorX, barrierX, 1450, 0, '≈200 mm', '#38bdf8');
       // Acotación dinámica: altura del haz respecto a la misma referencia que la barrera.
-      drawMeasure(ctx, project, 300, 690, referenceZ, beamZ, `${mutingHeight} mm`, '#38bdf8');
-      const heightBase = project(300, 690, referenceZ);
-      const heightTop = project(300, 690, beamZ);
+      drawMeasure(ctx, project, 600, 1440, referenceZ, beamZ, `${mutingHeight} mm`, '#38bdf8');
+      const heightBase = project(600, 1440, referenceZ);
+      const heightTop = project(600, 1440, beamZ);
       drawCanvasLabel(ctx, heightBase.x - 12, heightBase.y, barrierRef === 'rollers' ? 'RODILLOS' : 'SUELO', '#94a3b8', { align: 'right', size: 9 });
       drawCanvasLabel(ctx, heightTop.x - 12, heightTop.y, 'HAZ', '#38bdf8', { align: 'right', size: 9 });
     }
 
     if (topic === 'mirror') {
-      const sensorY = 230;
-      const mirrorY = 630;
+      const sensorY = PHOTO_Y_NEAR + 40;
+      const mirrorY = PHOTO_Y_FAR - 40;
       // En diagonal la fotocélula va 50 mm sobre el pallet; enfrentada, a media altura.
       const highZ = mirrorMode === 'diagonal' ? PALLET_TOP + 50 : 220;
       // El espejo va justo por encima de la tangente de los rodillos (20 mm sobre el conveyor).
       const lowZ = mirrorMode === 'diagonal' ? CONVEYOR_TOP + 20 : 220;
       const diagonal = mirrorMode === 'diagonal';
-      drawAdjustmentRail(ctx, project, 660, sensorY, highZ);
-      drawSensor(ctx, project, 660, sensorY, highZ, '#38bdf8', 'Fotocélula');
-      drawSensor(ctx, project, 660, mirrorY, lowZ, '#a78bfa', 'Espejo');
-      drawBeam(ctx, project, { x: 660, y: sensorY, z: highZ }, { x: 660, y: mirrorY, z: lowZ }, diagonal ? '#34d399' : '#fb7185', false);
+      drawAdjustmentRail(ctx, project, MIRROR_X, sensorY, highZ);
+      drawSensor(ctx, project, MIRROR_X, sensorY, highZ, '#38bdf8', 'Fotocélula');
+      drawSensor(ctx, project, MIRROR_X, mirrorY, lowZ, '#a78bfa', 'Espejo');
+      drawBeam(ctx, project, { x: MIRROR_X, y: sensorY, z: highZ }, { x: MIRROR_X, y: mirrorY, z: lowZ }, diagonal ? '#34d399' : '#fb7185', false);
       if (diagonal) {
         // Intersection of the diagonal beam with the top deck (z≈PALLET_TOP).
         const t = (highZ - PALLET_TOP) / Math.max(highZ - lowZ, 1);
         const hitY = sensorY + (mirrorY - sensorY) * t;
-        const hit = project(660, hitY, PALLET_TOP);
+        const hit = project(MIRROR_X, hitY, PALLET_TOP);
         ctx.save();
         ctx.beginPath();
         ctx.arc(hit.x, hit.y, 8, 0, Math.PI * 2);
@@ -512,7 +527,7 @@ export function HelpPage() {
         drawCanvasLabel(ctx, hit.x + 12, hit.y - 10, 'CORTA LA TABLA SUPERIOR', '#fde68a', { size: 11, weight: 800 });
         ctx.restore();
       } else {
-        const hit = project(660, 430, 220);
+        const hit = project(MIRROR_X, (sensorY + mirrorY) / 2, 220);
         drawCanvasLabel(ctx, hit.x + 12, hit.y - 10, 'PASA ENTRE LOS TACOS', '#fda4af', { size: 11, weight: 800 });
       }
 
