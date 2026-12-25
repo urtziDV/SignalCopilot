@@ -1100,35 +1100,6 @@ export function HelpPage() {
             }))}
           />
         </div>
-        </div>
-
-        <aside className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-4">
-          <div>
-            <div className="text-[10px] font-extrabold uppercase tracking-widest text-amber-400">Consejo de montaje</div>
-            <h2 className="mt-1 text-lg font-black text-white">{currentTopic.label}</h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-400">{currentTopic.subtitle}.</p>
-          </div>
-
-          <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
-            <div className="mb-1.5 text-[10px] font-extrabold uppercase tracking-widest text-sky-400">Capas</div>
-            <div className="flex flex-wrap gap-1.5">
-              {LAYER_OPTIONS.map((layer) => (
-                <button
-                  key={layer.id}
-                  type="button"
-                  onClick={() => setLayers((prev) => ({ ...prev, [layer.id]: !prev[layer.id] }))}
-                  className={`min-h-[28px] rounded-lg border px-2.5 text-[10px] font-bold ${
-                    layers[layer.id]
-                      ? 'border-sky-400/50 bg-sky-500/15 text-sky-300'
-                      : 'border-slate-700 bg-slate-900 text-slate-500'
-                  }`}
-                >
-                  {layer.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {canSimulate && (
             <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950 p-3">
               <div className="flex items-center justify-between gap-2">
@@ -1292,6 +1263,36 @@ export function HelpPage() {
               </p>
             </div>
           )}
+
+        </div>
+
+        <aside className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+          <div>
+            <div className="text-[10px] font-extrabold uppercase tracking-widest text-amber-400">Consejo de montaje</div>
+            <h2 className="mt-1 text-lg font-black text-white">{currentTopic.label}</h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-400">{currentTopic.subtitle}.</p>
+          </div>
+
+          <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
+            <div className="mb-1.5 text-[10px] font-extrabold uppercase tracking-widest text-sky-400">Capas</div>
+            <div className="flex flex-wrap gap-1.5">
+              {LAYER_OPTIONS.map((layer) => (
+                <button
+                  key={layer.id}
+                  type="button"
+                  onClick={() => setLayers((prev) => ({ ...prev, [layer.id]: !prev[layer.id] }))}
+                  className={`min-h-[28px] rounded-lg border px-2.5 text-[10px] font-bold ${
+                    layers[layer.id]
+                      ? 'border-sky-400/50 bg-sky-500/15 text-sky-300'
+                      : 'border-slate-700 bg-slate-900 text-slate-500'
+                  }`}
+                >
+                  {layer.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
 
           {topic === 'barriers' && (
             <>

@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.29
+> **Versión de referencia:** 0.8.30
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -515,7 +515,7 @@ Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barr
 - **Regla práctica:** el hueco inferior de la barrera fotoeléctrica debe quedar entre **165 y 200 mm** desde el suelo o desde los rodillos. Por debajo de 165 mm, el pallet vacío (130–165 mm) puede cortar o golpear la barrera; por encima de 200 mm queda un acceso inseguro.
 - Prueba los botones `150`, `200` y `300 mm` para ver la diferencia.
 
-La vista de Ayuda 3D dispone de **Capas** para mostrar u ocultar **Conveyor**, **Pallet**, **Carga**, **Sensores** y **Cotas**. Ocultar una capa solo afecta a la visualización; la simulación y la máquina de estados siguen funcionando. Los rodillos muestran marcas en movimiento sincronizadas con la simulación y los pallets y el conveyor tienen sombras suaves para mejorar la lectura de profundidad. Las etiquetas de la escena se recolocan automáticamente para evitar solapes.
+Los **controles de simulación** están situados debajo del lienzo 3D, ocupando el ancho del visor, para que la columna derecha de ajustes de montaje no sea tan larga. La vista de Ayuda 3D dispone de **Capas** para mostrar u ocultar **Conveyor**, **Pallet**, **Carga**, **Sensores** y **Cotas**. Ocultar una capa solo afecta a la visualización; la simulación y la máquina de estados siguen funcionando. Los rodillos muestran marcas en movimiento sincronizadas con la simulación y los pallets y el conveyor tienen sombras suaves para mejorar la lectura de profundidad. Las etiquetas de la escena se recolocan automáticamente para evitar solapes.
 
 ### 16.2. Fotocélulas de muting
 
