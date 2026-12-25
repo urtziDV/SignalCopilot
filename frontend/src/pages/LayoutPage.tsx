@@ -16,10 +16,9 @@ import {
   RotateCcw,
   Save,
   Search,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { ViewerCameraControls } from '../components/common/ViewerCameraControls';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
 import { useShowSimulatorControls } from '../utils/simulatorAccess';
 import type { LayoutNode } from '../types';
@@ -882,17 +881,11 @@ export function LayoutPage() {
           >
             <Crosshair className="h-3.5 w-3.5" /> Solo posicionados
           </button>
-          <button
-            type="button"
-            onClick={() => setView(DEFAULT_VIEW)}
-            className="min-h-[36px] flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 text-[11px] font-bold text-slate-300 hover:bg-slate-800"
-          >
-            <Crosshair className="h-3.5 w-3.5" /> Centrar vista
-          </button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-2">
         <div className="relative h-[560px] min-h-[420px] overflow-hidden rounded-2xl border border-slate-800 bg-slate-950">
           <div ref={wrapRef} className="absolute inset-0">
             <canvas
@@ -933,17 +926,22 @@ export function LayoutPage() {
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2 py-1 backdrop-blur"><i className="h-2 w-2 rounded-full bg-amber-400" /> Safety</span>
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2 py-1 backdrop-blur"><i className="h-2 w-2 rounded-full bg-emerald-400" /> Accionamiento</span>
           </div>
-          <div className="pointer-events-auto absolute right-3 top-3 flex flex-col gap-1.5">
-            <button type="button" onClick={() => setView((v) => ({ ...v, zoom: Math.min(3, v.zoom * 1.15) }))} title="Acercar" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/80 text-slate-200 backdrop-blur hover:bg-slate-800"><ZoomIn className="h-4 w-4" /></button>
-            <button type="button" onClick={() => setView((v) => ({ ...v, zoom: Math.max(0.45, v.zoom / 1.15) }))} title="Alejar" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/80 text-slate-200 backdrop-blur hover:bg-slate-800"><ZoomOut className="h-4 w-4" /></button>
-            <button type="button" onClick={() => setView((v) => ({ ...v, yaw: v.yaw - 0.25 }))} title="Girar a la izquierda" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/80 text-slate-200 backdrop-blur hover:bg-slate-800"><RotateCcw className="h-4 w-4" /></button>
-            <button type="button" onClick={() => setView((v) => ({ ...v, yaw: v.yaw + 0.25 }))} title="Girar a la derecha" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/80 text-slate-200 backdrop-blur hover:bg-slate-800"><RotateCcw className="h-4 w-4 scale-x-[-1]" /></button>
-          </div>
           {loading && (
             <div className="absolute inset-0 flex items-center justify-center bg-slate-950/40 text-xs font-bold text-slate-300 backdrop-blur-sm">
               Cargando layout...
             </div>
           )}
+        </div>
+        <div className="flex justify-end">
+          <ViewerCameraControls
+            className="w-full sm:w-auto"
+            onZoomIn={() => setView((v) => ({ ...v, zoom: Math.min(3, v.zoom * 1.15) }))}
+            onZoomOut={() => setView((v) => ({ ...v, zoom: Math.max(0.45, v.zoom / 1.15) }))}
+            onRotateLeft={() => setView((v) => ({ ...v, yaw: v.yaw - 0.25 }))}
+            onRotateRight={() => setView((v) => ({ ...v, yaw: v.yaw + 0.25 }))}
+            onReset={() => setView(DEFAULT_VIEW)}
+          />
+        </div>
         </div>
 
         <aside className="rounded-2xl border border-slate-800 bg-slate-900 p-4">

@@ -1,16 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Crosshair,
-  Eye,
-  HelpCircle,
-  Info,
-  RotateCcw,
-  ShieldCheck,
-  ZoomIn,
-  ZoomOut,
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle2, HelpCircle, Info, ShieldCheck } from 'lucide-react';
+import { ViewerCameraControls } from '../components/common/ViewerCameraControls';
 
 type TopicId = 'barriers' | 'muting' | 'mirror';
 type BarrierRef = 'floor' | 'rollers';
@@ -570,6 +560,7 @@ export function HelpPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
+        <div className="min-w-0 space-y-2">
         <div className="relative h-[560px] min-h-[420px] overflow-hidden rounded-2xl border border-slate-800 bg-slate-950">
           <div ref={wrapRef} className="absolute inset-0">
             <canvas
@@ -624,47 +615,23 @@ export function HelpPage() {
             </span>
           </div>
 
-          <div className="pointer-events-auto absolute right-3 top-3 flex flex-col gap-1.5">
-            <button
-              type="button"
-              title="Acercar"
-              onClick={() => setView((prev) => ({ ...prev, zoom: Math.min(3, prev.zoom * 1.15) }))}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/80 text-slate-200 backdrop-blur hover:bg-slate-800"
-            >
-              <ZoomIn className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              title="Alejar"
-              onClick={() => setView((prev) => ({ ...prev, zoom: Math.max(0.45, prev.zoom / 1.15) }))}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/80 text-slate-200 backdrop-blur hover:bg-slate-800"
-            >
-              <ZoomOut className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              title="Centrar vista"
-              onClick={() => setView(DEFAULT_VIEW)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/80 text-slate-200 backdrop-blur hover:bg-slate-800"
-            >
-              <Crosshair className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              title="Girar a la izquierda"
-              onClick={() => setView((prev) => ({ ...prev, yaw: prev.yaw - 0.25 }))}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/80 text-slate-200 backdrop-blur hover:bg-slate-800"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </button>
-          </div>
-
           <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-2 text-[10px] font-bold text-slate-400">
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2 py-1 backdrop-blur"><i className="h-2 w-2 rounded-full bg-cyan-400" /> Fotocélula / haz</span>
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2 py-1 backdrop-blur"><i className="h-2 w-2 rounded-full bg-amber-400" /> Pallet / carga</span>
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2 py-1 backdrop-blur"><i className="h-2 w-2 rounded-full bg-emerald-400" /> Correcto</span>
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950/75 px-2 py-1 backdrop-blur"><i className="h-2 w-2 rounded-full bg-rose-400" /> Incorrecto</span>
           </div>
+        </div>
+        <div className="flex justify-end">
+          <ViewerCameraControls
+            className="w-full sm:w-auto"
+            onZoomIn={() => setView((prev) => ({ ...prev, zoom: Math.min(3, prev.zoom * 1.15) }))}
+            onZoomOut={() => setView((prev) => ({ ...prev, zoom: Math.max(0.45, prev.zoom / 1.15) }))}
+            onRotateLeft={() => setView((prev) => ({ ...prev, yaw: prev.yaw - 0.25 }))}
+            onRotateRight={() => setView((prev) => ({ ...prev, yaw: prev.yaw + 0.25 }))}
+            onReset={() => setView(DEFAULT_VIEW)}
+          />
+        </div>
         </div>
 
         <aside className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-4">
