@@ -6,10 +6,10 @@
 
 ### La «navaja suiza» local para puesta en marcha de PLCs, I/O Check, diagnóstico online, servos/variadores y informe de pruebas de inicio PEM
 
-[![Versión](https://img.shields.io/badge/versión-v0.8.36-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot/releases)
+[![Versión](https://img.shields.io/badge/versión-v0.8.37-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot/releases)
 [![Plataforma](https://img.shields.io/badge/Windows-Setup.exe_%2B_Wi--Fi_LAN-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#-arranque-rápido-en-windows)
 [![Tests](https://img.shields.io/badge/pytest-87_passed-10b981?style=for-the-badge&logo=pytest&logoColor=white)](#-tests-y-validación)
-[![Licencia](https://img.shields.io/badge/Licencia-Propietaria_(No_copia_%2F_No_comercial)-e11d48?style=for-the-badge)](LICENSE)
+[![Licencia](https://img.shields.io/badge/Licencia-AGPL--3.0-0ea5e9?style=for-the-badge&logo=gnu&logoColor=white)](LICENSE)
 [![Manual](https://img.shields.io/badge/Docs-Manual_en_Español-f59e0b?style=for-the-badge&logo=readthedocs&logoColor=white)](docs/MANUAL_USUARIO.md)
 [![Changelog](https://img.shields.io/badge/Changelog-Keep_a_Changelog-0ea5e9?style=for-the-badge&logo=gitbook&logoColor=white)](CHANGELOG.md)
 [![Presentación](https://img.shields.io/badge/Presentación-Kaizen_Interactiva-22d3ee?style=for-the-badge)](docs/kaizen/SignalCopilot_Kaizen_Presentacion.html)
@@ -211,7 +211,7 @@ SignalCopilot/
 ├── docs/
 │   ├── MANUAL_USUARIO.md   # Manual completo en español
 │   └── screenshots/        # 12 capturas reales de la interfaz
-└── LICENSE                 # Licencia propietaria (Todos los derechos reservados)
+└── LICENSE                 # GNU Affero General Public License v3.0 (AGPL-3.0)
 ```
 
 ---
@@ -295,13 +295,18 @@ npm run build
 
 ---
 
-## 🔒 Licencia y Propiedad Intelectual
+## 📜 Licencia
 
-**Copyright © 2026 urtziDV — Todos los derechos reservados (*All Rights Reserved*).**
+**Copyright © 2026 urtziDV.**
 
-Este software es **propietario**. **Queda estrictamente prohibida** su copia, reproducción, modificación, distribución, sublicencia o **comercialización** total o parcial sin autorización previa y por escrito del titular de los derechos.
+SignalCopilot se distribuye bajo la **GNU Affero General Public License v3.0 (AGPL-3.0)**. Puedes usar, estudiar, modificar y redistribuir el software bajo los términos de esa licencia. Si distribuyes versiones modificadas o lo pones a disposición de usuarios a través de una red, debes ofrecer el código fuente correspondiente bajo AGPL-3.0.
 
-Consulta el texto completo en el archivo [LICENSE](LICENSE).
+- Texto completo de la licencia: [LICENSE](LICENSE)
+- Avisos de componentes de terceros: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
+- Código fuente: https://github.com/urtziDV/SignalCopilot
+- Esta distribución no incluye garantía de ningún tipo; consulta la licencia.
+
+Si necesitas una licencia comercial o una excepción compatible con un producto cerrado, contacta con el titular de los derechos.
 
 ---
 

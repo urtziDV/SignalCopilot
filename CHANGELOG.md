@@ -11,6 +11,19 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.37] - 2026-12-26
+
+### Añadido
+
+- Licencia **GNU Affero General Public License v3.0 (AGPL-3.0)** en `LICENSE`, con README y avisos de componentes de terceros.
+- Sección de licencia AGPL-3.0 dentro de la ayuda de la app, con enlaces al código fuente, licencia y avisos de terceros.
+- `THIRD-PARTY-NOTICES.md` incluido en el instalador junto con `LICENSE`.
+
+### Cambiado
+
+- La insignia **BETA** se muestra junto al título **SignalCopilot** en la barra superior.
+- Eliminadas las insignias BETA duplicadas de la cabecera de la ayuda y de la zona de versión.
+
 ## [0.8.36] - 2026-12-26
 
 ### Añadido
@@ -305,7 +318,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.36...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.37...HEAD
+[0.8.37]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.37
 [0.8.36]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.36
 [0.8.35]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.35
 [0.8.34]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.34

@@ -210,6 +210,43 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
             </div>
           </section>
 
+          <section className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-2">
+            <h3 className="text-sm font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-2">
+              <BookOpen className="h-4 w-4" /> Licencia AGPL-3.0
+            </h3>
+            <p className="text-xs text-slate-200 leading-relaxed">
+              SignalCopilot es software libre bajo la <b>GNU Affero General Public License v3.0</b>. Puedes usar,
+              estudiar, modificar y redistribuir el proyecto bajo los términos de la licencia. Si distribuyes una
+              versión modificada o la pones a disposición por red, debes ofrecer el código fuente correspondiente.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-sky-300">
+              <a
+                href="https://github.com/urtziDV/SignalCopilot"
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-sky-200"
+              >
+                Código fuente
+              </a>
+              <a
+                href="https://github.com/urtziDV/SignalCopilot/blob/main/LICENSE"
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-sky-200"
+              >
+                Texto de licencia
+              </a>
+              <a
+                href="https://github.com/urtziDV/SignalCopilot/blob/main/THIRD-PARTY-NOTICES.md"
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-sky-200"
+              >
+                Avisos de terceros
+              </a>
+            </div>
+          </section>
+
           <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 pt-1">
             <span className="flex items-center gap-1.5">
               <BookOpen className="h-3.5 w-3.5" /> Referencia rápida integrada en SignalCopilot (pulsa <code>ESC</code> para cerrar).

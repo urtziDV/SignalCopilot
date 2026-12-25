@@ -984,17 +984,9 @@ export function HelpPage() {
             Criterios prácticos de montaje y seguridad en transportadores, explicados con escenas 3D interactivas.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span
-            title="Versión beta: funciones en validación con equipos de campo"
-            className="rounded-full border border-amber-400/60 bg-amber-500/15 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-widest text-amber-300"
-          >
-            BETA
-          </span>
-          <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wide text-amber-300">
-            Guía de campo
-          </span>
-        </div>
+        <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wide text-amber-300">
+          Guía de campo
+        </span>
       </div>
 
       <div className="flex flex-wrap gap-2">
