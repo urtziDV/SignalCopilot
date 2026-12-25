@@ -265,11 +265,13 @@ function drawPallet(ctx: CanvasRenderingContext2D, project: Projector, baseZ = C
   drawBox(ctx, project, x1 - 16, y0, topDeckZ + 20, 16, y1 - y0, 12, '#92400e', 0.95);
 }
 
-function drawLoad(ctx: CanvasRenderingContext2D, project: Projector) {
-  drawBox(ctx, project, 440, 300, PALLET_TOP, 280, 200, LOAD_TOP - PALLET_TOP, '#d97706', 0.96);
-  drawBox(ctx, project, 456, 316, LOAD_TOP, 248, 168, 24, '#fbbf24', 0.9);
-  drawBox(ctx, project, 456, 316, PALLET_TOP + 170, 248, 168, 8, '#92400e', 1);
-  drawBox(ctx, project, 456, 316, LOAD_TOP - 10, 248, 168, 8, '#92400e', 1);
+function drawLoad(ctx: CanvasRenderingContext2D, project: Projector, baseZ = CONVEYOR_TOP) {
+  const palletTop = baseZ + 150;
+  const loadTop = palletTop + 300;
+  drawBox(ctx, project, 440, 300, palletTop, 280, 200, loadTop - palletTop, '#d97706', 0.96);
+  drawBox(ctx, project, 456, 316, loadTop, 248, 168, 24, '#fbbf24', 0.9);
+  drawBox(ctx, project, 456, 316, palletTop + 170, 248, 168, 8, '#92400e', 1);
+  drawBox(ctx, project, 456, 316, loadTop - 10, 248, 168, 8, '#92400e', 1);
 }
 
 function drawBeam(
@@ -373,7 +375,7 @@ export function HelpPage() {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [barrierHeight, setBarrierHeight] = useState(200);
   const [barrierRef, setBarrierRef] = useState<BarrierRef>('floor');
-  const [mutingHeight, setMutingHeight] = useState(450);
+  const [mutingHeight, setMutingHeight] = useState(300);
   const [loaded, setLoaded] = useState(true);
   const [mirrorMode, setMirrorMode] = useState<MirrorMode>('diagonal');
 
@@ -406,9 +408,10 @@ export function HelpPage() {
 
     const project = projectFactory(size.w, size.h, view);
     drawFloor(ctx, project, size.w, size.h);
-    const floorReference = topic === 'barriers' && barrierRef === 'floor';
+    const usesReference = topic === 'barriers' || topic === 'muting';
+    const floorReference = usesReference && barrierRef === 'floor';
     if (!floorReference) drawConveyor(ctx, project);
-    if (topic === 'barriers') {
+    if (usesReference) {
       drawPallet(ctx, project, floorReference ? 0 : CONVEYOR_TOP);
     } else {
       drawPallet(ctx, project, CONVEYOR_TOP);
@@ -437,25 +440,28 @@ export function HelpPage() {
     if (topic === 'muting') {
       const barrierX = 780;
       const sensorX = 580;
-      const blocked = mutingHeight >= 130 && mutingHeight <= (loaded ? LOAD_TOP : PALLET_TOP);
+      const referenceZ = barrierRef === 'rollers' ? CONVEYOR_TOP : 0;
+      const beamZ = referenceZ + mutingHeight;
+      const blocked = mutingHeight > 0 && mutingHeight <= (loaded ? 450 : 150);
       const beamColor = blocked ? '#fb7185' : '#34d399';
-      // Barrera fotoeléctrica (emisor/receptor) que se va a mutear.
-      drawPhotoBarrier(ctx, project, barrierX, 200, {
+      // La barrera y las fotocélulas comparten la misma referencia que el ejemplo de barreras.
+      drawPhotoBarrier(ctx, project, barrierX, referenceZ + 200, {
+        referenceZ,
         color: '#34d399',
         label: 'BARRERA',
         showTerminals: false,
       });
-      if (loaded) drawLoad(ctx, project);
+      if (loaded) drawLoad(ctx, project, referenceZ);
       // Dos fotocélulas (una por lateral), 200 mm antes de la barrera.
-      drawSensor(ctx, project, sensorX, 180, mutingHeight, '#38bdf8', 'Muting 1');
-      drawSensor(ctx, project, sensorX, 620, mutingHeight, '#38bdf8', 'Muting 2');
+      drawSensor(ctx, project, sensorX, 180, beamZ, '#38bdf8', 'Muting 1');
+      drawSensor(ctx, project, sensorX, 620, beamZ, '#38bdf8', 'Muting 2');
       // Espejos en el poste opuesto de la barrera.
-      drawSensor(ctx, project, barrierX, 620, mutingHeight, '#a78bfa', 'Espejo 1');
-      drawSensor(ctx, project, barrierX, 180, mutingHeight, '#a78bfa', 'Espejo 2');
+      drawSensor(ctx, project, barrierX, 620, beamZ, '#a78bfa', 'Espejo 1');
+      drawSensor(ctx, project, barrierX, 180, beamZ, '#a78bfa', 'Espejo 2');
       // Haces cruzados en X; se cruzan 100 mm antes del eje de la barrera.
-      drawBeam(ctx, project, { x: sensorX, y: 180, z: mutingHeight }, { x: barrierX, y: 620, z: mutingHeight }, beamColor, blocked);
-      drawBeam(ctx, project, { x: sensorX, y: 620, z: mutingHeight }, { x: barrierX, y: 180, z: mutingHeight }, beamColor, blocked);
-      const cross = project((sensorX + barrierX) / 2, 400, mutingHeight);
+      drawBeam(ctx, project, { x: sensorX, y: 180, z: beamZ }, { x: barrierX, y: 620, z: beamZ }, beamColor, blocked);
+      drawBeam(ctx, project, { x: sensorX, y: 620, z: beamZ }, { x: barrierX, y: 180, z: beamZ }, beamColor, blocked);
+      const cross = project((sensorX + barrierX) / 2, 400, beamZ);
       ctx.beginPath();
       ctx.arc(cross.x, cross.y, 5, 0, Math.PI * 2);
       ctx.fillStyle = '#fbbf24';
@@ -463,11 +469,11 @@ export function HelpPage() {
       drawCanvasLabel(ctx, cross.x + 14, cross.y - 28, 'Cruce de haces', '#fde68a', { size: 10, weight: 800 });
       drawCanvasLabel(ctx, cross.x + 14, cross.y - 10, '100 mm antes de la barrera', '#cbd5e1', { size: 9 });
       drawFloorMeasureX(ctx, project, sensorX, barrierX, 675, 0, '≈200 mm', '#38bdf8');
-      // Acotación dinámica: altura del haz desde el suelo.
-      drawMeasure(ctx, project, 300, 690, 0, mutingHeight, `${mutingHeight} mm`, '#38bdf8');
-      const heightBase = project(300, 690, 0);
-      const heightTop = project(300, 690, mutingHeight);
-      drawCanvasLabel(ctx, heightBase.x - 12, heightBase.y, 'SUELO', '#94a3b8', { align: 'right', size: 9 });
+      // Acotación dinámica: altura del haz respecto a la misma referencia que la barrera.
+      drawMeasure(ctx, project, 300, 690, referenceZ, beamZ, `${mutingHeight} mm`, '#38bdf8');
+      const heightBase = project(300, 690, referenceZ);
+      const heightTop = project(300, 690, beamZ);
+      drawCanvasLabel(ctx, heightBase.x - 12, heightBase.y, barrierRef === 'rollers' ? 'RODILLOS' : 'SUELO', '#94a3b8', { align: 'right', size: 9 });
       drawCanvasLabel(ctx, heightTop.x - 12, heightTop.y, 'HAZ', '#38bdf8', { align: 'right', size: 9 });
     }
 
@@ -512,8 +518,8 @@ export function HelpPage() {
 
   const barrierLow = barrierHeight < BARRIER_MIN_GAP;
   const barrierOk = !barrierLow && barrierHeight <= BARRIER_MAX_GAP;
-  const mutingLow = mutingHeight <= PALLET_TOP;
-  const mutingHigh = mutingHeight > LOAD_TOP;
+  const mutingLow = mutingHeight <= 150;
+  const mutingHigh = mutingHeight > 450;
   const mutingOk = !mutingLow && !mutingHigh;
   const mirrorOk = mirrorMode === 'diagonal';
 
@@ -604,7 +610,7 @@ export function HelpPage() {
                   ? `Desde rodillos · ${barrierHeight} mm`
                   : `Desde suelo · ${barrierHeight} mm`
                 : topic === 'muting'
-                  ? `Altura ${mutingHeight} mm · ${loaded ? 'con carga' : 'pallet vacío'}`
+                  ? `Altura ${mutingHeight} mm sobre ${barrierRef === 'rollers' ? 'rodillos' : 'suelo'} · ${loaded ? 'con carga' : 'pallet vacío'}`
                   : mirrorMode === 'diagonal'
                     ? 'Montaje diagonal'
                     : 'Montaje enfrentado'}
@@ -711,7 +717,14 @@ export function HelpPage() {
                     <button type="button" onClick={() => setLoaded(false)} className={`min-h-[30px] rounded-md px-2.5 text-[10px] font-bold ${!loaded ? 'bg-sky-500 text-slate-950' : 'text-slate-300'}`}>Vacío</button>
                     <button type="button" onClick={() => setLoaded(true)} className={`min-h-[30px] rounded-md px-2.5 text-[10px] font-bold ${loaded ? 'bg-amber-500 text-slate-950' : 'text-slate-300'}`}>Con carga</button>
                   </div>
-                  <button type="button" onClick={() => setMutingHeight(450)} className="min-h-[30px] rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20">Altura correcta</button>
+                  <button type="button" onClick={() => setMutingHeight(300)} className="min-h-[30px] rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20">Altura correcta</button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Referencia</span>
+                  <div className="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5">
+                    <button type="button" onClick={() => setBarrierRef('floor')} className={`min-h-[30px] rounded-md px-2.5 text-[10px] font-bold ${barrierRef === 'floor' ? 'bg-amber-500 text-slate-950' : 'text-slate-300'}`}>Suelo</button>
+                    <button type="button" onClick={() => setBarrierRef('rollers')} className={`min-h-[30px] rounded-md px-2.5 text-[10px] font-bold ${barrierRef === 'rollers' ? 'bg-amber-500 text-slate-950' : 'text-slate-300'}`}>Rodillos</button>
+                  </div>
                 </div>
               </div>
               <div className={`rounded-xl border p-3 text-xs ${mutingOk ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-rose-500/40 bg-rose-500/10 text-rose-200'}`}>
@@ -731,7 +744,7 @@ export function HelpPage() {
               </div>
               <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] leading-relaxed text-slate-300">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-sky-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Montaje</div>
-                Barrera fotoeléctrica (emisor/receptor) entre los postes del conveyor. Dos fotocélulas a unos <b className="text-slate-100">200 mm antes de la barrera</b>, con espejos en el poste opuesto y haces cruzados que se cruzan unos <b className="text-slate-100">100 mm antes</b> del eje de la barrera.
+                Barrera fotoeléctrica (emisor/receptor) entre los postes. La altura de las fotocélulas se mide desde la <b className="text-slate-100">misma referencia</b> que la barrera: <b className="text-slate-100">Suelo</b> (sin conveyor) o <b className="text-slate-100">Rodillos</b> (con conveyor). Dos fotocélulas a unos <b className="text-slate-100">200 mm antes de la barrera</b>, con espejos en el poste opuesto y haces cruzados que se cruzan unos <b className="text-slate-100">100 mm antes</b> del eje de la barrera.
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cómo comprobarlo</div>
