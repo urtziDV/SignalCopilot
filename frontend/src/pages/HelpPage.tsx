@@ -16,10 +16,10 @@ type MirrorMode = 'diagonal' | 'opposed';
 type View = { yaw: number; pitch: number; zoom: number };
 type Projector = (x: number, y: number, z: number) => { x: number; y: number; depth: number };
 
-const FLOOR_W = 2800;
+const FLOOR_W = 4600;
 const FLOOR_H = 1600;
 const CONVEYOR_X0 = 300;
-const CONVEYOR_X1 = 2500;
+const CONVEYOR_X1 = 4300;
 const CONVEYOR_Y0 = 300;
 const CONVEYOR_Y1 = 1300;
 const CONVEYOR_TOP = 150;
@@ -40,7 +40,8 @@ const PHOTO_Y_FAR = 1300;
 const BARRIER_MIN_GAP = 165;
 const BARRIER_MAX_GAP = 200;
 const SIM_START_X = 300;
-const SIM_END_X = 2500;
+// El pallet completo debe caber en el conveyor: 4300 - 1200 = 3100.
+const SIM_END_X = CONVEYOR_X1 - 1200;
 const SIM_SPEED = 180;
 const DEFAULT_VIEW: View = { yaw: -0.65, pitch: 0.9, zoom: 0.82 };
 const VIEW_PRESETS: Array<{ label: string; view: View }> = [

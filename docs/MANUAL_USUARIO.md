@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.28
+> **Versión de referencia:** 0.8.29
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -519,7 +519,7 @@ La vista de Ayuda 3D dispone de **Capas** para mostrar u ocultar **Conveyor**, *
 
 ### 16.2. Fotocélulas de muting
 
-- Elige **Vacío** o **Con carga** y mueve la altura de las fotocélulas. Los pallets se dibujan a escala **EU 1200 × 800 × 150 mm** (largo × ancho × alto), con largueros, tacos y tablas superiores. El conveyor (2200 × 1000 mm), el suelo, las barreras, los sensores y el resto de elementos se han escalado en consecuencia.
+- Elige **Vacío** o **Con carga** y mueve la altura de las fotocélulas. Los pallets se dibujan a escala **EU 1200 × 800 × 150 mm** (largo × ancho × alto), con largueros, tacos y tablas superiores. El conveyor (4000 × 1000 mm) se prolonga 2000 mm a cada lado de la barrera, de modo que el pallet nunca queda fuera y no parece flotar en el aire; el suelo, las barreras, los sensores y el resto de elementos se han escalado en consecuencia.
 - La carga es un **paletizado de cajas**: 24 cajas de cartón (4 × 3 por capa, 2 capas), con cinta y etiquetas en la capa superior y film de embalaje semitransparente. El conjunto mide 1000 × 600 × 300 mm sobre el pallet.
 - La escena usa la **misma referencia que Barreras**: con **Suelo** se oculta el conveyor y el pallet queda apoyado en el suelo; con **Rodillos** se muestra el conveyor y el pallet sobre los rodillos. La altura de las fotocélulas se mide desde esa misma referencia.
 - La escena muestra la **barrera fotoeléctrica emisor/receptor** que se va a mutear, con dos fotocélulas de muting en cotas distintas y **haces cruzados**.
