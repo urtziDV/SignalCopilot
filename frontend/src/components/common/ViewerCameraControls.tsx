@@ -43,7 +43,7 @@ export function ViewerCameraControls({
         <span>Centrar</span>
       </button>
       <span className="hidden px-1 text-[9px] leading-snug text-slate-500 lg:inline">
-        Arrastra el fondo para girar · rueda para zoom
+        Botón derecho + arrastrar: girar · rueda: zoom
       </span>
     </div>
   );

@@ -669,13 +669,36 @@ export function LayoutPage() {
 
   const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const pos = pointerPos(event);
+    const isMouse = event.pointerType === 'mouse';
+
+    // Ratón: botón derecho/central gira la vista; el izquierdo selecciona o mueve nodos.
+    if (isMouse) {
+      if (event.button === 1 || event.button === 2) {
+        dragRef.current = { mode: 'orbit', startX: pos.x, startY: pos.y, yaw: view.yaw, pitch: view.pitch };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        return;
+      }
+      if (event.button !== 0) return;
+      const hit = findHit(pos.x, pos.y);
+      if (hit) {
+        setSelectedKey(hit.key);
+        if (editMode) {
+          dragRef.current = { mode: 'node', key: hit.key, startX: pos.x, startY: pos.y };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }
+      } else {
+        setSelectedKey(null);
+      }
+      return;
+    }
+
+    // Táctil/lápiz: tocar selecciona; arrastrar el fondo gira; en edición se arrastra el nodo.
     const hit = findHit(pos.x, pos.y);
     if (hit) {
       setSelectedKey(hit.key);
       if (editMode) {
         dragRef.current = { mode: 'node', key: hit.key, startX: pos.x, startY: pos.y };
         event.currentTarget.setPointerCapture(event.pointerId);
-        return;
       }
       return;
     }
@@ -707,7 +730,7 @@ export function LayoutPage() {
   };
 
   const handlePointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (dragRef.current?.mode === 'node' && event.currentTarget.hasPointerCapture(event.pointerId)) {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
     dragRef.current = null;
@@ -891,11 +914,12 @@ export function LayoutPage() {
             <canvas
               ref={canvasRef}
               className="h-full w-full touch-none select-none"
-              style={{ cursor: editMode ? 'crosshair' : 'grab' }}
+              style={{ cursor: editMode ? 'crosshair' : hoverKey ? 'pointer' : 'default' }}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
+              onContextMenu={(event) => event.preventDefault()}
               onPointerLeave={() => { if (!dragRef.current) setHoverKey(null); }}
               onWheel={(e) => {
                 e.preventDefault();
@@ -969,7 +993,8 @@ export function LayoutPage() {
                 Pulsa <b>Detectar desde esquema</b> para leer las nomenclaturas de las hojas de layout del PDF y colocar automáticamente los elementos. Después puedes arrastrar cada punto con <b>Editar posiciones</b>.
               </div>
               <div className="text-[11px] text-slate-500">
-                <div className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Arrastrar fondo: girar cámara</div>
+                <div className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Clic izquierdo: seleccionar</div>
+                <div className="mt-1 flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Botón derecho + arrastrar: girar cámara</div>
                 <div className="mt-1 flex items-center gap-1.5"><Search className="h-3.5 w-3.5 text-sky-400" /> Rueda o botones: zoom</div>
                 <div className="mt-1 flex items-center gap-1.5"><Cog className="h-3.5 w-3.5 text-violet-400" /> Clic en un punto: interactuar</div>
               </div>

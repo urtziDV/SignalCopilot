@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.12
+> **Versión de referencia:** 0.8.13
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -504,7 +504,7 @@ La detección es orientativa: se basa en que el PDF tenga capa de texto y en que
 
 La pestaña **Ayuda 3D** es una guía visual para quien empieza: explica criterios de montaje con escenas tridimensionales que se pueden girar, ampliar y modificar.
 
-Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barra **Cámara** con botones etiquetados: **Acercar**, **Alejar**, **Girar izq.**, **Girar der.** y **Centrar**. También puedes arrastrar el fondo para girar y usar la rueda para hacer zoom.
+Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barra **Cámara** con botones etiquetados: **Acercar**, **Alejar**, **Girar izq.**, **Girar der.** y **Centrar**. Con ratón: **clic izquierdo** selecciona (y arrastra nodos en modo edición), **botón derecho + arrastrar** gira la cámara y la **rueda** hace zoom. En pantallas táctiles se mantiene el arrastre para girar.
 
 ### 16.1. Barreras y resguardos
 

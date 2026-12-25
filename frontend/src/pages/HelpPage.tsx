@@ -503,12 +503,6 @@ export function HelpPage() {
 
     }
 
-    ctx.save();
-    ctx.font = '600 10px Inter, system-ui, sans-serif';
-    ctx.fillStyle = 'rgba(148,163,184,0.7)';
-    ctx.textAlign = 'right';
-    ctx.fillText('Arrastra para girar · rueda para zoom', size.w - 14, size.h - 14);
-    ctx.restore();
   }, [topic, size, view, barrierHeight, barrierRef, mutingHeight, loaded, mirrorMode]);
 
   const pointerPos = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -566,8 +560,10 @@ export function HelpPage() {
             <canvas
               ref={canvasRef}
               className="h-full w-full touch-none select-none"
-              style={{ cursor: 'grab' }}
+              style={{ cursor: 'default' }}
+              onContextMenu={(event) => event.preventDefault()}
               onPointerDown={(event) => {
+                if (event.pointerType === 'mouse' && event.button !== 1 && event.button !== 2) return;
                 const pos = pointerPos(event);
                 dragRef.current = { x: pos.x, y: pos.y, yaw: view.yaw, pitch: view.pitch };
                 event.currentTarget.setPointerCapture(event.pointerId);
