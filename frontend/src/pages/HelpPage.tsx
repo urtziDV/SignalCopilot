@@ -242,21 +242,22 @@ function drawFloorMeasureX(
   ctx.restore();
 }
 
-function drawPallet(ctx: CanvasRenderingContext2D, project: Projector) {
+function drawPallet(ctx: CanvasRenderingContext2D, project: Projector, baseZ = CONVEYOR_TOP) {
   const x0 = 400;
   const x1 = 760;
   const y0 = 266;
   const y1 = 534;
   const width = x1 - x0;
+  const palletTop = baseZ + 150;
+  const topDeckZ = palletTop - 20;
 
   // Largueros inferiores (tres traviesas).
   for (const y of [268, 389, 506]) {
-    drawBox(ctx, project, x0, y, CONVEYOR_TOP, width, 28, 16, '#92400e', 0.96);
+    drawBox(ctx, project, x0, y, baseZ, width, 28, 16, '#92400e', 0.96);
   }
 
   // Tacos 3 x 3 proporcionados, entre los largueros y el tablero superior.
-  const blockZ = CONVEYOR_TOP + 16;
-  const topDeckZ = PALLET_TOP - 20;
+  const blockZ = baseZ + 16;
   const blockHeight = topDeckZ - blockZ;
   for (const x of [404, 570, 720]) {
     for (const y of [280, 388, 496]) {
@@ -264,7 +265,7 @@ function drawPallet(ctx: CanvasRenderingContext2D, project: Projector) {
     }
   }
 
-  // Tablero superior con 8 tablas y sus huecos. El haz a PALLET_TOP cruza una tabla.
+  // Tablero superior con 8 tablas y sus huecos.
   for (let i = 0; i < 8; i += 1) {
     const y = y0 + i * 34;
     drawBox(ctx, project, x0, y, topDeckZ, width, 20, 20, '#b45309', 0.98);
@@ -415,8 +416,13 @@ export function HelpPage() {
 
     const project = projectFactory(size.w, size.h, view);
     drawFloor(ctx, project, size.w, size.h);
-    drawConveyor(ctx, project);
-    drawPallet(ctx, project);
+    const floorReference = topic === 'barriers' && barrierRef === 'floor';
+    if (!floorReference) drawConveyor(ctx, project);
+    if (topic === 'barriers') {
+      drawPallet(ctx, project, floorReference ? 0 : CONVEYOR_TOP);
+    } else {
+      drawPallet(ctx, project, CONVEYOR_TOP);
+    }
 
     if (topic === 'barriers') {
       const referenceZ = barrierRef === 'rollers' ? CONVEYOR_TOP : 0;
@@ -715,7 +721,7 @@ export function HelpPage() {
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cómo comprobarlo</div>
-                Mide con cinta desde el suelo o desde la generatriz superior del rodillo hasta el borde inferior de la barrera fotoeléctrica. El hueco debe quedar entre <b className="text-slate-200">165 y 200 mm</b>: por debajo de 165 mm el pallet vacío (130–165 mm) golpea la barrera; por encima de 200 mm queda un acceso inseguro.
+                Con <b className="text-slate-200">Suelo</b>, el pallet se muestra apoyado en el suelo y se oculta el conveyor; con <b className="text-slate-200">Rodillos</b>, se muestra sobre el conveyor. Mide con cinta desde la referencia elegida hasta el borde inferior de la barrera fotoeléctrica. El hueco debe quedar entre <b className="text-slate-200">165 y 200 mm</b>: por debajo de 165 mm el pallet vacío (130–165 mm) golpea la barrera; por encima de 200 mm queda un acceso inseguro.
               </div>
             </>
           )}

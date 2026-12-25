@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.10
+> **Versión de referencia:** 0.8.11
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -506,7 +506,7 @@ La pestaña **Ayuda 3D** es una guía visual para quien empieza: explica criteri
 
 ### 16.1. Barreras y resguardos
 
-- Mueve la altura del hueco inferior con el deslizador y cambia la referencia entre **Suelo** y **Rodillos**.
+- Mueve la altura del hueco inferior con el deslizador y cambia la referencia entre **Suelo** y **Rodillos**. Con **Suelo**, el pallet se apoya en el suelo y se oculta el conveyor; con **Rodillos**, el pallet y el conveyor se muestran en su posición real.
 - La escena muestra una **barrera fotoeléctrica de emisor y receptor**: emisor en un lateral del conveyor y receptor en el opuesto, con los haces entre ambos. Debajo queda el hueco inferior, con una **cota dinámica** que se mueve con el deslizador; se pone en verde cuando el hueco está entre **165 y 200 mm** y en rojo si queda por debajo o por encima. La acotación indica el punto de referencia (suelo/rodillos) y el borde inferior de la barrera.
 - **Regla práctica:** el hueco inferior de la barrera fotoeléctrica debe quedar entre **165 y 200 mm** desde el suelo o desde los rodillos. Por debajo de 165 mm, el pallet vacío (130–165 mm) puede cortar o golpear la barrera; por encima de 200 mm queda un acceso inseguro.
 - Prueba los botones `150`, `200` y `300 mm` para ver la diferencia.
