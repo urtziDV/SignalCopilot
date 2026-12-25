@@ -385,10 +385,25 @@ function drawLoad(ctx: CanvasRenderingContext2D, project: Projector, baseZ = CON
   for (const box of boxes) {
     drawBox(ctx, project, box.x, box.y, box.z, boxW, boxD, boxH, box.color, 0.98);
     if (box.topLayer) {
-      // Cinta de embalaje sobre la caja superior.
+      // Cinta de embalaje y etiqueta sobre la caja superior.
       drawBox(ctx, project, box.x + boxW * 0.06, box.y + boxD / 2 - 12, box.z + boxH, boxW * 0.88, 24, 2, '#e7c78a', 0.9);
+      drawBox(ctx, project, box.x + boxW * 0.64, box.y + boxD * 0.64, box.z + boxH, boxW * 0.22, boxD * 0.22, 1.5, '#f8fafc', 0.9);
     }
   }
+
+  // Film de embalaje semitransparente alrededor del paletizado.
+  drawBox(
+    ctx,
+    project,
+    loadX0 - 6,
+    PALLET_Y0 + 94,
+    palletTop,
+    loadLength + 12,
+    612,
+    306,
+    '#e2e8f0',
+    0.06,
+  );
 }
 
 function drawBeam(
@@ -501,6 +516,9 @@ export function HelpPage() {
   const [simSpeed, setSimSpeed] = useState(1);
   const [simDirection, setSimDirection] = useState<'forward' | 'reverse'>('forward');
   const [shortPallet, setShortPallet] = useState(false);
+  const [faultScenario, setFaultScenario] = useState<'none' | 'm2-first'>('none');
+  const [queueCount, setQueueCount] = useState(1);
+  const [palletPass, setPalletPass] = useState(0);
   const [mutingMachine, setMutingMachine] = useState<MutingMachineState>(IDLE_MUTING_STATE);
   const mutingMachineRef = useRef<MutingMachineState>(IDLE_MUTING_STATE);
 
@@ -509,6 +527,8 @@ export function HelpPage() {
   const dragRef = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null);
   const viewRef = useRef(view);
   viewRef.current = view;
+  const simPosRef = useRef(SIM_START_X);
+  simPosRef.current = simPos;
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -523,12 +543,19 @@ export function HelpPage() {
   // Cada cambio de escena o de sentido vuelve a la vista estática del pallet.
   useEffect(() => {
     setSimState('idle');
-    setSimPos(simDirection === 'forward' ? SIM_START_X : SIM_END_X);
+    setSimPos(
+      faultScenario === 'm2-first'
+        ? 1800
+        : simDirection === 'forward'
+          ? SIM_START_X
+          : SIM_END_X,
+    );
     setSimTime(0);
+    setPalletPass(0);
     const idle = resetMutingState();
     mutingMachineRef.current = idle;
     setMutingMachine(idle);
-  }, [topic, simDirection, shortPallet]);
+  }, [topic, simDirection, shortPallet, faultScenario, queueCount]);
 
   // Animación: 30 fps para que la escena siga siendo fluida sin cargar el navegador.
   useEffect(() => {
@@ -543,16 +570,22 @@ export function HelpPage() {
       const dt = Math.min(0.06, (now - last) / 1000);
       last = now;
       const delta = SIM_SPEED * simSpeed * dt * (simDirection === 'forward' ? 1 : -1);
-      setSimPos((prev) => {
-        const next = prev + delta;
-        if (simDirection === 'forward') return next > SIM_END_X ? SIM_START_X : next;
-        return next < SIM_START_X ? SIM_END_X : next;
-      });
+      let next = simPosRef.current + delta;
+      if (simDirection === 'forward' && next > SIM_END_X) {
+        next = SIM_START_X;
+        setPalletPass((pass) => (queueCount > 1 ? (pass + 1) % queueCount : 0));
+      }
+      if (simDirection === 'reverse' && next < SIM_START_X) {
+        next = SIM_END_X;
+        setPalletPass((pass) => (queueCount > 1 ? (pass + 1) % queueCount : 0));
+      }
+      simPosRef.current = next;
+      setSimPos(next);
       setSimTime((prev) => prev + dt);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [simState, simSpeed, simDirection]);
+  }, [simState, simSpeed, simDirection, queueCount]);
 
   // Máquina de estados real del muting: se evalúa con cada avance de la simulación.
   useEffect(() => {
@@ -727,7 +760,7 @@ export function HelpPage() {
 
   const currentTopic = TOPICS.find((t) => t.id === topic) ?? TOPICS[0];
   const canSimulate = topic === 'barriers' || topic === 'muting';
-  const simStartPos = simDirection === 'forward' ? SIM_START_X : SIM_END_X;
+  const simStartPos = faultScenario === 'm2-first' ? 1800 : simDirection === 'forward' ? SIM_START_X : SIM_END_X;
   const simProgress =
     simDirection === 'forward'
       ? Math.max(0, Math.min(100, Math.round(((simPos - SIM_START_X) / (SIM_END_X - SIM_START_X)) * 100)))
@@ -1000,8 +1033,33 @@ export function HelpPage() {
                 >
                   Pallet corto
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setFaultScenario((value) => (value === 'm2-first' ? 'none' : 'm2-first'))}
+                  title="Arranca el pallet entre las dos fotocélulas para mostrar el fallo de Muting 2 primero"
+                  className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-3 text-[11px] font-extrabold ${
+                    faultScenario === 'm2-first'
+                      ? 'border-rose-500/50 bg-rose-500/15 text-rose-300 hover:bg-rose-500/20'
+                      : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  Fallo M2 primero
+                </button>
                 {simState !== 'idle' && (
                   <span className="ml-auto font-mono-ind text-[10px] text-slate-500">{simProgress}%</span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Cola de pallets</span>
+                <div className="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5">
+                  {[1, 2, 3].map((count) => (
+                    <button key={count} type="button" onClick={() => setQueueCount(count)} className={`min-h-[28px] rounded-md px-2 text-[10px] font-bold ${queueCount === count ? 'bg-sky-500 text-slate-950' : 'text-slate-300'}`}>{count}</button>
+                  ))}
+                </div>
+                {queueCount > 1 && (
+                  <span className="ml-auto rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-300">
+                    Pallet {palletPass + 1} de {queueCount}
+                  </span>
                 )}
               </div>
               {topic === 'muting' && (

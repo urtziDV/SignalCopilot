@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.24
+> **Versión de referencia:** 0.8.25
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -517,7 +517,7 @@ Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barr
 ### 16.2. Fotocélulas de muting
 
 - Elige **Vacío** o **Con carga** y mueve la altura de las fotocélulas. Los pallets se dibujan a escala **EU 1200 × 800 × 150 mm** (largo × ancho × alto), con largueros, tacos y tablas superiores. El conveyor (2200 × 1000 mm), el suelo, las barreras, los sensores y el resto de elementos se han escalado en consecuencia.
-- La carga es un **paletizado de cajas**: 24 cajas de cartón (4 × 3 por capa, 2 capas), con cinta en la capa superior. El conjunto mide 1000 × 600 × 300 mm sobre el pallet.
+- La carga es un **paletizado de cajas**: 24 cajas de cartón (4 × 3 por capa, 2 capas), con cinta y etiquetas en la capa superior y film de embalaje semitransparente. El conjunto mide 1000 × 600 × 300 mm sobre el pallet.
 - La escena usa la **misma referencia que Barreras**: con **Suelo** se oculta el conveyor y el pallet queda apoyado en el suelo; con **Rodillos** se muestra el conveyor y el pallet sobre los rodillos. La altura de las fotocélulas se mide desde esa misma referencia.
 - La escena muestra la **barrera fotoeléctrica emisor/receptor** que se va a mutear, con dos fotocélulas de muting en cotas distintas y **haces cruzados**.
 - **Montaje:** las dos fotocélulas van en el **mismo lateral**, una al lado de la otra: **Muting 1 a 400 mm** y **Muting 2 a 200 mm** antes de la barrera. Los dos espejos van en el **lado opuesto**, también uno al lado del otro. Muting 1 apunta al espejo situado frente a Muting 2 y Muting 2 al espejo situado frente a Muting 1, de modo que los haces quedan **en cruz**. Los espejos quedan a **400 y 200 mm** de la barrera, cumpliendo el mínimo de **50 mm**.
@@ -528,7 +528,7 @@ Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barr
 - Si queda entre la parte superior del pallet y **50 mm por encima**, es incorrecto por demasiado cerca.
 - Si queda a **más de 100 mm por encima** de la parte superior del pallet, es incorrecto por demasiado alto: puede no detectar la carga.
 - **Simulación:** con **Iniciar** se ve el pallet cargado o vacío pasando bajo la barrera; se puede **Pausar**, **Reanudar** o **Detener**. La altura, la referencia y el estado de carga se pueden cambiar en marcha.
-- **Controles de simulación:** sentido **Avance/Retroceso**, velocidad **0,5× / 1× / 2×**, botón **Paso** (avanza 100 mm y pausa) y opción **Pallet corto** (600 mm) para probar secuencias incompletas. El retroceso provoca el fallo de barrera sin secuencia; el pallet corto libera Muting 1 antes de tiempo.
+- **Controles de simulación:** sentido **Avance/Retroceso**, velocidad **0,5× / 1× / 2×**, botón **Paso** (avanza 100 mm y pausa), opción **Pallet corto** (600 mm), **Cola de pallets** de 1 a 3 pallets en pasadas consecutivas y botón **Fallo M2 primero** para inyectar ese fallo. El retroceso provoca el fallo de barrera sin secuencia; el pallet corto libera Muting 1 antes de tiempo.
 - **Máquina de estados:** la escena evalúa de verdad `espera → Muting 1 → Muting 2 → MUTING ACTIVO → fin`. Muestra el estado actual, el tiempo de secuencia, el estado de la salida de seguridad **OSSD ON/OFF** en emisor y receptor y, si procede, el fallo: Muting 2 primero, Muting 1 liberada antes de tiempo, barrera sin secuencia o timeout de 10 s. Un fallo detiene la simulación y exige **Reiniciar** o **Detener**.
 - **Baliza de muting:** si la barrera y las fotocélulas están correctamente posicionadas y se completa la secuencia `Muting 1 → Muting 2 → barrera`, aparece una **baliza blanca parpadeante sobre el emisor** con el rótulo `MUTING`, y el panel muestra `MUTING ACTIVO`. La baliza permanece hasta que el pallet termina de cruzar la barrera. Con el pallet vacío o con una altura incorrecta no se activa.
 
