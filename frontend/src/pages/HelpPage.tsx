@@ -309,12 +309,48 @@ function drawPallet(ctx: CanvasRenderingContext2D, project: Projector, baseZ = C
 
 function drawLoad(ctx: CanvasRenderingContext2D, project: Projector, baseZ = CONVEYOR_TOP, xOffset = 0) {
   const palletTop = baseZ + 150;
-  const loadTop = palletTop + 300;
-  // Carga de 1000 x 600 x 300 mm, centrada sobre el pallet EU.
-  drawBox(ctx, project, PALLET_X0 + xOffset + 100, PALLET_Y0 + 100, palletTop, 1000, 600, loadTop - palletTop, '#d97706', 0.96);
-  drawBox(ctx, project, PALLET_X0 + xOffset + 140, PALLET_Y0 + 140, loadTop, 920, 520, 24, '#fbbf24', 0.9);
-  drawBox(ctx, project, PALLET_X0 + xOffset + 140, PALLET_Y0 + 140, palletTop + 170, 920, 520, 8, '#92400e', 1);
-  drawBox(ctx, project, PALLET_X0 + xOffset + 140, PALLET_Y0 + 140, loadTop - 10, 920, 520, 8, '#92400e', 1);
+
+  // Paletizado de cajas: 4 x 3 cajas por capa, 2 capas, 1000 x 600 x 300 mm.
+  const cols = 4;
+  const rows = 3;
+  const layers = 2;
+  const gap = 12;
+  const boxH = 150;
+  const boxW = (1000 - gap * (cols - 1)) / cols;
+  const boxD = (600 - gap * (rows - 1)) / rows;
+  const loadX0 = PALLET_X0 + xOffset + 100;
+  const loadY0 = PALLET_Y0 + 100;
+  const cardboard = ['#c17a32', '#b96f2b', '#c9853b', '#ad6424'];
+
+  const boxes: Array<{ x: number; y: number; z: number; color: string; topLayer: boolean }> = [];
+  for (let layer = 0; layer < layers; layer += 1) {
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        boxes.push({
+          x: loadX0 + col * (boxW + gap),
+          y: loadY0 + row * (boxD + gap),
+          z: palletTop + layer * boxH,
+          color: cardboard[(col + row * 2 + layer * 3) % cardboard.length],
+          topLayer: layer === layers - 1,
+        });
+      }
+    }
+  }
+
+  // Pintar de atrás hacia delante para que las cajas se ocluyan correctamente.
+  boxes.sort(
+    (a, b) =>
+      project(a.x + boxW / 2, a.y + boxD / 2, a.z + boxH / 2).depth -
+      project(b.x + boxW / 2, b.y + boxD / 2, b.z + boxH / 2).depth,
+  );
+
+  for (const box of boxes) {
+    drawBox(ctx, project, box.x, box.y, box.z, boxW, boxD, boxH, box.color, 0.98);
+    if (box.topLayer) {
+      // Cinta de embalaje sobre la caja superior.
+      drawBox(ctx, project, box.x + boxW * 0.06, box.y + boxD / 2 - 12, box.z + boxH, boxW * 0.88, 24, 2, '#e7c78a', 0.9);
+    }
+  }
 }
 
 function drawBeam(
