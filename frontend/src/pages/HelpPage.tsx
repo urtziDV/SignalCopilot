@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, HelpCircle, Info, Pause, Play, ShieldCheck, Square } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, HelpCircle, Info, Pause, Play, ShieldCheck, Square } from 'lucide-react';
 import { ViewerCameraControls } from '../components/common/ViewerCameraControls';
+import {
+  IDLE_MUTING_STATE,
+  mutingFaultLabel,
+  resetMutingState,
+  stepMuting,
+  type MutingMachineState,
+  type MutingPhase,
+} from '../utils/mutingSimulation';
 
 type TopicId = 'barriers' | 'muting' | 'mirror';
 type BarrierRef = 'floor' | 'rollers';
@@ -26,6 +34,7 @@ const BARRIER_X = 2300;
 const MUTING_BEAM_1_X = 1900;
 const MUTING_BEAM_2_X = 2100;
 const MIRROR_X = 1300;
+const MUTING_TIMEOUT_MS = 10000;
 const PHOTO_Y_NEAR = 300;
 const PHOTO_Y_FAR = 1300;
 const BARRIER_MIN_GAP = 165;
@@ -33,7 +42,13 @@ const BARRIER_MAX_GAP = 200;
 const SIM_START_X = 300;
 const SIM_END_X = 2500;
 const SIM_SPEED = 180;
-const DEFAULT_VIEW: View = { yaw: -0.65, pitch: 0.9, zoom: 0.95 };
+const DEFAULT_VIEW: View = { yaw: -0.65, pitch: 0.9, zoom: 0.82 };
+const VIEW_PRESETS: Array<{ label: string; view: View }> = [
+  { label: 'Isométrica', view: DEFAULT_VIEW },
+  { label: 'Frontal', view: { yaw: 0, pitch: 0.55, zoom: 0.92 } },
+  { label: 'Lateral', view: { yaw: -Math.PI / 2, pitch: 0.65, zoom: 0.82 } },
+  { label: 'Cenital', view: { yaw: 0, pitch: 1.32, zoom: 0.88 } },
+];
 type SimState = 'idle' | 'running' | 'paused';
 
 const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
@@ -41,6 +56,15 @@ const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
   { id: 'muting', label: 'Fotocélulas de muting', subtitle: 'Secuencia 1 → 2 → barrera · haces cruzados' },
   { id: 'mirror', label: 'Fotocélula con espejo', subtitle: 'Montaje en diagonal para pallets' },
 ];
+
+const MUTING_PHASE_LABEL: Record<MutingPhase, string> = {
+  waiting: 'Esperando pallet',
+  muting1: 'Muting 1 cortada',
+  muting2: 'Muting 1 + Muting 2 cortadas',
+  active: 'MUTING ACTIVO',
+  completed: 'Secuencia completada',
+  fault: 'FALLO DE SECUENCIA',
+};
 
 function projectFactory(w: number, h: number, view: View): Projector {
   const sinY = Math.sin(view.yaw);
@@ -199,6 +223,8 @@ function drawPhotoBarrier(
     showGap?: boolean;
     mutingActive?: boolean;
     flash?: number;
+    showOssd?: boolean;
+    ossd?: boolean;
   } = {},
 ) {
   const {
@@ -209,6 +235,8 @@ function drawPhotoBarrier(
     showGap = true,
     mutingActive = false,
     flash = 1,
+    showOssd = false,
+    ossd = true,
   } = options;
   const top = 900;
   const yNear = PHOTO_Y_NEAR;
@@ -249,6 +277,14 @@ function drawPhotoBarrier(
     ctx.restore();
     drawCanvasLabel(ctx, lamp.x, lamp.y + 18, 'MUTING', '#ffffff', { align: 'center', size: 9, weight: 800 });
   }
+  if (showOssd) {
+    const ossdColor = ossd ? '#34d399' : '#fb7185';
+    const ossdText = `OSSD ${ossd ? 'ON' : 'OFF'}`;
+    const emitterOssd = project(x, yNear, 400);
+    const receiverOssd = project(x, yFar, 400);
+    drawCanvasLabel(ctx, emitterOssd.x, emitterOssd.y, ossdText, ossdColor, { align: 'center', size: 9, weight: 800 });
+    drawCanvasLabel(ctx, receiverOssd.x, receiverOssd.y, ossdText, ossdColor, { align: 'center', size: 9, weight: 800 });
+  }
 }
 
 function drawFloorMeasureX(
@@ -277,10 +313,10 @@ function drawFloorMeasureX(
   ctx.restore();
 }
 
-function drawPallet(ctx: CanvasRenderingContext2D, project: Projector, baseZ = CONVEYOR_TOP, xOffset = 0) {
-  // Pallet EU: 1200 x 800 x 150 mm (largo x ancho x alto).
+function drawPallet(ctx: CanvasRenderingContext2D, project: Projector, baseZ = CONVEYOR_TOP, xOffset = 0, palletLength = 1200) {
+  // Pallet EU: 1200 x 800 x 150 mm. En simulación se puede usar un pallet corto de 600 mm.
   const x0 = PALLET_X0 + xOffset;
-  const x1 = PALLET_X1 + xOffset;
+  const x1 = x0 + palletLength;
   const y0 = PALLET_Y0;
   const y1 = PALLET_Y1;
   const width = x1 - x0;
@@ -309,16 +345,16 @@ function drawPallet(ctx: CanvasRenderingContext2D, project: Projector, baseZ = C
   }
 }
 
-function drawLoad(ctx: CanvasRenderingContext2D, project: Projector, baseZ = CONVEYOR_TOP, xOffset = 0) {
+function drawLoad(ctx: CanvasRenderingContext2D, project: Projector, baseZ = CONVEYOR_TOP, xOffset = 0, loadLength = 1000) {
   const palletTop = baseZ + 150;
 
-  // Paletizado de cajas: 4 x 3 cajas por capa, 2 capas, 1000 x 600 x 300 mm.
-  const cols = 4;
+  // Paletizado de cajas: 4 x 3 cajas por capa, 2 capas (2 x 3 si el pallet es corto).
+  const cols = loadLength >= 800 ? 4 : 2;
   const rows = 3;
   const layers = 2;
   const gap = 12;
   const boxH = 150;
-  const boxW = (1000 - gap * (cols - 1)) / cols;
+  const boxW = (loadLength - gap * (cols - 1)) / cols;
   const boxD = (600 - gap * (rows - 1)) / rows;
   const loadX0 = PALLET_X0 + xOffset + 100;
   const loadY0 = PALLET_Y0 + 100;
@@ -462,6 +498,11 @@ export function HelpPage() {
   const [simState, setSimState] = useState<SimState>('idle');
   const [simPos, setSimPos] = useState(SIM_START_X);
   const [simTime, setSimTime] = useState(0);
+  const [simSpeed, setSimSpeed] = useState(1);
+  const [simDirection, setSimDirection] = useState<'forward' | 'reverse'>('forward');
+  const [shortPallet, setShortPallet] = useState(false);
+  const [mutingMachine, setMutingMachine] = useState<MutingMachineState>(IDLE_MUTING_STATE);
+  const mutingMachineRef = useRef<MutingMachineState>(IDLE_MUTING_STATE);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -479,12 +520,15 @@ export function HelpPage() {
     return () => ro.disconnect();
   }, []);
 
-  // Cada cambio de escena vuelve a la vista estática del pallet.
+  // Cada cambio de escena o de sentido vuelve a la vista estática del pallet.
   useEffect(() => {
     setSimState('idle');
-    setSimPos(SIM_START_X);
+    setSimPos(simDirection === 'forward' ? SIM_START_X : SIM_END_X);
     setSimTime(0);
-  }, [topic]);
+    const idle = resetMutingState();
+    mutingMachineRef.current = idle;
+    setMutingMachine(idle);
+  }, [topic, simDirection, shortPallet]);
 
   // Animación: 30 fps para que la escena siga siendo fluida sin cargar el navegador.
   useEffect(() => {
@@ -498,15 +542,43 @@ export function HelpPage() {
       lastDraw = now;
       const dt = Math.min(0.06, (now - last) / 1000);
       last = now;
+      const delta = SIM_SPEED * simSpeed * dt * (simDirection === 'forward' ? 1 : -1);
       setSimPos((prev) => {
-        const next = prev + SIM_SPEED * dt;
-        return next > SIM_END_X ? SIM_START_X : next;
+        const next = prev + delta;
+        if (simDirection === 'forward') return next > SIM_END_X ? SIM_START_X : next;
+        return next < SIM_START_X ? SIM_END_X : next;
       });
       setSimTime((prev) => prev + dt);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [simState]);
+  }, [simState, simSpeed, simDirection]);
+
+  // Máquina de estados real del muting: se evalúa con cada avance de la simulación.
+  useEffect(() => {
+    if (simState === 'idle') return;
+    const loadX0 = simPos + 100;
+    const loadX1 = loadX0 + (shortPallet ? 400 : 1000);
+    const mutingValid = mutingHeight >= 200 && mutingHeight <= 250;
+    const inputs = {
+      beam1: loaded && loadX1 > MUTING_BEAM_1_X && loadX0 < MUTING_BEAM_1_X,
+      beam2: loaded && loadX1 > MUTING_BEAM_2_X && loadX0 < MUTING_BEAM_2_X,
+      barrier: loaded && loadX1 > BARRIER_X && loadX0 < BARRIER_X,
+    };
+    const prev = mutingMachineRef.current;
+    const next = stepMuting(prev, inputs, simTime * 1000, MUTING_TIMEOUT_MS, mutingValid);
+    const changed =
+      next.phase !== prev.phase ||
+      next.fault !== prev.fault ||
+      next.ossd !== prev.ossd ||
+      next.sequenceStart !== prev.sequenceStart ||
+      next.mutingStart !== prev.mutingStart ||
+      next.sequenceMs !== prev.sequenceMs;
+    if (changed) {
+      mutingMachineRef.current = next;
+      setMutingMachine(next);
+    }
+  }, [simPos, simTime, simState, loaded, mutingHeight, shortPallet]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -527,9 +599,11 @@ export function HelpPage() {
     const palletBaseZ = usesReference ? (floorReference ? 0 : CONVEYOR_TOP) : CONVEYOR_TOP;
     const showMovingPallet = usesReference && simState !== 'idle';
     const palletOffset = showMovingPallet ? simPos - PALLET_X0 : 0;
-    drawPallet(ctx, project, palletBaseZ, palletOffset);
+    const simPalletLength = shortPallet && usesReference ? 600 : 1200;
+    const simLoadLength = shortPallet && usesReference ? 400 : 1000;
+    drawPallet(ctx, project, palletBaseZ, palletOffset, simPalletLength);
     if (topic === 'muting' && loaded) {
-      drawLoad(ctx, project, palletBaseZ, palletOffset);
+      drawLoad(ctx, project, palletBaseZ, palletOffset, simLoadLength);
     }
 
     if (topic === 'barriers') {
@@ -561,12 +635,12 @@ export function HelpPage() {
       // Zona válida: 50-100 mm por encima de la parte superior del pallet (150 mm sobre la referencia).
       const mutingInRange = mutingHeight >= 200 && mutingHeight <= 250;
       const loadX0 = simPos + 100;
-      const loadX1 = simPos + 1100;
+      const loadX1 = loadX0 + simLoadLength;
       const beam1Cut = loaded && loadX1 > beam1X && loadX0 < beam1X;
       const beam2Cut = loaded && loadX1 > beam2X && loadX0 < beam2X;
       // Secuencia: 1.ª fotocélula, 2.ª fotocélula y, mientras ambas siguen cortadas, la barrera.
       // La baliza se mantiene hasta que el pallet termina de cruzar la barrera.
-      const mutingActive = mutingInRange && loaded && loadX1 > beam2X && loadX0 <= barrierX;
+      const mutingActive = mutingMachine.phase === 'active';
       const beam1Blocked = !mutingInRange || beam1Cut;
       const beam2Blocked = !mutingInRange || beam2Cut;
       const beam1Color = beam1Blocked ? '#fb7185' : '#34d399';
@@ -580,6 +654,8 @@ export function HelpPage() {
         showTerminals: false,
         mutingActive,
         flash,
+        showOssd: true,
+        ossd: mutingMachine.ossd,
       });
       // Las dos fotocélulas, una al lado de la otra, en el lateral cercano.
       drawSensor(ctx, project, beam1X, PHOTO_Y_NEAR, beamZ, '#38bdf8', 'Muting 1');
@@ -634,7 +710,7 @@ export function HelpPage() {
 
     }
 
-  }, [topic, size, view, barrierHeight, barrierRef, mutingHeight, loaded, mirrorMode, simState, simPos, simTime]);
+  }, [topic, size, view, barrierHeight, barrierRef, mutingHeight, loaded, mirrorMode, simState, simPos, simTime, mutingMachine, shortPallet]);
 
   const pointerPos = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -651,26 +727,35 @@ export function HelpPage() {
 
   const currentTopic = TOPICS.find((t) => t.id === topic) ?? TOPICS[0];
   const canSimulate = topic === 'barriers' || topic === 'muting';
-  const simProgress = Math.max(0, Math.min(100, Math.round(((simPos - SIM_START_X) / (SIM_END_X - SIM_START_X)) * 100)));
+  const simStartPos = simDirection === 'forward' ? SIM_START_X : SIM_END_X;
+  const simProgress =
+    simDirection === 'forward'
+      ? Math.max(0, Math.min(100, Math.round(((simPos - SIM_START_X) / (SIM_END_X - SIM_START_X)) * 100)))
+      : Math.max(0, Math.min(100, Math.round(((SIM_END_X - simPos) / (SIM_END_X - SIM_START_X)) * 100)));
   const simLoadX0 = simPos + 100;
-  const simLoadX1 = simPos + 1100;
+  const simLoadX1 = simPos + 100 + (shortPallet ? 400 : 1000);
   const simBeam1Cut = loaded && simLoadX1 > MUTING_BEAM_1_X && simLoadX0 < MUTING_BEAM_1_X;
   const simBeam2Cut = loaded && simLoadX1 > MUTING_BEAM_2_X && simLoadX0 < MUTING_BEAM_2_X;
   const simBarrierCut = loaded && simLoadX1 > BARRIER_X && simLoadX0 < BARRIER_X;
-  const simMutingActive =
-    topic === 'muting' &&
-    mutingOk &&
-    loaded &&
-    simLoadX1 > MUTING_BEAM_2_X &&
-    simLoadX0 <= BARRIER_X;
+  const simMutingActive = topic === 'muting' && mutingMachine.phase === 'active';
+  const simFaulted = topic === 'muting' && mutingMachine.phase === 'fault';
+  const sequenceElapsedMs =
+    mutingMachine.sequenceStart === null
+      ? null
+      : mutingMachine.sequenceMs !== null
+        ? mutingMachine.sequenceMs
+        : Math.max(0, simTime * 1000 - mutingMachine.sequenceStart);
 
   const toggleSimulation = () => {
     if (simState === 'running') {
       setSimState('paused');
       return;
     }
-    if (simState === 'idle') {
-      setSimPos(SIM_START_X);
+    if (simState === 'idle' || mutingMachine.phase === 'fault') {
+      const idle = resetMutingState();
+      mutingMachineRef.current = idle;
+      setMutingMachine(idle);
+      setSimPos(simStartPos);
       setSimTime(0);
     }
     setSimState('running');
@@ -678,9 +763,40 @@ export function HelpPage() {
 
   const stopSimulation = () => {
     setSimState('idle');
-    setSimPos(SIM_START_X);
+    setSimPos(simStartPos);
     setSimTime(0);
+    const idle = resetMutingState();
+    mutingMachineRef.current = idle;
+    setMutingMachine(idle);
   };
+
+  const stepSimulation = () => {
+    if (simState === 'running') setSimState('paused');
+    let basePos = simPos;
+    let baseTime = simTime;
+    if (simState === 'idle' || mutingMachine.phase === 'fault') {
+      const idle = resetMutingState();
+      mutingMachineRef.current = idle;
+      setMutingMachine(idle);
+      basePos = simStartPos;
+      baseTime = 0;
+    }
+    const stepMm = 100;
+    const dt = stepMm / (SIM_SPEED * simSpeed);
+    let nextPos = basePos + (simDirection === 'forward' ? stepMm : -stepMm);
+    if (simDirection === 'forward' && nextPos > SIM_END_X) nextPos = SIM_START_X;
+    if (simDirection === 'reverse' && nextPos < SIM_START_X) nextPos = SIM_END_X;
+    setSimPos(nextPos);
+    setSimTime(baseTime + dt);
+    setSimState('paused');
+  };
+
+  // Un fallo de secuencia detiene la animación para que se pueda inspeccionar.
+  useEffect(() => {
+    if (topic === 'muting' && mutingMachine.phase === 'fault' && simState === 'running') {
+      setSimState('paused');
+    }
+  }, [topic, mutingMachine.phase, simState]);
 
   return (
     <div className="mx-auto w-full max-w-[1700px] space-y-4 px-3 py-4 sm:px-5 lg:px-6">
@@ -789,6 +905,14 @@ export function HelpPage() {
             onRotateLeft={() => setView((prev) => ({ ...prev, yaw: prev.yaw - 0.25 }))}
             onRotateRight={() => setView((prev) => ({ ...prev, yaw: prev.yaw + 0.25 }))}
             onReset={() => setView(DEFAULT_VIEW)}
+            presets={VIEW_PRESETS.map((preset) => ({
+              label: preset.label,
+              active:
+                Math.abs(view.yaw - preset.view.yaw) < 0.01 &&
+                Math.abs(view.pitch - preset.view.pitch) < 0.01 &&
+                Math.abs(view.zoom - preset.view.zoom) < 0.01,
+              onClick: () => setView(preset.view),
+            }))}
           />
         </div>
         </div>
@@ -808,15 +932,30 @@ export function HelpPage() {
                 </div>
                 <span
                   className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold ${
-                    simState === 'running'
-                      ? 'bg-emerald-500/15 text-emerald-300'
-                      : simState === 'paused'
-                        ? 'bg-amber-500/15 text-amber-300'
-                        : 'bg-slate-800 text-slate-400'
+                    simFaulted
+                      ? 'bg-rose-500/20 text-rose-300'
+                      : simState === 'running'
+                        ? 'bg-emerald-500/15 text-emerald-300'
+                        : simState === 'paused'
+                          ? 'bg-amber-500/15 text-amber-300'
+                          : 'bg-slate-800 text-slate-400'
                   }`}
                 >
-                  {simState === 'running' ? 'En marcha' : simState === 'paused' ? 'Pausada' : 'Detenida'}
+                  {simFaulted ? 'Fallo' : simState === 'running' ? 'En marcha' : simState === 'paused' ? 'Pausada' : 'Detenida'}
                 </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Sentido</span>
+                <div className="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5">
+                  <button type="button" onClick={() => setSimDirection('forward')} title="Avance del pallet" className={`min-h-[28px] rounded-md px-2 text-[10px] font-bold ${simDirection === 'forward' ? 'bg-sky-500 text-slate-950' : 'text-slate-300'}`}>→ Avance</button>
+                  <button type="button" onClick={() => setSimDirection('reverse')} title="Marcha atrás" className={`min-h-[28px] rounded-md px-2 text-[10px] font-bold ${simDirection === 'reverse' ? 'bg-amber-500 text-slate-950' : 'text-slate-300'}`}>← Retroceso</button>
+                </div>
+                <span className="ml-auto text-[9px] font-bold uppercase tracking-wide text-slate-500">Velocidad</span>
+                <div className="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5">
+                  {[0.5, 1, 2].map((speed) => (
+                    <button key={speed} type="button" onClick={() => setSimSpeed(speed)} className={`min-h-[28px] rounded-md px-2 text-[10px] font-bold ${simSpeed === speed ? 'bg-sky-500 text-slate-950' : 'text-slate-300'}`}>{speed}×</button>
+                  ))}
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
@@ -825,11 +964,13 @@ export function HelpPage() {
                   className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-3 text-[11px] font-extrabold transition ${
                     simState === 'running'
                       ? 'border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
-                      : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                      : simFaulted
+                        ? 'border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
+                        : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
                   }`}
                 >
                   {simState === 'running' ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  {simState === 'running' ? 'Pausar' : simState === 'paused' ? 'Reanudar' : 'Iniciar'}
+                  {simState === 'running' ? 'Pausar' : simFaulted ? 'Reiniciar' : simState === 'paused' ? 'Reanudar' : 'Iniciar'}
                 </button>
                 <button
                   type="button"
@@ -838,6 +979,26 @@ export function HelpPage() {
                   className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 text-[11px] font-extrabold text-slate-300 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Square className="h-3.5 w-3.5" /> Detener
+                </button>
+                <button
+                  type="button"
+                  onClick={stepSimulation}
+                  title="Avanza 100 mm y deja la simulación en pausa"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 text-[11px] font-extrabold text-slate-300 hover:bg-slate-800"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" /> Paso
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShortPallet((value) => !value)}
+                  title="Simula un pallet corto de 600 mm en lugar de 1200 mm"
+                  className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-3 text-[11px] font-extrabold ${
+                    shortPallet
+                      ? 'border-amber-500/50 bg-amber-500/15 text-amber-300 hover:bg-amber-500/20'
+                      : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  Pallet corto
                 </button>
                 {simState !== 'idle' && (
                   <span className="ml-auto font-mono-ind text-[10px] text-slate-500">{simProgress}%</span>
@@ -856,9 +1017,30 @@ export function HelpPage() {
                       3. Barrera
                     </span>
                   </div>
-                  <div className="text-[10px] leading-snug text-slate-500">
-                    Secuencia: 1.ª fotocélula → 2.ª fotocélula → barrera.
+                  <div className="grid grid-cols-2 gap-1 text-[10px]">
+                    <span className="rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-slate-400">
+                      Estado: <b className={mutingMachine.phase === 'fault' ? 'text-rose-300' : mutingMachine.phase === 'active' ? 'text-emerald-300' : 'text-slate-200'}>{MUTING_PHASE_LABEL[mutingMachine.phase]}</b>
+                    </span>
+                    <span className="rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-slate-400">
+                      Tiempo: <b className="font-mono-ind text-slate-200">{sequenceElapsedMs === null ? '—' : `${(sequenceElapsedMs / 1000).toFixed(1)} s`}</b>
+                    </span>
                   </div>
+                  <div className="flex items-center justify-between gap-2 rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-[10px]">
+                    <span className="font-bold text-slate-400">Salida de seguridad</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <i className={`h-2 w-2 rounded-full ${mutingMachine.ossd ? 'bg-emerald-400 shadow-[0_0_8px_2px_rgba(52,211,153,0.55)]' : 'bg-rose-400 shadow-[0_0_8px_2px_rgba(251,113,133,0.55)]'}`} />
+                      <b className={mutingMachine.ossd ? 'text-emerald-300' : 'text-rose-300'}>OSSD {mutingMachine.ossd ? 'ON' : 'OFF'}</b>
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[10px] leading-snug text-slate-500">
+                    <span>Secuencia: 1.ª fotocélula → 2.ª fotocélula → barrera.</span>
+                    <span className="whitespace-nowrap font-mono-ind">Timeout {MUTING_TIMEOUT_MS / 1000} s</span>
+                  </div>
+                  {mutingMachine.phase === 'fault' && (
+                    <div className="rounded-lg border border-rose-500/50 bg-rose-500/10 p-2 text-[10px] font-bold leading-snug text-rose-200">
+                      {mutingFaultLabel(mutingMachine.fault)}
+                    </div>
+                  )}
                 </>
               )}
               {simMutingActive && (
@@ -870,11 +1052,13 @@ export function HelpPage() {
               <p className="text-[10px] leading-snug text-slate-500">
                 {simState === 'idle'
                   ? 'Pulsa Iniciar para ver el pallet pasar bajo la barrera.'
-                  : simState === 'paused'
-                    ? 'Pausada. Puedes ajustar los valores y reanudar o detener.'
-                    : topic === 'muting'
-                      ? 'Puedes ajustar altura, referencia o carga mientras se mueve.'
-                      : 'Puedes ajustar altura o referencia mientras se mueve.'}
+                  : simFaulted
+                    ? 'Simulación detenida por fallo. Reinicia o pulsa Detener para volver a la vista fija.'
+                    : simState === 'paused'
+                      ? 'Pausada. Puedes ajustar los valores y reanudar o detener.'
+                      : topic === 'muting'
+                        ? 'Puedes ajustar altura, referencia o carga mientras se mueve.'
+                        : 'Puedes ajustar altura o referencia mientras se mueve.'}
               </p>
             </div>
           )}

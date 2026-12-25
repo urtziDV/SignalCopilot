@@ -6,7 +6,7 @@
 
 ### La «navaja suiza» local para puesta en marcha de PLCs, I/O Check, diagnóstico online, servos/variadores y informe de pruebas de inicio PEM
 
-[![Versión](https://img.shields.io/badge/versión-v0.8.23-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot/releases)
+[![Versión](https://img.shields.io/badge/versión-v0.8.24-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot/releases)
 [![Plataforma](https://img.shields.io/badge/Windows-Setup.exe_%2B_Wi--Fi_LAN-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#-arranque-rápido-en-windows)
 [![Tests](https://img.shields.io/badge/pytest-87_passed-10b981?style=for-the-badge&logo=pytest&logoColor=white)](#-tests-y-validación)
 [![Licencia](https://img.shields.io/badge/Licencia-Propietaria_(No_copia_%2F_No_comercial)-e11d48?style=for-the-badge)](LICENSE)
@@ -70,7 +70,7 @@ Pensada para el día a día real en planta y para las pruebas de inicio PEM:
 | **9. Comprobador RESUMEN ↔ Esquema** | Cruza las señales y servos/variadores importados del **RESUMEN** con los marcadores del **esquema PDF**: tarjetas/módulos del esquema sin referencia en el RESUMEN, servos/variadores sin hoja y señales con dirección o referencia PLC duplicada. |
 | **10. Experiencia, Instalador & Updates** | **Modo oscuro / claro** de alto contraste con botón Sol/Luna persistido, **icono propio** en EXEs/accesos directos/favicon, **instalador GUI `SignalCopilot-Setup-<versión>.exe`**, lanzador **`SignalCopilot.exe`** con apertura automática del navegador, CI de **GitHub Releases** y **auto-actualizador en segundo plano**. |
 | **11. Layout 3D interactivo** | Visor 3D del proyecto con señales, elementos, variadores y robots. Detecta posiciones desde las hojas **LAYOUT INSTALACION** del esquema PDF por nomenclatura, permite recolocar y guardar posiciones, filtrar/buscar y pulsar sensores o salidas desde el propio plano. |
-| **12. Ayuda 3D para nuevos** | Presentación interactiva con escenas 3D a escala real para criterios de campo: barrera fotoeléctrica emisor–receptor con hueco de 165–200 mm, muting secuencial con dos fotocélulas alineadas en un lateral, espejos en el opuesto y haces cruzados (Muting 1 → Muting 2 → barrera), y montaje diagonal de fotocélula con espejo. Pallets EU 1200 × 800 × 150 mm, paletizado de cajas 4 × 3 × 2 y resto de elementos proporcionados. Simulación de paso de pallets con Iniciar/Pausar/Detener y baliza blanca de muting sobre el emisor. |
+| **12. Ayuda 3D para nuevos** | Presentación interactiva con escenas 3D a escala real para criterios de campo: barrera fotoeléctrica emisor–receptor con hueco de 165–200 mm, muting secuencial con dos fotocélulas alineadas en un lateral, espejos en el opuesto y haces cruzados (Muting 1 → Muting 2 → barrera), y montaje diagonal de fotocélula con espejo. Pallets EU 1200 × 800 × 150 mm, paletizado de cajas 4 × 3 × 2 y resto de elementos proporcionados. Simulación con máquina de estados de muting, fallos, timeout, OSSD, baliza blanca, avance/retroceso, velocidad, paso a paso y pallet corto; vistas predefinidas y encuadre automático. |
 | **13. Analizador de backup ASi** | Sube un `.ASCFZ` de ASimon (y opcionalmente tags de TIA) para revisar maestro, circuitos, esclavos, direccionamiento, corriente, bits estándar en safety, filtros de diagnóstico y opciones que ocultan errores, con causa y recomendación. |
 
 ---

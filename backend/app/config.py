@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="SIGNALCOPILOT_", extra="ignore")
 
     APP_NAME: str = "SignalCopilot"
-    APP_VERSION: str = "0.8.23"
+    APP_VERSION: str = "0.8.24"
     GITHUB_REPO: str = "urtziDV/SignalCopilot"
     UPDATE_CHECK_ON_STARTUP: bool = True
     HOST: str = "0.0.0.0"

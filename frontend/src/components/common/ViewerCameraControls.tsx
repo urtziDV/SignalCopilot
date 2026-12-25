@@ -6,6 +6,7 @@ export function ViewerCameraControls({
   onRotateLeft,
   onRotateRight,
   onReset,
+  presets,
   className = '',
 }: {
   onZoomIn: () => void;
@@ -13,6 +14,7 @@ export function ViewerCameraControls({
   onRotateLeft: () => void;
   onRotateRight: () => void;
   onReset: () => void;
+  presets?: Array<{ label: string; active?: boolean; onClick: () => void }>;
   className?: string;
 }) {
   const buttonClass =
@@ -45,6 +47,23 @@ export function ViewerCameraControls({
       <span className="hidden px-1 text-[9px] leading-snug text-slate-500 lg:inline">
         Botón derecho + arrastrar: girar · rueda: zoom
       </span>
+      {presets && presets.length > 0 && (
+        <div className="flex w-full flex-wrap items-center gap-1 border-t border-slate-800/80 px-1 pt-1">
+          <span className="text-[9px] font-extrabold uppercase tracking-widest text-slate-500">Vistas</span>
+          {presets.map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={preset.onClick}
+              className={`min-h-[27px] rounded-lg px-2.5 text-[10px] font-bold ${
+                preset.active ? 'bg-sky-500/20 text-sky-300' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

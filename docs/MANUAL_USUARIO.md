@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.23
+> **Versión de referencia:** 0.8.24
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -504,7 +504,7 @@ La detección es orientativa: se basa en que el PDF tenga capa de texto y en que
 
 La pestaña **Ayuda 3D** es una guía visual para quien empieza: explica criterios de montaje con escenas tridimensionales que se pueden girar, ampliar y modificar.
 
-Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barra **Cámara** con botones etiquetados: **Acercar**, **Alejar**, **Girar izq.**, **Girar der.** y **Centrar**. Con ratón: **clic izquierdo** selecciona (y arrastra nodos en modo edición), **botón derecho + arrastrar** gira la cámara y la **rueda** hace zoom. En pantallas táctiles se mantiene el arrastre para girar. El giro y el zoom se realizan sobre el **centro del plano**, no sobre una esquina del sistema de coordenadas.
+Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barra **Cámara** con botones etiquetados: **Acercar**, **Alejar**, **Girar izq.**, **Girar der.** y **Centrar**, además de vistas predefinidas **Isométrica**, **Frontal**, **Lateral** y **Cenital**. Con ratón: **clic izquierdo** selecciona (y arrastra nodos en modo edición), **botón derecho + arrastrar** gira la cámara y la **rueda** hace zoom. En pantallas táctiles se mantiene el arrastre para girar. El giro y el zoom se realizan sobre el **centro del plano**, no sobre una esquina del sistema de coordenadas. La vista inicial de Ayuda 3D se encuadra automáticamente para dejar ver toda la barrera.
 
 ### 16.1. Barreras y resguardos
 
@@ -528,6 +528,8 @@ Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barr
 - Si queda entre la parte superior del pallet y **50 mm por encima**, es incorrecto por demasiado cerca.
 - Si queda a **más de 100 mm por encima** de la parte superior del pallet, es incorrecto por demasiado alto: puede no detectar la carga.
 - **Simulación:** con **Iniciar** se ve el pallet cargado o vacío pasando bajo la barrera; se puede **Pausar**, **Reanudar** o **Detener**. La altura, la referencia y el estado de carga se pueden cambiar en marcha.
+- **Controles de simulación:** sentido **Avance/Retroceso**, velocidad **0,5× / 1× / 2×**, botón **Paso** (avanza 100 mm y pausa) y opción **Pallet corto** (600 mm) para probar secuencias incompletas. El retroceso provoca el fallo de barrera sin secuencia; el pallet corto libera Muting 1 antes de tiempo.
+- **Máquina de estados:** la escena evalúa de verdad `espera → Muting 1 → Muting 2 → MUTING ACTIVO → fin`. Muestra el estado actual, el tiempo de secuencia, el estado de la salida de seguridad **OSSD ON/OFF** en emisor y receptor y, si procede, el fallo: Muting 2 primero, Muting 1 liberada antes de tiempo, barrera sin secuencia o timeout de 10 s. Un fallo detiene la simulación y exige **Reiniciar** o **Detener**.
 - **Baliza de muting:** si la barrera y las fotocélulas están correctamente posicionadas y se completa la secuencia `Muting 1 → Muting 2 → barrera`, aparece una **baliza blanca parpadeante sobre el emisor** con el rótulo `MUTING`, y el panel muestra `MUTING ACTIVO`. La baliza permanece hasta que el pallet termina de cruzar la barrera. Con el pallet vacío o con una altura incorrecta no se activa.
 
 ### 16.3. Fotocélula con espejo

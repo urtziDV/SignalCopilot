@@ -43,6 +43,12 @@ const FILTERS: Array<{ id: KindFilter; label: string }> = [
 
 const ZONE_COLORS = ['#0ea5e9', '#14b8a6', '#a78bfa', '#f59e0b', '#f472b6', '#84cc16', '#fb7185', '#38bdf8'];
 const DEFAULT_VIEW: View = { yaw: -0.65, pitch: 0.92, zoom: 0.92 };
+const VIEW_PRESETS: Array<{ label: string; view: View }> = [
+  { label: 'Isométrica', view: DEFAULT_VIEW },
+  { label: 'Frontal', view: { yaw: 0, pitch: 0.6, zoom: 0.95 } },
+  { label: 'Lateral', view: { yaw: -Math.PI / 2, pitch: 0.65, zoom: 0.9 } },
+  { label: 'Cenital', view: { yaw: 0, pitch: 1.32, zoom: 0.9 } },
+];
 
 function nodeColor(node: LayoutNode, live?: boolean | null): string {
   if (node.kind === 'signal') {
@@ -969,6 +975,14 @@ export function LayoutPage() {
             onRotateLeft={() => setView((v) => ({ ...v, yaw: v.yaw - 0.25 }))}
             onRotateRight={() => setView((v) => ({ ...v, yaw: v.yaw + 0.25 }))}
             onReset={() => setView(DEFAULT_VIEW)}
+            presets={VIEW_PRESETS.map((preset) => ({
+              label: preset.label,
+              active:
+                Math.abs(view.yaw - preset.view.yaw) < 0.01 &&
+                Math.abs(view.pitch - preset.view.pitch) < 0.01 &&
+                Math.abs(view.zoom - preset.view.zoom) < 0.01,
+              onClick: () => setView(preset.view),
+            }))}
           />
         </div>
         </div>
