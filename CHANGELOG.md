@@ -1,0 +1,312 @@
+# Changelog
+
+Todos los cambios notables de **SignalCopilot** se documentan en este archivo.
+
+El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/es-ES/1.1.0/)
+y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/).
+
+## [No publicado]
+
+### Añadido
+
+- En preparación: biblioteca ampliada de códigos de error y guías de resolución para variadores y servos Siemens, Omron y Lenze.
+
+## [0.8.33] - 2026-12-25
+
+### Añadido
+
+- Insignia **BETA** en la barra superior y en la cabecera de Ayuda 3D.
+- Aviso de versión beta en la cabecera de la documentación.
+
+### Cambiado
+
+- Se documenta el historial de versiones en `CHANGELOG.md` siguiendo Keep a Changelog y SemVer.
+
+## [0.8.32] - 2026-12-25
+
+### Añadido
+
+- Modo operador en I/O Check: navegación con `J/K` y flechas, `O` para OK, `N` para NOK, `Enter` para fijar la DI esperada y `Esc` para salir.
+- Botón **Siguiente pendiente**, selección múltiple con acciones masivas OK/NOK/Pendiente y botón **Seleccionar visibles**.
+- Modo compacto de filas.
+- Cabecera de filtros fija en escritorio.
+- Persistencia por proyecto de pestaña, filtros, búsqueda, orden, agrupación, auto-siguiente y preferencias de DO.
+- Carga diferida de páginas y división del bundle por rutas.
+- Caché del fondo estático del canvas de Ayuda 3D (suelo y cuerpo del conveyor).
+- Actualización selectiva de lecturas en vivo y `useDeferredValue` para el buscador.
+
+### Cambiado
+
+- Las filas de I/O Check usan `content-visibility: auto` para reducir el trabajo de pintado en listas largas.
+- El bundle principal pasa de ~810 KB a ~282 KB (84 KB gzip); las páginas se cargan bajo demanda.
+
+### Corregido
+
+- Lecturas repetidas sin cambios ya no provocan actualizaciones ni repintados innecesarios.
+
+## [0.8.31] - 2026-12-25
+
+### Corregido
+
+- Columnas de las filas de I/O Check alineadas con anchos fijos para **Esperar**, estado, OK/NOK y acciones.
+- Los huecos de esquema y foto se reservan aunque la fila no tenga esos elementos, evitando el desfase entre filas.
+- Mismo tratamiento aplicado a **Salidas (DO)**.
+
+## [0.8.30] - 2026-12-25
+
+### Cambiado
+
+- El panel de simulación se mueve debajo del lienzo 3D de Ayuda 3D para acortar la columna de ajustes de montaje.
+
+## [0.8.29] - 2026-12-25
+
+### Corregido
+
+- Conveyor ampliado a 4000 × 1000 mm, con 2000 mm antes y 2000 mm después de la barrera.
+- Suelo ampliado a 4600 × 1600 mm para soportar el nuevo tramo.
+- El recorrido del pallet se limita a `x = 3100` para que el pallet completo nunca sobresalga del conveyor.
+
+## [0.8.28] - 2026-12-25
+
+### Añadido
+
+- Gestión automática de etiquetas para evitar solapes en las escenas de Ayuda 3D y Layout 3D.
+- Botón **Enfocar cámara** en Layout 3D para situar el pivote de giro/zoom en el elemento seleccionado.
+- **Centrar** limpia el enfoque de cámara.
+
+## [0.8.27] - 2026-12-25
+
+### Añadido
+
+- Marcas en movimiento sobre los rodillos, sincronizadas con la simulación.
+- Sombras suaves bajo conveyor y pallets.
+
+## [0.8.26] - 2026-12-25
+
+### Añadido
+
+- Zoom con pinza táctil en Layout 3D y Ayuda 3D.
+- Doble toque/clic para centrar la vista.
+- Capas de visualización en Ayuda 3D: conveyor, pallet, carga, sensores y cotas.
+
+## [0.8.25] - 2026-12-25
+
+### Añadido
+
+- Cola de 1–3 pallets en pasadas consecutivas.
+- Escenario de fallo **Muting 2 primero**.
+- Film de embalaje, cinta y etiquetas en las cajas del paletizado.
+
+## [0.8.24] - 2026-12-25
+
+### Añadido
+
+- Máquina de estados real de muting: `espera → Muting 1 → Muting 2 → MUTING ACTIVO → fin`.
+- Fallos de secuencia: Muting 2 primero, liberación prematura, barrera sin secuencia y timeout de 10 s.
+- Estado OSSD visible en emisor, receptor y panel.
+- Tiempo de secuencia, paso actual y estado de la máquina.
+- Controles de avance/retroceso, velocidad 0,5×/1×/2×, paso a paso y pallet corto.
+- Vistas predefinidas Isométrica, Frontal, Lateral y Cenital; encuadre inicial ajustado.
+
+## [0.8.23] - 2026-12-25
+
+### Corregido
+
+- Haces de muting cruzados con las fotocélulas en el mismo lateral y los espejos en el opuesto.
+
+## [0.8.22] - 2026-12-25
+
+### Corregido
+
+- Secuencia de muting ajustada con fotocélulas escalonadas.
+
+## [0.8.21] - 2026-12-25
+
+### Corregido
+
+- Espejos de muting situados a 50 mm antes de la barrera de seguridad.
+
+## [0.8.20] - 2026-12-25
+
+### Añadido
+
+- Carga paletizada con cajas de cartón en lugar de bloque.
+
+## [0.8.19] - 2026-12-25
+
+### Añadido
+
+- Animación de pallets con Iniciar/Pausar/Detener y baliza de muting.
+
+## [0.8.18] - 2026-12-25
+
+### Añadido
+
+- Pallet EUR a escala real (1200 × 800 × 150 mm) y escena proporcional.
+
+## [0.8.17] - 2026-12-25
+
+### Corregido
+
+- Espejo diagonal elevado justo por encima de la tangente de los rodillos.
+
+## [0.8.16] - 2026-12-25
+
+### Corregido
+
+- Altura de las fotocélulas de muting limitada a 50–100 mm por encima del pallet.
+
+## [0.8.15] - 2026-12-25
+
+### Corregido
+
+- Giro y zoom de los visores 3D alrededor del centro del plano, no de la esquina.
+
+## [0.8.14] - 2026-12-25
+
+### Corregido
+
+- Referencia compartida de suelo/rodillos en el ejemplo de muting.
+
+## [0.8.13] - 2026-12-25
+
+### Cambiado
+
+- Botón derecho para orbitar y clic izquierdo para seleccionar de forma predecible.
+
+## [0.8.12] - 2026-12-25
+
+### Añadido
+
+- Barra de cámara con controles etiquetados en los visores 3D.
+
+## [0.8.11] - 2026-12-25
+
+### Corregido
+
+- Pallet apoyado en el suelo y conveyor oculto cuando la referencia es el suelo.
+
+## [0.8.10] - 2026-12-25
+
+### Corregido
+
+- Pallet de 150 mm dibujado a escala y ajustado al conveyor.
+
+## [0.8.9] - 2026-12-25
+
+### Cambiado
+
+- Barrera modelada como pareja emisor-receptor fotoeléctrica.
+
+## [0.8.8] - 2026-12-25
+
+### Corregido
+
+- Hueco válido de barrera limitado a 165–200 mm.
+
+## [0.8.7] - 2026-12-25
+
+### Corregido
+
+- Fotocélula de espejo rebajada y ajuste de soporte de 300 mm visible.
+
+## [0.8.6] - 2026-12-25
+
+### Corregido
+
+- Bloques de pallet proporcionados, etiquetas de contraste y cotas dinámicas.
+
+## [0.8.5] - 2026-12-25
+
+### Corregido
+
+- Barreras laterales y muting con haces cruzados y espejos.
+
+## [0.8.4] - 2026-12-25
+
+### Cambiado
+
+- Controles de simulador ocultos salvo en el proyecto Demo.
+
+## [0.8.3] - 2026-12-25
+
+### Corregido
+
+- Referencia PLC, seguridad, bus y estado visibles en móvil.
+
+## [0.8.2] - 2026-12-25
+
+### Añadido
+
+- Miniaturas de evidencia fotográfica y visor ampliado.
+
+## [0.8.1] - 2026-12-25
+
+### Cambiado
+
+- Salidas DO mostradas como lista compacta por defecto, con selector de tarjetas.
+
+## [0.8.0] - 2026-12-24
+
+### Añadido
+
+- Análisis de backups ASimon y exportaciones de tags TIA.
+
+## [0.7.0] - 2026-12-24
+
+### Añadido
+
+- Ayuda 3D interactiva de barreras, muting y fotocélulas con espejo.
+
+## [0.6.0] - 2026-12-24
+
+### Añadido
+
+- Layout 3D interactivo del proyecto extraído de las hojas de esquema.
+
+## [0.5.16 y anteriores] - hasta 2026-12-24
+
+### Añadido
+
+- Historial anterior: navegador OPC UA, presencia multitécnico, panel de robots, importador de backups, topología LLDP/SNMP, informes PEM, ES/EN, QR móvil, visor PLC.DB, comprobador de coherencia RESUMEN/esquema, designaciones eléctricas editables y vista móvil simplificada.
+
+> Para el detalle completo de versiones anteriores a 0.8.0, consulta las
+> [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
+
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.33...HEAD
+[0.8.33]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.33
+[0.8.32]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.32
+[0.8.31]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.31
+[0.8.30]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.30
+[0.8.29]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.29
+[0.8.28]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.28
+[0.8.27]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.27
+[0.8.26]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.26
+[0.8.25]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.25
+[0.8.24]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.24
+[0.8.23]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.23
+[0.8.22]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.22
+[0.8.21]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.21
+[0.8.20]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.20
+[0.8.19]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.19
+[0.8.18]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.18
+[0.8.17]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.17
+[0.8.16]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.16
+[0.8.15]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.15
+[0.8.14]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.14
+[0.8.13]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.13
+[0.8.12]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.12
+[0.8.11]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.11
+[0.8.10]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.10
+[0.8.9]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.9
+[0.8.8]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.8
+[0.8.7]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.7
+[0.8.6]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.6
+[0.8.5]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.5
+[0.8.4]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.4
+[0.8.3]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.3
+[0.8.2]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.2
+[0.8.1]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.1
+[0.8.0]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.0
+[0.7.0]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.7.0
+[0.6.0]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.6.0

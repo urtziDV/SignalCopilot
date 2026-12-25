@@ -6,11 +6,12 @@
 
 ### La «navaja suiza» local para puesta en marcha de PLCs, I/O Check, diagnóstico online, servos/variadores y informe de pruebas de inicio PEM
 
-[![Versión](https://img.shields.io/badge/versión-v0.8.32-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot/releases)
+[![Versión](https://img.shields.io/badge/versión-v0.8.33-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot/releases)
 [![Plataforma](https://img.shields.io/badge/Windows-Setup.exe_%2B_Wi--Fi_LAN-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#-arranque-rápido-en-windows)
 [![Tests](https://img.shields.io/badge/pytest-87_passed-10b981?style=for-the-badge&logo=pytest&logoColor=white)](#-tests-y-validación)
 [![Licencia](https://img.shields.io/badge/Licencia-Propietaria_(No_copia_%2F_No_comercial)-e11d48?style=for-the-badge)](LICENSE)
 [![Manual](https://img.shields.io/badge/Docs-Manual_en_Español-f59e0b?style=for-the-badge&logo=readthedocs&logoColor=white)](docs/MANUAL_USUARIO.md)
+[![Changelog](https://img.shields.io/badge/Changelog-Keep_a_Changelog-0ea5e9?style=for-the-badge&logo=gitbook&logoColor=white)](CHANGELOG.md)
 [![Presentación](https://img.shields.io/badge/Presentación-Kaizen_Interactiva-22d3ee?style=for-the-badge)](docs/kaizen/SignalCopilot_Kaizen_Presentacion.html)
 
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)](backend/pyproject.toml)

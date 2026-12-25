@@ -471,6 +471,14 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
           )}
         </div>
 
+        {/* Beta badge */}
+        <span
+          title="Versión beta: funciones en validación con equipos de campo"
+          className="inline-flex min-h-[28px] items-center rounded-md border border-amber-400/60 bg-amber-500/15 px-2 text-[10px] font-extrabold uppercase tracking-widest text-amber-300"
+        >
+          BETA
+        </span>
+
         {/* Version / Auto-update pill */}
         {updateStatus && (
           <button
