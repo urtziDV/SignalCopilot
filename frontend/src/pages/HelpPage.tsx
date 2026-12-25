@@ -170,62 +170,50 @@ function drawConveyor(ctx: CanvasRenderingContext2D, project: Projector) {
   }
 }
 
-function drawSideBarriers(
+function drawPhotoBarrier(
   ctx: CanvasRenderingContext2D,
   project: Projector,
+  x: number,
+  bottom: number,
   options: {
-    bottom?: number;
     referenceZ?: number;
     color?: string;
-    alpha?: number;
-    labels?: boolean;
-    x1?: number;
-    x2?: number;
-    yNear?: number;
-    yFar?: number;
+    label?: string;
+    showTerminals?: boolean;
+    showGap?: boolean;
   } = {},
 ) {
   const {
-    bottom = 200,
     referenceZ = 0,
-    color = '#10b981',
-    alpha = 0.3,
-    labels = true,
-    x1 = 180,
-    x2 = 1020,
-    yNear = 180,
-    yFar = 620,
+    color = '#34d399',
+    label = 'BARRERA FOTOELÉCTRICA',
+    showTerminals = true,
+    showGap = true,
   } = options;
   const top = 900;
-  for (const y of [yNear - 9, yFar - 9]) {
-    // Hueco por debajo del panel lateral.
-    drawBox(ctx, project, x1, y, referenceZ, x2 - x1, 18, Math.max(1, bottom - referenceZ), color, 0.07);
-    drawBox(ctx, project, x1, y, bottom, x2 - x1, 18, Math.max(1, top - bottom), color, alpha);
+  const yNear = 180;
+  const yFar = 620;
+  if (showGap && bottom > referenceZ + 1) {
+    drawBox(ctx, project, x - 2, yNear - 4, referenceZ, 4, yFar - yNear + 8, bottom - referenceZ, color, 0.05);
   }
-  for (const x of [x1, x2]) {
-    for (const y of [yNear - 14, yFar - 14]) {
-      drawBox(ctx, project, x, y, referenceZ, 24, 28, top - referenceZ, '#f59e0b', 0.92);
-    }
+  // Dos únicas columnas: emisor en un lateral y receptor en el opuesto.
+  drawBox(ctx, project, x - 12, yNear - 22, bottom, 24, 44, top - bottom, '#f59e0b', 0.95);
+  drawBox(ctx, project, x - 12, yFar - 22, bottom, 24, 44, top - bottom, '#f59e0b', 0.95);
+  // Haces fotoeléctricos emitidos de un lateral al otro.
+  for (let z = bottom; z <= top; z += 52) {
+    drawBox(ctx, project, x - 3, yNear + 22, z, 6, yFar - yNear - 44, 6, color, 0.72);
   }
-  if (labels) {
-    for (const [y, name] of [[yNear, 'BARRERA LADO A'], [yFar, 'BARRERA LADO B']] as const) {
-      const pos = project(250, y, Math.min(840, bottom + 95));
-      drawCanvasLabel(ctx, pos.x, pos.y, name, color, { size: 10, weight: 800 });
-    }
+  if (bottom < top) {
+    drawBox(ctx, project, x - 2, yNear + 22, bottom, 4, yFar - yNear - 44, top - bottom, color, 0.05);
   }
-}
-
-function drawLightCurtain(ctx: CanvasRenderingContext2D, project: Projector, x = 780) {
-  // Postes de la barrera de seguridad (uno a cada lado del conveyor).
-  drawBox(ctx, project, x - 12, 162, 0, 24, 44, 900, '#f59e0b', 0.95);
-  drawBox(ctx, project, x - 12, 614, 0, 24, 44, 900, '#f59e0b', 0.95);
-  // Cortina óptica entre los postes.
-  drawBox(ctx, project, x - 4, 236, 120, 8, 332, 760, '#10b981', 0.16);
-  for (let y = 260; y <= 540; y += 40) {
-    drawBox(ctx, project, x - 3, y, 145, 6, 6, 710, '#34d399', 0.7);
+  const title = project(x, 400, 922);
+  drawCanvasLabel(ctx, title.x, title.y, label, color, { align: 'center', size: 10, weight: 800 });
+  if (showTerminals) {
+    const emitter = project(x, yNear, 560);
+    const receiver = project(x, yFar, 560);
+    drawCanvasLabel(ctx, emitter.x, emitter.y, 'EMISOR', '#fde68a', { align: 'center', size: 9 });
+    drawCanvasLabel(ctx, receiver.x, receiver.y, 'RECEPTOR', '#fde68a', { align: 'center', size: 9 });
   }
-  const label = project(x, 400, 930);
-  drawCanvasLabel(ctx, label.x, label.y, 'BARRERA', '#a7f3d0', { align: 'center', size: 10, weight: 800 });
 }
 
 function drawFloorMeasureX(
@@ -422,28 +410,18 @@ export function HelpPage() {
       const tooLow = barrierHeight < BARRIER_MIN_GAP;
       const ok = !tooLow && barrierHeight <= BARRIER_MAX_GAP;
       const color = ok ? '#34d399' : '#fb7185';
-      // Un resguardo lateral a cada lado del conveyor, no uno cruzado delante.
-      drawSideBarriers(ctx, project, {
-        bottom: barrierZ,
+      // Barrera fotoeléctrica: emisor en un lateral y receptor en el opuesto.
+      drawPhotoBarrier(ctx, project, 850, barrierZ, {
         referenceZ,
-        color: ok ? '#10b981' : '#f43f5e',
-        alpha: 0.32,
-        labels: true,
+        color: ok ? '#34d399' : '#fb7185',
+        label: tooLow ? 'PALLET VACÍO CORTA LA BARRERA' : ok ? 'BARRERA FOTOELÉCTRICA CORRECTA' : 'HUECO EXCESIVO',
+        showTerminals: true,
       });
       drawMeasure(ctx, project, 1040, 650, referenceZ, barrierZ, `${barrierHeight} mm`, color);
       const lowPoint = project(1040, 650, referenceZ);
       const highPoint = project(1040, 650, barrierZ);
       drawCanvasLabel(ctx, lowPoint.x - 12, lowPoint.y, barrierRef === 'rollers' ? 'RODILLOS' : 'SUELO', '#94a3b8', { align: 'right', size: 9 });
       drawCanvasLabel(ctx, highPoint.x - 12, highPoint.y, 'BORDE INFERIOR', '#94a3b8', { align: 'right', size: 9 });
-      const panelLabel = project(600, 168, Math.min(870, barrierZ + 75));
-      drawCanvasLabel(
-        ctx,
-        panelLabel.x,
-        panelLabel.y,
-        tooLow ? 'PALLET VACÍO CORTA LA BARRERA' : ok ? 'BARRERAS LATERALES CORRECTAS' : 'HUECO EXCESIVO',
-        ok ? '#a7f3d0' : '#fecdd3',
-        { align: 'center', size: 11, weight: 800 },
-      );
     }
 
     if (topic === 'muting') {
@@ -451,15 +429,12 @@ export function HelpPage() {
       const sensorX = 580;
       const blocked = mutingHeight >= 130 && mutingHeight <= (loaded ? LOAD_TOP : PALLET_TOP);
       const beamColor = blocked ? '#fb7185' : '#34d399';
-      // Laterales del conveyor + barrera de seguridad que se va a mutear.
-      drawSideBarriers(ctx, project, {
-        bottom: 200,
-        referenceZ: 0,
-        color: '#10b981',
-        alpha: 0.2,
-        labels: false,
+      // Barrera fotoeléctrica (emisor/receptor) que se va a mutear.
+      drawPhotoBarrier(ctx, project, barrierX, 200, {
+        color: '#34d399',
+        label: 'BARRERA',
+        showTerminals: false,
       });
-      drawLightCurtain(ctx, project, barrierX);
       if (loaded) drawLoad(ctx, project);
       // Dos fotocélulas (una por lateral), 200 mm antes de la barrera.
       drawSensor(ctx, project, sensorX, 180, mutingHeight, '#38bdf8', 'Muting 1');
@@ -720,13 +695,13 @@ export function HelpPage() {
                   {barrierLow
                     ? 'Hueco inferior a 165 mm: el pallet vacío (130–165 mm) puede cortar o golpear la barrera.'
                     : barrierOk
-                      ? 'Las barreras laterales dejan un hueco válido entre 165 y 200 mm. Comprueba ambas y también los extremos.'
+                      ? 'La barrera fotoeléctrica deja un hueco válido entre 165 y 200 mm. Comprueba emisor y receptor y también los extremos.'
                       : 'El hueco inferior supera los 200 mm. Una persona podría acceder por debajo y la barrera no protege.'}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cómo comprobarlo</div>
-                Mide con cinta desde el suelo o desde la generatriz superior del rodillo hasta el borde inferior de cada barrera lateral. El hueco debe quedar entre <b className="text-slate-200">165 y 200 mm</b>: por debajo de 165 mm el pallet vacío (130–165 mm) golpea la barrera; por encima de 200 mm queda un acceso inseguro.
+                Mide con cinta desde el suelo o desde la generatriz superior del rodillo hasta el borde inferior de la barrera fotoeléctrica. El hueco debe quedar entre <b className="text-slate-200">165 y 200 mm</b>: por debajo de 165 mm el pallet vacío (130–165 mm) golpea la barrera; por encima de 200 mm queda un acceso inseguro.
               </div>
             </>
           )}
@@ -773,7 +748,7 @@ export function HelpPage() {
               </div>
               <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] leading-relaxed text-slate-300">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-sky-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Montaje</div>
-                Barrera lateral a cada lado del conveyor. Dos fotocélulas a unos <b className="text-slate-100">200 mm antes de la barrera</b>, con espejos en el poste opuesto y haces cruzados que se cruzan unos <b className="text-slate-100">100 mm antes</b> del eje de la barrera.
+                Barrera fotoeléctrica (emisor/receptor) entre los postes del conveyor. Dos fotocélulas a unos <b className="text-slate-100">200 mm antes de la barrera</b>, con espejos en el poste opuesto y haces cruzados que se cruzan unos <b className="text-slate-100">100 mm antes</b> del eje de la barrera.
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cómo comprobarlo</div>
