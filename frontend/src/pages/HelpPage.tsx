@@ -38,7 +38,7 @@ type SimState = 'idle' | 'running' | 'paused';
 
 const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
   { id: 'barriers', label: 'Barreras y resguardos', subtitle: 'Hueco válido: 165–200 mm' },
-  { id: 'muting', label: 'Fotocélulas de muting', subtitle: 'Secuencia 1 → 2 → barrera · espejos' },
+  { id: 'muting', label: 'Fotocélulas de muting', subtitle: 'Secuencia 1 → 2 → barrera · haces cruzados' },
   { id: 'mirror', label: 'Fotocélula con espejo', subtitle: 'Montaje en diagonal para pallets' },
 ];
 
@@ -581,15 +581,15 @@ export function HelpPage() {
         mutingActive,
         flash,
       });
-      // Muting 1 (aguas arriba) y su espejo en el lado opuesto.
+      // Las dos fotocélulas, una al lado de la otra, en el lateral cercano.
       drawSensor(ctx, project, beam1X, PHOTO_Y_NEAR, beamZ, '#38bdf8', 'Muting 1');
+      drawSensor(ctx, project, beam2X, PHOTO_Y_NEAR, beamZ, '#38bdf8', 'Muting 2');
+      // Los dos espejos, uno al lado del otro, en el lateral opuesto.
       drawSensor(ctx, project, beam1X, PHOTO_Y_FAR, beamZ, '#a78bfa', 'Espejo 1');
-      // Muting 2 (más cerca de la barrera) y su espejo en el lado opuesto.
-      drawSensor(ctx, project, beam2X, PHOTO_Y_FAR, beamZ, '#38bdf8', 'Muting 2');
-      drawSensor(ctx, project, beam2X, PHOTO_Y_NEAR, beamZ, '#a78bfa', 'Espejo 2');
-      // Haces rectos y paralelos: el 1 se corta antes que el 2.
-      drawBeam(ctx, project, { x: beam1X, y: PHOTO_Y_NEAR, z: beamZ }, { x: beam1X, y: PHOTO_Y_FAR, z: beamZ }, beam1Color, beam1Blocked);
-      drawBeam(ctx, project, { x: beam2X, y: PHOTO_Y_FAR, z: beamZ }, { x: beam2X, y: PHOTO_Y_NEAR, z: beamZ }, beam2Color, beam2Blocked);
+      drawSensor(ctx, project, beam2X, PHOTO_Y_FAR, beamZ, '#a78bfa', 'Espejo 2');
+      // Haces cruzados: Muting 1 → Espejo 2 y Muting 2 → Espejo 1.
+      drawBeam(ctx, project, { x: beam1X, y: PHOTO_Y_NEAR, z: beamZ }, { x: beam2X, y: PHOTO_Y_FAR, z: beamZ }, beam1Color, beam1Blocked);
+      drawBeam(ctx, project, { x: beam2X, y: PHOTO_Y_NEAR, z: beamZ }, { x: beam1X, y: PHOTO_Y_FAR, z: beamZ }, beam2Color, beam2Blocked);
       drawFloorMeasureX(ctx, project, beam2X, barrierX, 1450, 0, '≈200 mm', '#38bdf8');
       drawFloorMeasureX(ctx, project, beam1X, beam2X, 1515, 0, '≈200 mm', '#38bdf8');
       // Acotación dinámica: altura del haz respecto a la misma referencia que la barrera.
@@ -991,7 +991,7 @@ export function HelpPage() {
               </div>
               <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] leading-relaxed text-slate-300">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-sky-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Montaje</div>
-                Barrera fotoeléctrica (emisor/receptor) entre los postes. La altura de las fotocélulas se mide desde la <b className="text-slate-100">misma referencia</b> que la barrera: <b className="text-slate-100">Suelo</b> (sin conveyor) o <b className="text-slate-100">Rodillos</b> (con conveyor). Dos fotocélulas <b className="text-slate-100">escalonadas</b>: Muting 1 a 400 mm y Muting 2 a 200 mm antes de la barrera, cada una con su espejo en el lado opuesto a la misma cota. La secuencia debe ser <b className="text-slate-100">Muting 1 → Muting 2 → barrera</b>, sin dejar de cortar las anteriores; la baliza blanca del emisor se enciende al completarse.
+                Barrera fotoeléctrica (emisor/receptor) entre los postes. La altura de las fotocélulas se mide desde la <b className="text-slate-100">misma referencia</b> que la barrera: <b className="text-slate-100">Suelo</b> (sin conveyor) o <b className="text-slate-100">Rodillos</b> (con conveyor). Dos fotocélulas <b className="text-slate-100">una al lado de la otra</b> en el lateral cercano (Muting 1 a 400 mm y Muting 2 a 200 mm antes de la barrera) y dos espejos en el lateral opuesto. Muting 1 apunta al espejo de Muting 2 y viceversa, formando <b className="text-slate-100">haces cruzados</b>. La secuencia debe ser <b className="text-slate-100">Muting 1 → Muting 2 → barrera</b>, sin dejar de cortar las anteriores; la baliza blanca del emisor se enciende al completarse.
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cómo comprobarlo</div>
