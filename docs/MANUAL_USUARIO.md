@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.18
+> **Versión de referencia:** 0.8.19
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -510,6 +510,7 @@ Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barr
 
 - Mueve la altura del hueco inferior con el deslizador y cambia la referencia entre **Suelo** y **Rodillos**. Con **Suelo**, el pallet se apoya en el suelo y se oculta el conveyor; con **Rodillos**, el pallet y el conveyor se muestran en su posición real.
 - La escena muestra una **barrera fotoeléctrica de emisor y receptor**: emisor en un lateral del conveyor y receptor en el opuesto, con los haces entre ambos. Debajo queda el hueco inferior, con una **cota dinámica** que se mueve con el deslizador; se pone en verde cuando el hueco está entre **165 y 200 mm** y en rojo si queda por debajo o por encima. La acotación indica el punto de referencia (suelo/rodillos) y el borde inferior de la barrera. El pallet de la escena es EU 1200 × 800 × 150 mm y el resto de la instalación está a escala.
+- **Simulación:** con **Iniciar** el pallet recorre el conveyor y pasa bajo la barrera; **Pausar** congela el movimiento y **Detener** vuelve a la vista fija. La altura y la referencia se pueden cambiar en marcha.
 - **Regla práctica:** el hueco inferior de la barrera fotoeléctrica debe quedar entre **165 y 200 mm** desde el suelo o desde los rodillos. Por debajo de 165 mm, el pallet vacío (130–165 mm) puede cortar o golpear la barrera; por encima de 200 mm queda un acceso inseguro.
 - Prueba los botones `150`, `200` y `300 mm` para ver la diferencia.
 
@@ -523,6 +524,8 @@ Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barr
 - Si el haz queda **por debajo de la altura del pallet (150 mm)**, es incorrecto: el pallet vacío lo corta y el muting se activa sin carga.
 - Si queda entre la parte superior del pallet y **50 mm por encima**, es incorrecto por demasiado cerca.
 - Si queda a **más de 100 mm por encima** de la parte superior del pallet, es incorrecto por demasiado alto: puede no detectar la carga.
+- **Simulación:** con **Iniciar** se ve el pallet cargado o vacío pasando bajo la barrera; se puede **Pausar**, **Reanudar** o **Detener**. La altura, la referencia y el estado de carga se pueden cambiar en marcha.
+- **Baliza de muting:** si la barrera y las fotocélulas están correctamente posicionadas, al detectar la carga antes de que corte la barrera aparece una **baliza blanca parpadeante sobre el emisor** con el rótulo `MUTING`, y el panel muestra `MUTING ACTIVO`. Con el pallet vacío o con una altura incorrecta no se activa.
 
 ### 16.3. Fotocélula con espejo
 

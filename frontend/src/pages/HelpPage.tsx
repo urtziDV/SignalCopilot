@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, HelpCircle, Info, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, HelpCircle, Info, Pause, Play, ShieldCheck, Square } from 'lucide-react';
 import { ViewerCameraControls } from '../components/common/ViewerCameraControls';
 
 type TopicId = 'barriers' | 'muting' | 'mirror';
@@ -28,7 +28,11 @@ const PHOTO_Y_NEAR = 300;
 const PHOTO_Y_FAR = 1300;
 const BARRIER_MIN_GAP = 165;
 const BARRIER_MAX_GAP = 200;
+const SIM_START_X = 300;
+const SIM_END_X = 2500;
+const SIM_SPEED = 180;
 const DEFAULT_VIEW: View = { yaw: -0.65, pitch: 0.9, zoom: 0.95 };
+type SimState = 'idle' | 'running' | 'paused';
 
 const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
   { id: 'barriers', label: 'Barreras y resguardos', subtitle: 'Hueco válido: 165–200 mm' },
@@ -191,6 +195,8 @@ function drawPhotoBarrier(
     label?: string;
     showTerminals?: boolean;
     showGap?: boolean;
+    mutingActive?: boolean;
+    flash?: number;
   } = {},
 ) {
   const {
@@ -199,6 +205,8 @@ function drawPhotoBarrier(
     label = 'BARRERA FOTOELÉCTRICA',
     showTerminals = true,
     showGap = true,
+    mutingActive = false,
+    flash = 1,
   } = options;
   const top = 900;
   const yNear = PHOTO_Y_NEAR;
@@ -223,6 +231,21 @@ function drawPhotoBarrier(
     const receiver = project(x, yFar, 560);
     drawCanvasLabel(ctx, emitter.x, emitter.y, 'EMISOR', '#fde68a', { align: 'center', size: 9 });
     drawCanvasLabel(ctx, receiver.x, receiver.y, 'RECEPTOR', '#fde68a', { align: 'center', size: 9 });
+  }
+  if (mutingActive) {
+    // Baliza blanca sobre el emisor: indica que la barrera está muteada.
+    const lamp = project(x, yNear, 620);
+    const brightness = Math.max(0, Math.min(1, flash));
+    ctx.save();
+    ctx.globalAlpha = 0.35 + 0.65 * brightness;
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#ffffff';
+    ctx.shadowBlur = 12 + 18 * brightness;
+    ctx.beginPath();
+    ctx.arc(lamp.x, lamp.y, 7 + 3 * brightness, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    drawCanvasLabel(ctx, lamp.x, lamp.y + 18, 'MUTING', '#ffffff', { align: 'center', size: 9, weight: 800 });
   }
 }
 
@@ -252,10 +275,10 @@ function drawFloorMeasureX(
   ctx.restore();
 }
 
-function drawPallet(ctx: CanvasRenderingContext2D, project: Projector, baseZ = CONVEYOR_TOP) {
+function drawPallet(ctx: CanvasRenderingContext2D, project: Projector, baseZ = CONVEYOR_TOP, xOffset = 0) {
   // Pallet EU: 1200 x 800 x 150 mm (largo x ancho x alto).
-  const x0 = PALLET_X0;
-  const x1 = PALLET_X1;
+  const x0 = PALLET_X0 + xOffset;
+  const x1 = PALLET_X1 + xOffset;
   const y0 = PALLET_Y0;
   const y1 = PALLET_Y1;
   const width = x1 - x0;
@@ -284,14 +307,14 @@ function drawPallet(ctx: CanvasRenderingContext2D, project: Projector, baseZ = C
   }
 }
 
-function drawLoad(ctx: CanvasRenderingContext2D, project: Projector, baseZ = CONVEYOR_TOP) {
+function drawLoad(ctx: CanvasRenderingContext2D, project: Projector, baseZ = CONVEYOR_TOP, xOffset = 0) {
   const palletTop = baseZ + 150;
   const loadTop = palletTop + 300;
   // Carga de 1000 x 600 x 300 mm, centrada sobre el pallet EU.
-  drawBox(ctx, project, PALLET_X0 + 100, PALLET_Y0 + 100, palletTop, 1000, 600, loadTop - palletTop, '#d97706', 0.96);
-  drawBox(ctx, project, PALLET_X0 + 140, PALLET_Y0 + 140, loadTop, 920, 520, 24, '#fbbf24', 0.9);
-  drawBox(ctx, project, PALLET_X0 + 140, PALLET_Y0 + 140, palletTop + 170, 920, 520, 8, '#92400e', 1);
-  drawBox(ctx, project, PALLET_X0 + 140, PALLET_Y0 + 140, loadTop - 10, 920, 520, 8, '#92400e', 1);
+  drawBox(ctx, project, PALLET_X0 + xOffset + 100, PALLET_Y0 + 100, palletTop, 1000, 600, loadTop - palletTop, '#d97706', 0.96);
+  drawBox(ctx, project, PALLET_X0 + xOffset + 140, PALLET_Y0 + 140, loadTop, 920, 520, 24, '#fbbf24', 0.9);
+  drawBox(ctx, project, PALLET_X0 + xOffset + 140, PALLET_Y0 + 140, palletTop + 170, 920, 520, 8, '#92400e', 1);
+  drawBox(ctx, project, PALLET_X0 + xOffset + 140, PALLET_Y0 + 140, loadTop - 10, 920, 520, 8, '#92400e', 1);
 }
 
 function drawBeam(
@@ -398,6 +421,9 @@ export function HelpPage() {
   const [mutingHeight, setMutingHeight] = useState(225);
   const [loaded, setLoaded] = useState(true);
   const [mirrorMode, setMirrorMode] = useState<MirrorMode>('diagonal');
+  const [simState, setSimState] = useState<SimState>('idle');
+  const [simPos, setSimPos] = useState(SIM_START_X);
+  const [simTime, setSimTime] = useState(0);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -415,6 +441,35 @@ export function HelpPage() {
     return () => ro.disconnect();
   }, []);
 
+  // Cada cambio de escena vuelve a la vista estática del pallet.
+  useEffect(() => {
+    setSimState('idle');
+    setSimPos(SIM_START_X);
+    setSimTime(0);
+  }, [topic]);
+
+  // Animación: 30 fps para que la escena siga siendo fluida sin cargar el navegador.
+  useEffect(() => {
+    if (simState !== 'running') return;
+    let raf = 0;
+    let last = performance.now();
+    let lastDraw = 0;
+    const step = (now: number) => {
+      raf = requestAnimationFrame(step);
+      if (now - lastDraw < 30) return;
+      lastDraw = now;
+      const dt = Math.min(0.06, (now - last) / 1000);
+      last = now;
+      setSimPos((prev) => {
+        const next = prev + SIM_SPEED * dt;
+        return next > SIM_END_X ? SIM_START_X : next;
+      });
+      setSimTime((prev) => prev + dt);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [simState]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !size.w || !size.h) return;
@@ -431,10 +486,12 @@ export function HelpPage() {
     const usesReference = topic === 'barriers' || topic === 'muting';
     const floorReference = usesReference && barrierRef === 'floor';
     if (!floorReference) drawConveyor(ctx, project);
-    if (usesReference) {
-      drawPallet(ctx, project, floorReference ? 0 : CONVEYOR_TOP);
-    } else {
-      drawPallet(ctx, project, CONVEYOR_TOP);
+    const palletBaseZ = usesReference ? (floorReference ? 0 : CONVEYOR_TOP) : CONVEYOR_TOP;
+    const showMovingPallet = usesReference && simState !== 'idle';
+    const palletOffset = showMovingPallet ? simPos - PALLET_X0 : 0;
+    drawPallet(ctx, project, palletBaseZ, palletOffset);
+    if (topic === 'muting' && loaded) {
+      drawLoad(ctx, project, palletBaseZ, palletOffset);
     }
 
     if (topic === 'barriers') {
@@ -462,18 +519,26 @@ export function HelpPage() {
       const sensorX = MUTING_SENSOR_X;
       const referenceZ = barrierRef === 'rollers' ? CONVEYOR_TOP : 0;
       const beamZ = referenceZ + mutingHeight;
-      const blocked = mutingHeight > 0 && mutingHeight <= (loaded ? 450 : 150);
       // Zona válida: 50-100 mm por encima de la parte superior del pallet (150 mm sobre la referencia).
       const mutingInRange = mutingHeight >= 200 && mutingHeight <= 250;
-      const beamColor = mutingInRange && !blocked ? '#34d399' : '#fb7185';
+      // La carga entra en la zona de muting antes de llegar a la barrera.
+      const loadDetected =
+        loaded &&
+        simPos + 1100 > sensorX &&
+        simPos + 100 < barrierX;
+      const mutingActive = mutingInRange && loadDetected;
+      const blocked = !mutingInRange || loadDetected;
+      const beamColor = blocked ? '#fb7185' : '#34d399';
+      const flash = simState === 'running' ? 0.5 + 0.5 * Math.sin(simTime * 10) : 1;
       // La barrera y las fotocélulas comparten la misma referencia que el ejemplo de barreras.
       drawPhotoBarrier(ctx, project, barrierX, referenceZ + 200, {
         referenceZ,
         color: '#34d399',
         label: 'BARRERA',
         showTerminals: false,
+        mutingActive,
+        flash,
       });
-      if (loaded) drawLoad(ctx, project, referenceZ);
       // Dos fotocélulas (una por lateral), 200 mm antes de la barrera.
       drawSensor(ctx, project, sensorX, PHOTO_Y_NEAR, beamZ, '#38bdf8', 'Muting 1');
       drawSensor(ctx, project, sensorX, PHOTO_Y_FAR, beamZ, '#38bdf8', 'Muting 2');
@@ -533,7 +598,7 @@ export function HelpPage() {
 
     }
 
-  }, [topic, size, view, barrierHeight, barrierRef, mutingHeight, loaded, mirrorMode]);
+  }, [topic, size, view, barrierHeight, barrierRef, mutingHeight, loaded, mirrorMode, simState, simPos, simTime]);
 
   const pointerPos = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -549,6 +614,32 @@ export function HelpPage() {
   const mirrorOk = mirrorMode === 'diagonal';
 
   const currentTopic = TOPICS.find((t) => t.id === topic) ?? TOPICS[0];
+  const canSimulate = topic === 'barriers' || topic === 'muting';
+  const simProgress = Math.max(0, Math.min(100, Math.round(((simPos - SIM_START_X) / (SIM_END_X - SIM_START_X)) * 100)));
+  const simMutingActive =
+    topic === 'muting' &&
+    mutingOk &&
+    loaded &&
+    simPos + 1100 > MUTING_SENSOR_X &&
+    simPos + 100 < BARRIER_X;
+
+  const toggleSimulation = () => {
+    if (simState === 'running') {
+      setSimState('paused');
+      return;
+    }
+    if (simState === 'idle') {
+      setSimPos(SIM_START_X);
+      setSimTime(0);
+    }
+    setSimState('running');
+  };
+
+  const stopSimulation = () => {
+    setSimState('idle');
+    setSimPos(SIM_START_X);
+    setSimTime(0);
+  };
 
   return (
     <div className="mx-auto w-full max-w-[1700px] space-y-4 px-3 py-4 sm:px-5 lg:px-6">
@@ -667,6 +758,67 @@ export function HelpPage() {
             <h2 className="mt-1 text-lg font-black text-white">{currentTopic.label}</h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-400">{currentTopic.subtitle}.</p>
           </div>
+
+          {canSimulate && (
+            <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest text-sky-400">
+                  <Play className="h-3.5 w-3.5" /> Simulación de paso
+                </div>
+                <span
+                  className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold ${
+                    simState === 'running'
+                      ? 'bg-emerald-500/15 text-emerald-300'
+                      : simState === 'paused'
+                        ? 'bg-amber-500/15 text-amber-300'
+                        : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {simState === 'running' ? 'En marcha' : simState === 'paused' ? 'Pausada' : 'Detenida'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={toggleSimulation}
+                  className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-3 text-[11px] font-extrabold transition ${
+                    simState === 'running'
+                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                      : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                  }`}
+                >
+                  {simState === 'running' ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {simState === 'running' ? 'Pausar' : simState === 'paused' ? 'Reanudar' : 'Iniciar'}
+                </button>
+                <button
+                  type="button"
+                  onClick={stopSimulation}
+                  disabled={simState === 'idle'}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 text-[11px] font-extrabold text-slate-300 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Square className="h-3.5 w-3.5" /> Detener
+                </button>
+                {simState !== 'idle' && (
+                  <span className="ml-auto font-mono-ind text-[10px] text-slate-500">{simProgress}%</span>
+                )}
+              </div>
+              {simMutingActive && (
+                <div className="flex items-center gap-1.5 rounded-lg border border-white/30 bg-white/10 px-2 py-1 text-[10px] font-extrabold text-white">
+                  <i className="h-2 w-2 animate-pulse rounded-full bg-white shadow-[0_0_12px_3px_rgba(255,255,255,0.9)]" />
+                  MUTING ACTIVO · carga detectada antes de la barrera
+                </div>
+              )}
+              <p className="text-[10px] leading-snug text-slate-500">
+                {simState === 'idle'
+                  ? 'Pulsa Iniciar para ver el pallet pasar bajo la barrera.'
+                  : simState === 'paused'
+                    ? 'Pausada. Puedes ajustar los valores y reanudar o detener.'
+                    : topic === 'muting'
+                      ? 'Puedes ajustar altura, referencia o carga mientras se mueve.'
+                      : 'Puedes ajustar altura o referencia mientras se mueve.'}
+              </p>
+            </div>
+          )}
 
           {topic === 'barriers' && (
             <>
