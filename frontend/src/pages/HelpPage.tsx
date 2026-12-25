@@ -487,8 +487,10 @@ export function HelpPage() {
     if (topic === 'mirror') {
       const sensorY = 230;
       const mirrorY = 630;
+      // En diagonal la fotocélula va 50 mm sobre el pallet; enfrentada, a media altura.
       const highZ = mirrorMode === 'diagonal' ? PALLET_TOP + 50 : 220;
-      const lowZ = mirrorMode === 'diagonal' ? 100 : 220;
+      // El espejo va justo por encima de la tangente de los rodillos (20 mm sobre el conveyor).
+      const lowZ = mirrorMode === 'diagonal' ? CONVEYOR_TOP + 20 : 220;
       const diagonal = mirrorMode === 'diagonal';
       drawAdjustmentRail(ctx, project, 660, sensorY, highZ);
       drawSensor(ctx, project, 660, sensorY, highZ, '#38bdf8', 'Fotocélula');
@@ -788,17 +790,17 @@ export function HelpPage() {
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed opacity-90">
                   {mirrorOk
-                    ? 'Fotocélula a unos 50 mm sobre la parte superior del pallet en un lado y espejo por debajo en el opuesto: el haz cruza la tabla superior y detecta el pallet.'
+                    ? 'Fotocélula a unos 50 mm sobre la parte superior del pallet en un lado y espejo justo por encima de la tangente de los rodillos en el opuesto: el haz cruza la tabla superior y detecta el pallet.'
                     : 'Con emisor y receptor enfrentados a media altura, el haz puede colarse entre los tacos y no detectar el pallet.'}
                 </p>
               </div>
               <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] leading-relaxed text-slate-300">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-sky-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Montaje</div>
-                Soportes laterales del transportador. La fotocélula va a unos <b className="text-slate-100">50 mm sobre la parte superior del pallet</b>; el soporte tiene un <b className="text-slate-100">ajuste máximo de 300 mm</b>.
+                Soportes laterales del transportador. La fotocélula va a unos <b className="text-slate-100">50 mm sobre la parte superior del pallet</b> y el espejo justo por encima de la <b className="text-slate-100">tangente de los rodillos</b>; el soporte tiene un <b className="text-slate-100">ajuste máximo de 300 mm</b>.
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
                 <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cómo comprobarlo</div>
-                La fotocélula debe ir <b className="text-slate-200">por encima del pallet</b> en un lado y el espejo <b className="text-slate-200">por debajo</b> en el lado opuesto. Comprueba con un pallet real que el haz se corta en la tabla superior y no pasa por el hueco entre tacos.
+                La fotocélula debe ir <b className="text-slate-200">por encima del pallet</b> en un lado y el espejo <b className="text-slate-200">justo por encima de la tangente de los rodillos</b> en el lado opuesto. Comprueba con un pallet real que el haz se corta en la tabla superior y no pasa por el hueco entre tacos.
               </div>
             </>
           )}
