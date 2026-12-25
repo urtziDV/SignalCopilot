@@ -415,9 +415,14 @@ export function LayoutPage() {
     let scale = Math.min((size.w * 0.82) / 1000, (size.h * 0.84) / Math.max(maxVertical, 1)) * zoom;
     const cx = size.w / 2;
     const cy = size.h * 0.48;
+    // El giro y el zoom se hacen sobre el centro del plano, no sobre la esquina (0, 0).
+    const pivotX = 500;
+    const pivotY = 500;
     const project = (x: number, y: number, z: number) => {
-      const x1 = x * cosY - y * sinY;
-      const y1 = x * sinY + y * cosY;
+      const dx = x - pivotX;
+      const dy = y - pivotY;
+      const x1 = dx * cosY - dy * sinY;
+      const y1 = dx * sinY + dy * cosY;
       return {
         x: cx + x1 * scale,
         y: cy + (y1 * sinP - z * cosP) * scale,
@@ -662,8 +667,8 @@ export function LayoutPage() {
     const x1 = (sx - w / 2) / scale;
     const y1 = (sy - h * 0.48) / (scale * sinP);
     return {
-      x: Math.max(0, Math.min(1000, x1 * cosY + y1 * sinY)),
-      y: Math.max(0, Math.min(1000, -x1 * sinY + y1 * cosY)),
+      x: Math.max(0, Math.min(1000, x1 * cosY + y1 * sinY + 500)),
+      y: Math.max(0, Math.min(1000, -x1 * sinY + y1 * cosY + 500)),
     };
   };
 

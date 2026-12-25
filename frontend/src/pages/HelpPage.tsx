@@ -32,9 +32,14 @@ function projectFactory(w: number, h: number, view: View): Projector {
     Math.min((w * 0.84) / 1350, (h * 0.84) / (FLOOR_H * sinP + 900 * cosP)) * view.zoom;
   const cx = w / 2;
   const cy = h * 0.53;
+  // El giro y el zoom se hacen sobre el centro del plano, no sobre la esquina (0, 0).
+  const pivotX = FLOOR_W / 2;
+  const pivotY = FLOOR_H / 2;
   return (x, y, z) => {
-    const x1 = x * cosY - y * sinY;
-    const y1 = x * sinY + y * cosY;
+    const dx = x - pivotX;
+    const dy = y - pivotY;
+    const x1 = dx * cosY - dy * sinY;
+    const y1 = dx * sinY + dy * cosY;
     return {
       x: cx + x1 * scale,
       y: cy + (y1 * sinP - z * cosP) * scale,
