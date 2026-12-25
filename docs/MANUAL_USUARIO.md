@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.9
+> **Versión de referencia:** 0.8.10
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -513,7 +513,7 @@ La pestaña **Ayuda 3D** es una guía visual para quien empieza: explica criteri
 
 ### 16.2. Fotocélulas de muting
 
-- Elige **Vacío** o **Con carga** y mueve la altura de las fotocélulas.
+- Elige **Vacío** o **Con carga** y mueve la altura de las fotocélulas. El pallet se dibuja a escala con largueros, tacos y tablas superiores, ajustado al ancho del conveyor y con **150 mm de altura**.
 - La escena muestra la **barrera fotoeléctrica emisor/receptor** que se va a mutear, con dos fotocélulas de muting, espejos en el poste opuesto y **haces cruzados**.
 - **Montaje:** las dos fotocélulas van una a cada lado del conveyor, a unos **200 mm antes de la barrera**; los espejos van en el poste opuesto de la barrera y los haces se cruzan unos **100 mm antes** del eje de la barrera. La escena muestra una **cota vertical dinámica desde el suelo hasta el haz** y una cota horizontal de 200 mm hasta la barrera.
 - **Altura:** las fotocélulas deben quedar **justo por encima del pallet vacío**, de modo que:

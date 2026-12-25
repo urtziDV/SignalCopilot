@@ -21,7 +21,7 @@ type Projector = (x: number, y: number, z: number) => { x: number; y: number; de
 const FLOOR_W = 1200;
 const FLOOR_H = 800;
 const CONVEYOR_TOP = 150;
-const PALLET_TOP = 280;
+const PALLET_TOP = CONVEYOR_TOP + 150;
 const LOAD_TOP = 600;
 const BARRIER_MIN_GAP = 165;
 const BARRIER_MAX_GAP = 200;
@@ -243,28 +243,42 @@ function drawFloorMeasureX(
 }
 
 function drawPallet(ctx: CanvasRenderingContext2D, project: Projector) {
-  // Tablas inferiores
-  for (const y of [312, 405, 498]) {
-    drawBox(ctx, project, 480, y, CONVEYOR_TOP, 280, 34, 16, '#92400e', 0.96);
+  const x0 = 400;
+  const x1 = 760;
+  const y0 = 266;
+  const y1 = 534;
+  const width = x1 - x0;
+
+  // Largueros inferiores (tres traviesas).
+  for (const y of [268, 389, 506]) {
+    drawBox(ctx, project, x0, y, CONVEYOR_TOP, width, 28, 16, '#92400e', 0.96);
   }
-  // Tacos en proporción: 3 x 3 bloques, no pilares altos.
-  const blockHeight = PALLET_TOP - 20 - (CONVEYOR_TOP + 16);
-  for (const x of [486, 606, 726]) {
-    for (const y of [318, 408, 498]) {
-      drawBox(ctx, project, x, y, CONVEYOR_TOP + 16, 34, 34, blockHeight, '#78350f', 0.98);
+
+  // Tacos 3 x 3 proporcionados, entre los largueros y el tablero superior.
+  const blockZ = CONVEYOR_TOP + 16;
+  const topDeckZ = PALLET_TOP - 20;
+  const blockHeight = topDeckZ - blockZ;
+  for (const x of [404, 570, 720]) {
+    for (const y of [280, 388, 496]) {
+      drawBox(ctx, project, x, y, blockZ, 40, 36, blockHeight, '#78350f', 0.98);
     }
   }
-  // Tablas superiores. El haz a PALLET_TOP cruza una de estas tablas.
-  for (const y of [312, 390, 468, 512]) {
-    drawBox(ctx, project, 480, y, PALLET_TOP - 20, 280, 34, 20, '#b45309', 0.98);
+
+  // Tablero superior con 8 tablas y sus huecos. El haz a PALLET_TOP cruza una tabla.
+  for (let i = 0; i < 8; i += 1) {
+    const y = y0 + i * 34;
+    drawBox(ctx, project, x0, y, topDeckZ, width, 20, 20, '#b45309', 0.98);
   }
+  // Pequeño refuerzo perimetral que da lectura de pallet completo.
+  drawBox(ctx, project, x0, y0, topDeckZ + 20, 16, y1 - y0, 12, '#92400e', 0.95);
+  drawBox(ctx, project, x1 - 16, y0, topDeckZ + 20, 16, y1 - y0, 12, '#92400e', 0.95);
 }
 
 function drawLoad(ctx: CanvasRenderingContext2D, project: Projector) {
-  drawBox(ctx, project, 500, 322, PALLET_TOP, 240, 188, LOAD_TOP - PALLET_TOP, '#d97706', 0.96);
-  drawBox(ctx, project, 516, 338, LOAD_TOP, 208, 156, 24, '#fbbf24', 0.9);
-  drawBox(ctx, project, 516, 338, PALLET_TOP + 170, 208, 156, 8, '#92400e', 1);
-  drawBox(ctx, project, 516, 338, LOAD_TOP - 10, 208, 156, 8, '#92400e', 1);
+  drawBox(ctx, project, 440, 300, PALLET_TOP, 280, 200, LOAD_TOP - PALLET_TOP, '#d97706', 0.96);
+  drawBox(ctx, project, 456, 316, LOAD_TOP, 248, 168, 24, '#fbbf24', 0.9);
+  drawBox(ctx, project, 456, 316, PALLET_TOP + 170, 248, 168, 8, '#92400e', 1);
+  drawBox(ctx, project, 456, 316, LOAD_TOP - 10, 248, 168, 8, '#92400e', 1);
 }
 
 function drawBeam(
