@@ -207,14 +207,50 @@ function drawFloor(ctx: CanvasRenderingContext2D, project: Projector, w: number,
   }
 }
 
-function drawConveyor(ctx: CanvasRenderingContext2D, project: Projector) {
+function drawSoftShadow(
+  ctx: CanvasRenderingContext2D,
+  project: Projector,
+  x: number,
+  y: number,
+  z: number,
+  dx: number,
+  dy: number,
+) {
+  const p0 = project(x - 28, y - 28, z);
+  const p1 = project(x + dx + 28, y - 28, z);
+  const p2 = project(x + dx + 28, y + dy + 28, z);
+  const p3 = project(x - 28, y + dy + 28, z);
+  ctx.save();
+  ctx.fillStyle = 'rgba(2,6,23,0.38)';
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = 16;
+  ctx.beginPath();
+  ctx.moveTo(p0.x, p0.y);
+  ctx.lineTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.lineTo(p3.x, p3.y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawConveyor(ctx: CanvasRenderingContext2D, project: Projector, rollerPhase = 0) {
   const length = CONVEYOR_X1 - CONVEYOR_X0;
   const width = CONVEYOR_Y1 - CONVEYOR_Y0;
+  drawSoftShadow(ctx, project, CONVEYOR_X0, CONVEYOR_Y0, 2, length, width);
   drawBox(ctx, project, CONVEYOR_X0, CONVEYOR_Y0, 40, length, width, 80, '#334155', 0.96);
   drawBox(ctx, project, CONVEYOR_X0, CONVEYOR_Y0 + 10, 120, length, 24, 42, '#475569', 0.95);
   drawBox(ctx, project, CONVEYOR_X0, CONVEYOR_Y1 - 34, 120, length, 24, 42, '#475569', 0.95);
+  let index = 0;
   for (let x = CONVEYOR_X0 + 50; x <= CONVEYOR_X1 - 50; x += 70) {
-    drawBox(ctx, project, x, CONVEYOR_Y0 + 34, 132, 24, width - 68, 18, '#94a3b8', 0.92);
+    const rollerLength = width - 68;
+    drawBox(ctx, project, x, CONVEYOR_Y0 + 34, 132, 24, rollerLength, 18, '#94a3b8', 0.92);
+    // Marcas que avanzan sobre los rodillos para dar sensación de giro.
+    for (let mark = 0; mark < 2; mark += 1) {
+      const along = (((rollerPhase + index * 43 + mark * (rollerLength / 2)) % rollerLength) + rollerLength) % rollerLength;
+      drawBox(ctx, project, x + 3, CONVEYOR_Y0 + 34 + along, 151, 18, 9, 2, '#e2e8f0', 0.34);
+    }
+    index += 1;
   }
 }
 
@@ -331,6 +367,8 @@ function drawPallet(ctx: CanvasRenderingContext2D, project: Projector, baseZ = C
   const depth = y1 - y0;
   const palletTop = baseZ + 150;
   const topDeckZ = palletTop - 22;
+
+  drawSoftShadow(ctx, project, x0, y0, baseZ + 1, width, depth);
 
   // Tres tablas inferiores de 100 mm.
   for (const y of [y0, y0 + depth / 2 - 50, y1 - 100]) {
@@ -647,7 +685,8 @@ export function HelpPage() {
     drawFloor(ctx, project, size.w, size.h);
     const usesReference = topic === 'barriers' || topic === 'muting';
     const floorReference = usesReference && barrierRef === 'floor';
-    if (!floorReference && layers.conveyor) drawConveyor(ctx, project);
+    const rollerPhase = simState === 'idle' ? 0 : simTime * SIM_SPEED * simSpeed * (simDirection === 'forward' ? 1 : -1);
+    if (!floorReference && layers.conveyor) drawConveyor(ctx, project, rollerPhase);
     const palletBaseZ = usesReference ? (floorReference ? 0 : CONVEYOR_TOP) : CONVEYOR_TOP;
     const showMovingPallet = usesReference && simState !== 'idle';
     const palletOffset = showMovingPallet ? simPos - PALLET_X0 : 0;
@@ -772,7 +811,7 @@ export function HelpPage() {
 
     }
 
-  }, [topic, size, view, barrierHeight, barrierRef, mutingHeight, loaded, mirrorMode, simState, simPos, simTime, mutingMachine, shortPallet, layers]);
+  }, [topic, size, view, barrierHeight, barrierRef, mutingHeight, loaded, mirrorMode, simState, simPos, simTime, mutingMachine, shortPallet, layers, simSpeed, simDirection]);
 
   const pointerPos = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
