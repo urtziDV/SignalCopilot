@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.25
+> **Versión de referencia:** 0.8.26
 
 > **Regla de oro:** primero importa y cruza datos; después prueba en campo; al final exporta el informe y guarda el backup.
 
@@ -504,7 +504,7 @@ La detección es orientativa: se basa en que el PDF tenga capa de texto y en que
 
 La pestaña **Ayuda 3D** es una guía visual para quien empieza: explica criterios de montaje con escenas tridimensionales que se pueden girar, ampliar y modificar.
 
-Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barra **Cámara** con botones etiquetados: **Acercar**, **Alejar**, **Girar izq.**, **Girar der.** y **Centrar**, además de vistas predefinidas **Isométrica**, **Frontal**, **Lateral** y **Cenital**. Con ratón: **clic izquierdo** selecciona (y arrastra nodos en modo edición), **botón derecho + arrastrar** gira la cámara y la **rueda** hace zoom. En pantallas táctiles se mantiene el arrastre para girar. El giro y el zoom se realizan sobre el **centro del plano**, no sobre una esquina del sistema de coordenadas. La vista inicial de Ayuda 3D se encuadra automáticamente para dejar ver toda la barrera.
+Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barra **Cámara** con botones etiquetados: **Acercar**, **Alejar**, **Girar izq.**, **Girar der.** y **Centrar**, además de vistas predefinidas **Isométrica**, **Frontal**, **Lateral** y **Cenital**. Con ratón: **clic izquierdo** selecciona (y arrastra nodos en modo edición), **botón derecho + arrastrar** gira la cámara y la **rueda** hace zoom. En pantallas táctiles se mantiene el arrastre para girar, el **pellizco con dos dedos** hace zoom y el **doble toque** vuelve a la vista inicial/centrada (en Layout 3D, el doble clic o doble toque sobre el fondo). El giro y el zoom se realizan sobre el **centro del plano**, no sobre una esquina del sistema de coordenadas. La vista inicial de Ayuda 3D se encuadra automáticamente para dejar ver toda la barrera.
 
 ### 16.1. Barreras y resguardos
 
@@ -513,6 +513,8 @@ Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barr
 - **Simulación:** con **Iniciar** el pallet recorre el conveyor y pasa bajo la barrera; **Pausar** congela el movimiento y **Detener** vuelve a la vista fija. La altura y la referencia se pueden cambiar en marcha.
 - **Regla práctica:** el hueco inferior de la barrera fotoeléctrica debe quedar entre **165 y 200 mm** desde el suelo o desde los rodillos. Por debajo de 165 mm, el pallet vacío (130–165 mm) puede cortar o golpear la barrera; por encima de 200 mm queda un acceso inseguro.
 - Prueba los botones `150`, `200` y `300 mm` para ver la diferencia.
+
+La vista de Ayuda 3D dispone de **Capas** para mostrar u ocultar **Conveyor**, **Pallet**, **Carga**, **Sensores** y **Cotas**. Ocultar una capa solo afecta a la visualización; la simulación y la máquina de estados siguen funcionando.
 
 ### 16.2. Fotocélulas de muting
 

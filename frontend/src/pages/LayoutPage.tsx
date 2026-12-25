@@ -152,6 +152,10 @@ export function LayoutPage() {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const hitRef = useRef<HitPoint[]>([]);
   const dragRef = useRef<DragState>(null);
+  const touchPointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{ distance: number; zoom: number } | null>(null);
+  const tapRef = useRef<{ x: number; y: number; time: number; onNode: boolean } | null>(null);
+  const lastTapRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const viewRef = useRef(view);
   viewRef.current = view;
   const sizeRef = useRef(size);
@@ -703,8 +707,22 @@ export function LayoutPage() {
       return;
     }
 
-    // Táctil/lápiz: tocar selecciona; arrastrar el fondo gira; en edición se arrastra el nodo.
+    // Táctil/lápiz: pinza para zoom, tocar selecciona; arrastrar el fondo gira; en edición se arrastra el nodo.
+    if (event.pointerType === 'touch') {
+      touchPointersRef.current.set(event.pointerId, pos);
+      if (touchPointersRef.current.size === 2) {
+        const [a, b] = Array.from(touchPointersRef.current.values());
+        pinchRef.current = { distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), zoom: view.zoom };
+        dragRef.current = null;
+        tapRef.current = null;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        return;
+      }
+    }
     const hit = findHit(pos.x, pos.y);
+    if (event.pointerType === 'touch') {
+      tapRef.current = { x: pos.x, y: pos.y, time: performance.now(), onNode: Boolean(hit) };
+    }
     if (hit) {
       setSelectedKey(hit.key);
       if (editMode) {
@@ -719,6 +737,17 @@ export function LayoutPage() {
 
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const pos = pointerPos(event);
+    if (event.pointerType === 'touch' && touchPointersRef.current.has(event.pointerId)) {
+      touchPointersRef.current.set(event.pointerId, pos);
+    }
+    if (pinchRef.current && touchPointersRef.current.size >= 2) {
+      const [a, b] = Array.from(touchPointersRef.current.values());
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      setView((prev) => ({ ...prev, zoom: Math.max(0.45, Math.min(3, pinchRef.current!.zoom * (distance / pinchRef.current!.distance))) }));
+      return;
+    }
+    const tap = tapRef.current;
+    if (tap && Math.hypot(pos.x - tap.x, pos.y - tap.y) > 8) tapRef.current = null;
     const drag = dragRef.current;
     if (drag?.mode === 'node') {
       const ground = groundFromScreen(pos.x, pos.y);
@@ -741,6 +770,25 @@ export function LayoutPage() {
   };
 
   const handlePointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (event.pointerType === 'touch') {
+      touchPointersRef.current.delete(event.pointerId);
+      if (touchPointersRef.current.size < 2) pinchRef.current = null;
+      const tap = tapRef.current;
+      if (tap) {
+        const pos = pointerPos(event);
+        const now = performance.now();
+        if (!tap.onNode && Math.hypot(pos.x - tap.x, pos.y - tap.y) <= 8) {
+          const lastTap = lastTapRef.current;
+          if (lastTap && now - lastTap.time < 350 && Math.hypot(pos.x - lastTap.x, pos.y - lastTap.y) < 30) {
+            setView(DEFAULT_VIEW);
+            lastTapRef.current = null;
+          } else {
+            lastTapRef.current = { x: pos.x, y: pos.y, time: now };
+          }
+        }
+        tapRef.current = null;
+      }
+    }
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -931,6 +979,12 @@ export function LayoutPage() {
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
               onContextMenu={(event) => event.preventDefault()}
+              onDoubleClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                const x = event.clientX - rect.left;
+                const y = event.clientY - rect.top;
+                if (!findHit(x, y)) setView(DEFAULT_VIEW);
+              }}
               onPointerLeave={() => { if (!dragRef.current) setHoverKey(null); }}
               onWheel={(e) => {
                 e.preventDefault();

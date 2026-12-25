@@ -50,6 +50,14 @@ const VIEW_PRESETS: Array<{ label: string; view: View }> = [
   { label: 'Cenital', view: { yaw: 0, pitch: 1.32, zoom: 0.88 } },
 ];
 type SimState = 'idle' | 'running' | 'paused';
+type HelpLayer = 'conveyor' | 'pallet' | 'load' | 'sensors' | 'measures';
+const LAYER_OPTIONS: Array<{ id: HelpLayer; label: string }> = [
+  { id: 'conveyor', label: 'Conveyor' },
+  { id: 'pallet', label: 'Pallet' },
+  { id: 'load', label: 'Carga' },
+  { id: 'sensors', label: 'Sensores' },
+  { id: 'measures', label: 'Cotas' },
+];
 
 const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
   { id: 'barriers', label: 'Barreras y resguardos', subtitle: 'Hueco válido: 165–200 mm' },
@@ -519,12 +527,23 @@ export function HelpPage() {
   const [faultScenario, setFaultScenario] = useState<'none' | 'm2-first'>('none');
   const [queueCount, setQueueCount] = useState(1);
   const [palletPass, setPalletPass] = useState(0);
+  const [layers, setLayers] = useState<Record<HelpLayer, boolean>>({
+    conveyor: true,
+    pallet: true,
+    load: true,
+    sensors: true,
+    measures: true,
+  });
   const [mutingMachine, setMutingMachine] = useState<MutingMachineState>(IDLE_MUTING_STATE);
   const mutingMachineRef = useRef<MutingMachineState>(IDLE_MUTING_STATE);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null);
+  const touchPointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{ distance: number; zoom: number } | null>(null);
+  const tapRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const lastTapRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const viewRef = useRef(view);
   viewRef.current = view;
   const simPosRef = useRef(SIM_START_X);
@@ -628,14 +647,14 @@ export function HelpPage() {
     drawFloor(ctx, project, size.w, size.h);
     const usesReference = topic === 'barriers' || topic === 'muting';
     const floorReference = usesReference && barrierRef === 'floor';
-    if (!floorReference) drawConveyor(ctx, project);
+    if (!floorReference && layers.conveyor) drawConveyor(ctx, project);
     const palletBaseZ = usesReference ? (floorReference ? 0 : CONVEYOR_TOP) : CONVEYOR_TOP;
     const showMovingPallet = usesReference && simState !== 'idle';
     const palletOffset = showMovingPallet ? simPos - PALLET_X0 : 0;
     const simPalletLength = shortPallet && usesReference ? 600 : 1200;
     const simLoadLength = shortPallet && usesReference ? 400 : 1000;
-    drawPallet(ctx, project, palletBaseZ, palletOffset, simPalletLength);
-    if (topic === 'muting' && loaded) {
+    if (layers.pallet) drawPallet(ctx, project, palletBaseZ, palletOffset, simPalletLength);
+    if (topic === 'muting' && loaded && layers.load) {
       drawLoad(ctx, project, palletBaseZ, palletOffset, simLoadLength);
     }
 
@@ -646,17 +665,21 @@ export function HelpPage() {
       const ok = !tooLow && barrierHeight <= BARRIER_MAX_GAP;
       const color = ok ? '#34d399' : '#fb7185';
       // Barrera fotoeléctrica: emisor en un lateral y receptor en el opuesto.
-      drawPhotoBarrier(ctx, project, BARRIER_X, barrierZ, {
-        referenceZ,
-        color: ok ? '#34d399' : '#fb7185',
-        label: tooLow ? 'PALLET VACÍO CORTA LA BARRERA' : ok ? 'BARRERA FOTOELÉCTRICA CORRECTA' : 'HUECO EXCESIVO',
-        showTerminals: true,
-      });
-      drawMeasure(ctx, project, 2580, 1450, referenceZ, barrierZ, `${barrierHeight} mm`, color);
-      const lowPoint = project(2580, 1450, referenceZ);
-      const highPoint = project(2580, 1450, barrierZ);
-      drawCanvasLabel(ctx, lowPoint.x - 12, lowPoint.y, barrierRef === 'rollers' ? 'RODILLOS' : 'SUELO', '#94a3b8', { align: 'right', size: 9 });
-      drawCanvasLabel(ctx, highPoint.x - 12, highPoint.y, 'BORDE INFERIOR', '#94a3b8', { align: 'right', size: 9 });
+      if (layers.sensors) {
+        drawPhotoBarrier(ctx, project, BARRIER_X, barrierZ, {
+          referenceZ,
+          color: ok ? '#34d399' : '#fb7185',
+          label: tooLow ? 'PALLET VACÍO CORTA LA BARRERA' : ok ? 'BARRERA FOTOELÉCTRICA CORRECTA' : 'HUECO EXCESIVO',
+          showTerminals: true,
+        });
+      }
+      if (layers.measures) {
+        drawMeasure(ctx, project, 2580, 1450, referenceZ, barrierZ, `${barrierHeight} mm`, color);
+        const lowPoint = project(2580, 1450, referenceZ);
+        const highPoint = project(2580, 1450, barrierZ);
+        drawCanvasLabel(ctx, lowPoint.x - 12, lowPoint.y, barrierRef === 'rollers' ? 'RODILLOS' : 'SUELO', '#94a3b8', { align: 'right', size: 9 });
+        drawCanvasLabel(ctx, highPoint.x - 12, highPoint.y, 'BORDE INFERIOR', '#94a3b8', { align: 'right', size: 9 });
+      }
     }
 
     if (topic === 'muting') {
@@ -679,34 +702,38 @@ export function HelpPage() {
       const beam1Color = beam1Blocked ? '#fb7185' : '#34d399';
       const beam2Color = beam2Blocked ? '#fb7185' : '#34d399';
       const flash = simState === 'running' ? 0.5 + 0.5 * Math.sin(simTime * 10) : 1;
-      // La barrera y las fotocélulas comparten la misma referencia que el ejemplo de barreras.
-      drawPhotoBarrier(ctx, project, barrierX, referenceZ + 200, {
-        referenceZ,
-        color: '#34d399',
-        label: 'BARRERA',
-        showTerminals: false,
-        mutingActive,
-        flash,
-        showOssd: true,
-        ossd: mutingMachine.ossd,
-      });
-      // Las dos fotocélulas, una al lado de la otra, en el lateral cercano.
-      drawSensor(ctx, project, beam1X, PHOTO_Y_NEAR, beamZ, '#38bdf8', 'Muting 1');
-      drawSensor(ctx, project, beam2X, PHOTO_Y_NEAR, beamZ, '#38bdf8', 'Muting 2');
-      // Los dos espejos, uno al lado del otro, en el lateral opuesto.
-      drawSensor(ctx, project, beam1X, PHOTO_Y_FAR, beamZ, '#a78bfa', 'Espejo 1');
-      drawSensor(ctx, project, beam2X, PHOTO_Y_FAR, beamZ, '#a78bfa', 'Espejo 2');
-      // Haces cruzados: Muting 1 → Espejo 2 y Muting 2 → Espejo 1.
-      drawBeam(ctx, project, { x: beam1X, y: PHOTO_Y_NEAR, z: beamZ }, { x: beam2X, y: PHOTO_Y_FAR, z: beamZ }, beam1Color, beam1Blocked);
-      drawBeam(ctx, project, { x: beam2X, y: PHOTO_Y_NEAR, z: beamZ }, { x: beam1X, y: PHOTO_Y_FAR, z: beamZ }, beam2Color, beam2Blocked);
-      drawFloorMeasureX(ctx, project, beam2X, barrierX, 1450, 0, '≈200 mm', '#38bdf8');
-      drawFloorMeasureX(ctx, project, beam1X, beam2X, 1515, 0, '≈200 mm', '#38bdf8');
-      // Acotación dinámica: altura del haz respecto a la misma referencia que la barrera.
-      drawMeasure(ctx, project, 600, 1440, referenceZ, beamZ, `${mutingHeight} mm`, '#38bdf8');
-      const heightBase = project(600, 1440, referenceZ);
-      const heightTop = project(600, 1440, beamZ);
-      drawCanvasLabel(ctx, heightBase.x - 12, heightBase.y, barrierRef === 'rollers' ? 'RODILLOS' : 'SUELO', '#94a3b8', { align: 'right', size: 9 });
-      drawCanvasLabel(ctx, heightTop.x - 12, heightTop.y, 'HAZ', '#38bdf8', { align: 'right', size: 9 });
+      if (layers.sensors) {
+        // La barrera y las fotocélulas comparten la misma referencia que el ejemplo de barreras.
+        drawPhotoBarrier(ctx, project, barrierX, referenceZ + 200, {
+          referenceZ,
+          color: '#34d399',
+          label: 'BARRERA',
+          showTerminals: false,
+          mutingActive,
+          flash,
+          showOssd: true,
+          ossd: mutingMachine.ossd,
+        });
+        // Las dos fotocélulas, una al lado de la otra, en el lateral cercano.
+        drawSensor(ctx, project, beam1X, PHOTO_Y_NEAR, beamZ, '#38bdf8', 'Muting 1');
+        drawSensor(ctx, project, beam2X, PHOTO_Y_NEAR, beamZ, '#38bdf8', 'Muting 2');
+        // Los dos espejos, uno al lado del otro, en el lateral opuesto.
+        drawSensor(ctx, project, beam1X, PHOTO_Y_FAR, beamZ, '#a78bfa', 'Espejo 1');
+        drawSensor(ctx, project, beam2X, PHOTO_Y_FAR, beamZ, '#a78bfa', 'Espejo 2');
+        // Haces cruzados: Muting 1 → Espejo 2 y Muting 2 → Espejo 1.
+        drawBeam(ctx, project, { x: beam1X, y: PHOTO_Y_NEAR, z: beamZ }, { x: beam2X, y: PHOTO_Y_FAR, z: beamZ }, beam1Color, beam1Blocked);
+        drawBeam(ctx, project, { x: beam2X, y: PHOTO_Y_NEAR, z: beamZ }, { x: beam1X, y: PHOTO_Y_FAR, z: beamZ }, beam2Color, beam2Blocked);
+      }
+      if (layers.measures) {
+        drawFloorMeasureX(ctx, project, beam2X, barrierX, 1450, 0, '≈200 mm', '#38bdf8');
+        drawFloorMeasureX(ctx, project, beam1X, beam2X, 1515, 0, '≈200 mm', '#38bdf8');
+        // Acotación dinámica: altura del haz respecto a la misma referencia que la barrera.
+        drawMeasure(ctx, project, 600, 1440, referenceZ, beamZ, `${mutingHeight} mm`, '#38bdf8');
+        const heightBase = project(600, 1440, referenceZ);
+        const heightTop = project(600, 1440, beamZ);
+        drawCanvasLabel(ctx, heightBase.x - 12, heightBase.y, barrierRef === 'rollers' ? 'RODILLOS' : 'SUELO', '#94a3b8', { align: 'right', size: 9 });
+        drawCanvasLabel(ctx, heightTop.x - 12, heightTop.y, 'HAZ', '#38bdf8', { align: 'right', size: 9 });
+      }
     }
 
     if (topic === 'mirror') {
@@ -717,33 +744,35 @@ export function HelpPage() {
       // El espejo va justo por encima de la tangente de los rodillos (20 mm sobre el conveyor).
       const lowZ = mirrorMode === 'diagonal' ? CONVEYOR_TOP + 20 : 220;
       const diagonal = mirrorMode === 'diagonal';
-      drawAdjustmentRail(ctx, project, MIRROR_X, sensorY, highZ);
-      drawSensor(ctx, project, MIRROR_X, sensorY, highZ, '#38bdf8', 'Fotocélula');
-      drawSensor(ctx, project, MIRROR_X, mirrorY, lowZ, '#a78bfa', 'Espejo');
-      drawBeam(ctx, project, { x: MIRROR_X, y: sensorY, z: highZ }, { x: MIRROR_X, y: mirrorY, z: lowZ }, diagonal ? '#34d399' : '#fb7185', false);
-      if (diagonal) {
-        // Intersection of the diagonal beam with the top deck (z≈PALLET_TOP).
-        const t = (highZ - PALLET_TOP) / Math.max(highZ - lowZ, 1);
-        const hitY = sensorY + (mirrorY - sensorY) * t;
-        const hit = project(MIRROR_X, hitY, PALLET_TOP);
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(hit.x, hit.y, 8, 0, Math.PI * 2);
-        ctx.fillStyle = '#fbbf24';
-        ctx.fill();
-        ctx.strokeStyle = '#fde68a';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        drawCanvasLabel(ctx, hit.x + 12, hit.y - 10, 'CORTA LA TABLA SUPERIOR', '#fde68a', { size: 11, weight: 800 });
-        ctx.restore();
-      } else {
-        const hit = project(MIRROR_X, (sensorY + mirrorY) / 2, 220);
-        drawCanvasLabel(ctx, hit.x + 12, hit.y - 10, 'PASA ENTRE LOS TACOS', '#fda4af', { size: 11, weight: 800 });
+      if (layers.sensors) {
+        drawAdjustmentRail(ctx, project, MIRROR_X, sensorY, highZ);
+        drawSensor(ctx, project, MIRROR_X, sensorY, highZ, '#38bdf8', 'Fotocélula');
+        drawSensor(ctx, project, MIRROR_X, mirrorY, lowZ, '#a78bfa', 'Espejo');
+        drawBeam(ctx, project, { x: MIRROR_X, y: sensorY, z: highZ }, { x: MIRROR_X, y: mirrorY, z: lowZ }, diagonal ? '#34d399' : '#fb7185', false);
+        if (diagonal) {
+          // Intersection of the diagonal beam with the top deck (z≈PALLET_TOP).
+          const t = (highZ - PALLET_TOP) / Math.max(highZ - lowZ, 1);
+          const hitY = sensorY + (mirrorY - sensorY) * t;
+          const hit = project(MIRROR_X, hitY, PALLET_TOP);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(hit.x, hit.y, 8, 0, Math.PI * 2);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fill();
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          drawCanvasLabel(ctx, hit.x + 12, hit.y - 10, 'CORTA LA TABLA SUPERIOR', '#fde68a', { size: 11, weight: 800 });
+          ctx.restore();
+        } else {
+          const hit = project(MIRROR_X, (sensorY + mirrorY) / 2, 220);
+          drawCanvasLabel(ctx, hit.x + 12, hit.y - 10, 'PASA ENTRE LOS TACOS', '#fda4af', { size: 11, weight: 800 });
+        }
       }
 
     }
 
-  }, [topic, size, view, barrierHeight, barrierRef, mutingHeight, loaded, mirrorMode, simState, simPos, simTime, mutingMachine, shortPallet]);
+  }, [topic, size, view, barrierHeight, barrierRef, mutingHeight, loaded, mirrorMode, simState, simPos, simTime, mutingMachine, shortPallet, layers]);
 
   const pointerPos = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -874,16 +903,41 @@ export function HelpPage() {
               className="h-full w-full touch-none select-none"
               style={{ cursor: 'default' }}
               onContextMenu={(event) => event.preventDefault()}
+              onDoubleClick={() => setView(DEFAULT_VIEW)}
               onPointerDown={(event) => {
-                if (event.pointerType === 'mouse' && event.button !== 1 && event.button !== 2) return;
                 const pos = pointerPos(event);
+                const isTouch = event.pointerType === 'touch';
+                if (isTouch) {
+                  touchPointersRef.current.set(event.pointerId, pos);
+                  if (touchPointersRef.current.size === 2) {
+                    const [a, b] = Array.from(touchPointersRef.current.values());
+                    pinchRef.current = { distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), zoom: viewRef.current.zoom };
+                    dragRef.current = null;
+                    tapRef.current = null;
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    return;
+                  }
+                  tapRef.current = { x: pos.x, y: pos.y, time: performance.now() };
+                }
+                if (event.pointerType === 'mouse' && event.button !== 1 && event.button !== 2) return;
                 dragRef.current = { x: pos.x, y: pos.y, yaw: view.yaw, pitch: view.pitch };
                 event.currentTarget.setPointerCapture(event.pointerId);
               }}
               onPointerMove={(event) => {
+                const pos = pointerPos(event);
+                if (event.pointerType === 'touch' && touchPointersRef.current.has(event.pointerId)) {
+                  touchPointersRef.current.set(event.pointerId, pos);
+                }
+                if (pinchRef.current && touchPointersRef.current.size >= 2) {
+                  const [a, b] = Array.from(touchPointersRef.current.values());
+                  const distance = Math.hypot(a.x - b.x, a.y - b.y);
+                  setView((prev) => ({ ...prev, zoom: Math.max(0.45, Math.min(3, pinchRef.current!.zoom * (distance / pinchRef.current!.distance))) }));
+                  return;
+                }
+                const tap = tapRef.current;
+                if (tap && Math.hypot(pos.x - tap.x, pos.y - tap.y) > 8) tapRef.current = null;
                 const drag = dragRef.current;
                 if (!drag) return;
-                const pos = pointerPos(event);
                 setView({
                   ...viewRef.current,
                   yaw: drag.yaw + (pos.x - drag.x) * 0.006,
@@ -891,10 +945,34 @@ export function HelpPage() {
                 });
               }}
               onPointerUp={(event) => {
+                if (event.pointerType === 'touch') {
+                  touchPointersRef.current.delete(event.pointerId);
+                  if (touchPointersRef.current.size < 2) pinchRef.current = null;
+                  const tap = tapRef.current;
+                  if (tap) {
+                    const pos = pointerPos(event);
+                    const now = performance.now();
+                    if (Math.hypot(pos.x - tap.x, pos.y - tap.y) <= 8) {
+                      const lastTap = lastTapRef.current;
+                      if (lastTap && now - lastTap.time < 350 && Math.hypot(pos.x - lastTap.x, pos.y - lastTap.y) < 30) {
+                        setView(DEFAULT_VIEW);
+                        lastTapRef.current = null;
+                      } else {
+                        lastTapRef.current = { x: pos.x, y: pos.y, time: now };
+                      }
+                    }
+                    tapRef.current = null;
+                  }
+                }
                 if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
                 dragRef.current = null;
               }}
-              onPointerCancel={() => { dragRef.current = null; }}
+              onPointerCancel={() => {
+                touchPointersRef.current.clear();
+                pinchRef.current = null;
+                tapRef.current = null;
+                dragRef.current = null;
+              }}
               onWheel={(event) => {
                 event.preventDefault();
                 const factor = event.deltaY > 0 ? 0.9 : 1.1;
@@ -955,6 +1033,26 @@ export function HelpPage() {
             <div className="text-[10px] font-extrabold uppercase tracking-widest text-amber-400">Consejo de montaje</div>
             <h2 className="mt-1 text-lg font-black text-white">{currentTopic.label}</h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-400">{currentTopic.subtitle}.</p>
+          </div>
+
+          <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
+            <div className="mb-1.5 text-[10px] font-extrabold uppercase tracking-widest text-sky-400">Capas</div>
+            <div className="flex flex-wrap gap-1.5">
+              {LAYER_OPTIONS.map((layer) => (
+                <button
+                  key={layer.id}
+                  type="button"
+                  onClick={() => setLayers((prev) => ({ ...prev, [layer.id]: !prev[layer.id] }))}
+                  className={`min-h-[28px] rounded-lg border px-2.5 text-[10px] font-bold ${
+                    layers[layer.id]
+                      ? 'border-sky-400/50 bg-sky-500/15 text-sky-300'
+                      : 'border-slate-700 bg-slate-900 text-slate-500'
+                  }`}
+                >
+                  {layer.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {canSimulate && (
