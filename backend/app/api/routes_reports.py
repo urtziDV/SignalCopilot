@@ -13,6 +13,7 @@ from app.db.models import (
     CheckEvent,
     ChecklistItem,
     DriveAsset,
+    DriveFaultIntervention,
     Project,
     RobotAsset,
     Signal,
@@ -75,6 +76,15 @@ async def _load_drives(db: AsyncSession, project_id: int) -> list[DriveAsset]:
     return list(res.scalars().all())
 
 
+async def _load_drive_interventions(db: AsyncSession, project_id: int) -> list[DriveFaultIntervention]:
+    res = await db.execute(
+        select(DriveFaultIntervention)
+        .where(DriveFaultIntervention.project_id == project_id)
+        .order_by(DriveFaultIntervention.created_at.desc())
+    )
+    return list(res.scalars().all())
+
+
 async def _load_actuators(db: AsyncSession, project_id: int) -> list[Actuator]:
     res = await db.execute(
         select(Actuator).where(Actuator.project_id == project_id).order_by(Actuator.id)
@@ -119,8 +129,16 @@ async def download_excel_report(
     drives = await _load_drives(db, project_id)
     robots = await _load_robots(db, project_id)
     topology = await _load_topology(db, project_id)
+    interventions = await _load_drive_interventions(db, project_id)
     data = generate_fat_excel(
-        project, signals, events, checklist=checklist, drives=drives, robots=robots, topology=topology
+        project,
+        signals,
+        events,
+        checklist=checklist,
+        drives=drives,
+        robots=robots,
+        topology=topology,
+        interventions=interventions,
     )
     fname = f"PEM_{_safe_filename(project.name)}.xlsx"
     return Response(
@@ -162,6 +180,7 @@ async def download_pdf_report(
     drives = await _load_drives(db, project_id)
     robots = await _load_robots(db, project_id)
     topology = await _load_topology(db, project_id)
+    interventions = await _load_drive_interventions(db, project_id)
     data = generate_fat_pdf(
         project,
         signals,
@@ -171,6 +190,7 @@ async def download_pdf_report(
         drives=drives,
         robots=robots,
         topology=topology,
+        interventions=interventions,
     )
     fname = f"PEM_{_safe_filename(project.name)}.pdf"
     return Response(

@@ -1,6 +1,12 @@
 import math
 from typing import Any
 
+from app.services.drive_fault_library import (
+    FAULT_DB as DRIVE_FAULT_DB,
+    get_drive_fault as get_drive_fault,
+    search_drive_faults as search_drive_fault_library,
+)
+
 
 def evaluate_drive_sizing(
     motor_power_kw: float,
@@ -460,19 +466,17 @@ def get_drive_playbook(drive_category: str, vendor: str, model: str = "") -> dic
     return PLAYBOOKS[("vfd", "siemens")]
 
 
-def search_drive_faults(query: str = "", vendor: str = "", category: str = "") -> list[dict[str, str]]:
-    q = (query or "").strip().lower()
-    ven = (vendor or "").strip().lower()
-    cat = (category or "").strip().lower()
-    results = []
-    for item in FAULT_DB:
-        if ven and item["vendor"] != ven:
-            continue
-        if cat and item["category"] != cat:
-            continue
-        if q:
-            hay = f"{item['code']} {item['title']} {item['cause']} {item['action']}".lower()
-            if q not in hay:
-                continue
-        results.append(item)
-    return results
+def search_drive_faults(
+    query: str = "",
+    vendor: str = "",
+    category: str = "",
+    family: str = "",
+    event_type: str = "",
+) -> list[dict[str, Any]]:
+    return search_drive_fault_library(
+        query=query,
+        vendor=vendor,
+        category=category,
+        family=family,
+        event_type=event_type,
+    )

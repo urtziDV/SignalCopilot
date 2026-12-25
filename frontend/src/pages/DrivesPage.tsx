@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { SearchableSelect } from '../components/common/SearchableSelect';
+import { DriveFaultLibrary } from '../components/drives/DriveFaultLibrary';
 import { useProjectStore, useUiStore } from '../store/stores';
 import type {
   DriveAsset,
@@ -76,11 +77,7 @@ export function DrivesPage() {
   const [pbVendor, setPbVendor] = useState<DriveVendor>('siemens');
   const [playbook, setPlaybook] = useState<DrivePlaybook | null>(null);
 
-  // Fault search state
-  const [faultQ, setFaultQ] = useState('');
-  const [faultVendor, setFaultVendor] = useState('');
-  const [faultCat, setFaultCat] = useState('');
-  const [faults, setFaults] = useState<DriveFaultEntry[]>([]);
+
 
   const selectedDrive = drives.find((d) => d.id === selectedDriveId) ?? null;
 
@@ -132,10 +129,6 @@ export function DrivesPage() {
   useEffect(() => {
     api.getDrivePlaybook(pbCat, pbVendor).then(setPlaybook).catch(() => undefined);
   }, [pbCat, pbVendor]);
-
-  useEffect(() => {
-    api.searchDriveFaults(faultQ, faultVendor, faultCat).then(setFaults).catch(() => undefined);
-  }, [faultQ, faultVendor, faultCat]);
 
   const handleAddDrive = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -668,69 +661,7 @@ export function DrivesPage() {
       )}
 
       {/* ================== FAULTS & SYMPTOMS ================== */}
-      {tab === 'faults' && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            <div className="relative flex-1 min-w-[220px]">
-              <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                value={faultQ}
-                onChange={(e) => setFaultQ(e.target.value)}
-                placeholder="Buscar código (F07900, Err 16.0, 0x3210) o síntoma (vibra, STO, eje cae)..."
-                className="w-full min-h-[44px] rounded-xl border border-slate-700 bg-slate-900 pl-9 pr-3 text-sm text-white"
-              />
-            </div>
-            <SearchableSelect
-              value={faultVendor}
-              onChange={(val) => setFaultVendor(val)}
-              options={[
-                { value: '', label: 'Todos fabricantes' },
-                { value: 'siemens', label: 'Siemens' },
-                { value: 'omron', label: 'Omron' },
-                { value: 'lenze', label: 'Lenze' },
-              ]}
-              searchPlaceholder="Fabricante..."
-              className="min-w-[165px]"
-              buttonClassName="min-h-[44px] rounded-xl bg-slate-900 px-3 text-xs font-bold"
-              ariaLabel="Filtrar fallos por fabricante"
-            />
-            <SearchableSelect
-              value={faultCat}
-              onChange={(val) => setFaultCat(val)}
-              options={[
-                { value: '', label: 'Servos y Variadores' },
-                { value: 'servo', label: 'Solo Servos' },
-                { value: 'vfd', label: 'Solo Variadores' },
-              ]}
-              searchPlaceholder="Categoría..."
-              className="min-w-[175px]"
-              buttonClassName="min-h-[44px] rounded-xl bg-slate-900 px-3 text-xs font-bold"
-              menuAlign="right"
-              ariaLabel="Filtrar fallos por categoría"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            {faults.map((f, i) => (
-              <div key={`${f.code}-${i}`} className="rounded-xl border border-slate-800 bg-slate-900 p-4 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-ind text-sm font-black text-rose-400">{f.code}</span>
-                  <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-300">
-                    {f.vendor} · {f.category}
-                  </span>
-                </div>
-                <div className="text-sm font-bold text-white">{f.title}</div>
-                <div className="text-xs text-slate-400">
-                  <b className="text-slate-300">Causa:</b> {f.cause}
-                </div>
-                <div className="text-xs text-emerald-300 bg-emerald-950/25 border border-emerald-500/30 rounded-lg p-2">
-                  <b>Acción:</b> {f.action}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {tab === 'faults' && <DriveFaultLibrary projectId={activeProjectId} drives={drives} />}
     </div>
   );
 }

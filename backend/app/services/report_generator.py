@@ -1,4 +1,5 @@
 import io
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -278,6 +279,7 @@ def generate_fat_excel(
     drives: list | None = None,
     robots: list | None = None,
     topology: dict[str, Any] | None = None,
+    interventions: list | None = None,
 ) -> bytes:
     summary = compute_project_summary(project, signals, events)
     wb = Workbook()
@@ -501,6 +503,53 @@ def generate_fat_excel(
         ws_mot.freeze_panes = "A2"
         _autosize_columns(ws_mot)
 
+    if interventions:
+        ws_diag = wb.create_sheet("Diagnóstico accionamientos")
+        diag_headers = [
+            "Fecha",
+            "Equipo",
+            "Código",
+            "Título",
+            "Fabricante / Familia",
+            "Comprobaciones",
+            "Resolución",
+            "Notas",
+            "Técnico",
+            "Estado",
+            "Fuente",
+        ]
+        ws_diag.append(diag_headers)
+        _style_header_row(ws_diag, 1, len(diag_headers))
+        drive_tags = {getattr(d, "id", None): getattr(d, "tag", "") for d in (drives or [])}
+        for item in interventions:
+            try:
+                checks = json.loads(getattr(item, "checks_json", "[]") or "[]")
+                if not isinstance(checks, list):
+                    checks = []
+            except json.JSONDecodeError:
+                checks = []
+            source = f"{getattr(item, 'source_title', '') or ''} {getattr(item, 'source_version', '') or ''}".strip()
+            source_url = getattr(item, "source_url", "") or ""
+            if source_url:
+                source = f"{source} · {source_url}".strip(" ·")
+            ws_diag.append(
+                [
+                    item.created_at.strftime("%Y-%m-%d %H:%M") if getattr(item, "created_at", None) else "",
+                    drive_tags.get(getattr(item, "drive_id", None), "-"),
+                    getattr(item, "fault_code", "") or "",
+                    getattr(item, "fault_title", "") or "",
+                    f"{getattr(item, 'fault_vendor', '')} / {getattr(item, 'fault_family', '')}".strip(" /"),
+                    " | ".join(str(check) for check in checks),
+                    getattr(item, "resolution", "") or "",
+                    getattr(item, "notes", "") or "",
+                    getattr(item, "technician", "") or "",
+                    "RESUELTO" if getattr(item, "resolved", False) else "ABIERTO",
+                    source,
+                ]
+            )
+        ws_diag.freeze_panes = "A2"
+        _autosize_columns(ws_diag)
+
     _append_robots_sheets(wb, robots)
     _append_topology_sheet(wb, topology)
 
@@ -675,6 +724,7 @@ def generate_fat_pdf(
     drives: list | None = None,
     robots: list | None = None,
     topology: dict[str, Any] | None = None,
+    interventions: list | None = None,
 ) -> bytes:
     summary = compute_project_summary(project, signals, events)
     buf = io.BytesIO()
@@ -1070,6 +1120,52 @@ def generate_fat_pdf(
             )
         )
         story.append(t_table)
+
+    if interventions:
+        story.append(Paragraph(f"8. Diagnóstico de accionamientos ({len(interventions)})", section_style))
+        d_rows = [["Fecha", "Equipo", "Código", "Título", "Comprobaciones", "Resolución", "Técnico", "Estado"]]
+        drive_tags = {getattr(d, "id", None): getattr(d, "tag", "") for d in (drives or [])}
+        for item in interventions:
+            try:
+                checks = json.loads(getattr(item, "checks_json", "[]") or "[]")
+                if not isinstance(checks, list):
+                    checks = []
+            except json.JSONDecodeError:
+                checks = []
+            d_rows.append(
+                [
+                    Paragraph(
+                        item.created_at.strftime("%Y-%m-%d %H:%M") if getattr(item, "created_at", None) else "-",
+                        cell_style,
+                    ),
+                    Paragraph(drive_tags.get(getattr(item, "drive_id", None), "-") or "-", cell_style),
+                    Paragraph(str(getattr(item, "fault_code", "") or "-"), cell_style),
+                    Paragraph(str(getattr(item, "fault_title", "") or "-"), cell_style),
+                    Paragraph(" · ".join(str(check) for check in checks) or "-", cell_style),
+                    Paragraph(str(getattr(item, "resolution", "") or "-"), cell_style),
+                    Paragraph(str(getattr(item, "technician", "") or "-"), cell_style),
+                    "RESUELTO" if getattr(item, "resolved", False) else "ABIERTO",
+                ]
+            )
+        d_table = Table(
+            d_rows,
+            colWidths=[22 * mm, 20 * mm, 22 * mm, 45 * mm, 60 * mm, 55 * mm, 25 * mm, 18 * mm],
+            repeatRows=1,
+        )
+        d_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 7.5),
+                    ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#CBD5E1")),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+                ]
+            )
+        )
+        story.append(d_table)
 
     story.append(Spacer(1, 8 * mm))
     sig_table = Table(

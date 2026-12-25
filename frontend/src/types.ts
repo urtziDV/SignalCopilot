@@ -404,13 +404,69 @@ export interface DrivePlaybook {
   key_params: Array<{ param: string; desc: string }>;
 }
 
+export type DriveFaultEventType = 'fault' | 'warning' | 'symptom';
+
 export interface DriveFaultEntry {
+  id: string;
   vendor: DriveVendor;
+  family: string;
+  families: string[];
   category: DriveCategory;
+  categories: DriveCategory[];
+  event_type: DriveFaultEventType;
   code: string;
   title: string;
+  meaning: string;
+  causes: string[];
+  checks: string[];
+  resolution: string[];
+  safety: string[];
+  symptoms: string[];
   cause: string;
   action: string;
+  source_title: string;
+  source_url: string;
+  source_version: string;
+  source_section: string;
+  source_kind: string;
+  reviewed_at: string;
+}
+
+export interface DriveFaultMeta {
+  total: number;
+  vendors: DriveVendor[];
+  categories: DriveCategory[];
+  families: string[];
+  event_types: DriveFaultEventType[];
+  sources: Array<{ title: string; version: string; kind: string }>;
+  reviewed_at: string;
+}
+
+export interface DriveFaultIntervention {
+  id: number;
+  project_id: number;
+  drive_id: number | null;
+  drive_tag: string;
+  drive_name: string;
+  drive_model: string;
+  fault_id: string;
+  fault_code: string;
+  fault_title: string;
+  fault_vendor: string;
+  fault_family: string;
+  fault_category: string;
+  fault_event_type: string;
+  source_title: string;
+  source_url: string;
+  source_version: string;
+  checks: string[];
+  resolution: string;
+  notes: string;
+  technician: string;
+  resolved: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+  resolved_at: string | null;
 }
 
 export interface ImportPreview {

@@ -238,6 +238,36 @@ class DriveAsset(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
 
 
+class DriveFaultIntervention(Base):
+    """Diagnosis/intervention log linked to a project drive and fault library entry."""
+
+    __tablename__ = "drive_fault_interventions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    drive_id: Mapped[int | None] = mapped_column(
+        ForeignKey("drive_assets.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    fault_id: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    fault_code: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    fault_title: Mapped[str] = mapped_column(String(240), default="", nullable=False)
+    fault_vendor: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    fault_family: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    fault_category: Mapped[str] = mapped_column(String(16), default="", nullable=False)
+    fault_event_type: Mapped[str] = mapped_column(String(16), default="", nullable=False)
+    source_title: Mapped[str] = mapped_column(String(240), default="", nullable=False)
+    source_url: Mapped[str] = mapped_column(String(600), default="", nullable=False)
+    source_version: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    checks_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    resolution: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    technician: Mapped[str] = mapped_column(String(160), default="", nullable=False)
+    resolved: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class SchematicDocument(Base):
     __tablename__ = "schematic_documents"
 

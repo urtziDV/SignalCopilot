@@ -9,7 +9,25 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 ### Añadido
 
-- En preparación: biblioteca ampliada de códigos de error y guías de resolución para variadores y servos Siemens, Omron y Lenze.
+- En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
+
+## [0.8.35] - 2026-12-25
+
+### Añadido
+
+- Biblioteca de fallos de accionamientos con 40 fichas de Siemens (G120C/G120/S200/S210), Omron (MX2/1S/G5) y Lenze i550.
+- Búsqueda normalizada de códigos (`F07900`, `7900`, `Err 16.0`, `0x3210`) y por síntoma.
+- Filtros por fabricante, categoría, familia y tipo de evento (fallo, aviso o síntoma).
+- Fichas ampliadas con significado, causas, comprobaciones, resolución, seguridad y fuente oficial (manual, versión, sección y fecha de revisión) con enlace al fabricante.
+- Botón **Añadir al informe PEM** con vinculación a un variador/servo del proyecto, comprobaciones, resolución, notas y técnico.
+- Historial de intervenciones por proyecto y equipo, con reapertura, resolución y eliminación.
+- Diagnóstico guiado orientativo por preguntas rápidas.
+- Hoja de Excel **Diagnóstico accionamientos** y sección PDF del informe PEM con las intervenciones.
+
+### Cambiado
+
+- La pestaña **Fallos y Síntomas** pasa a ser una biblioteca con búsqueda normalizada y fichas ampliadas.
+- Los informes PEM incluyen el historial de diagnósticos de accionamientos.
 
 ## [0.8.34] - 2026-12-25
 
@@ -280,7 +298,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.34...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.35...HEAD
+[0.8.35]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.35
 [0.8.34]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.34
 [0.8.33]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.33
 [0.8.32]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.32

@@ -17,6 +17,8 @@ import type {
   PlcIn2ValuesResponse,
   DriveCategory,
   DriveFaultEntry,
+  DriveFaultIntervention,
+  DriveFaultMeta,
   DrivePlaybook,
   DriveSizingResult,
   DriveStatus,
@@ -641,10 +643,46 @@ export const api = {
     request<DrivePlaybook>(
       `/api/drives/playbook?category=${encodeURIComponent(category)}&vendor=${encodeURIComponent(vendor)}&model=${encodeURIComponent(model)}`,
     ),
-  searchDriveFaults: (q = '', vendor = '', category = '') =>
+  searchDriveFaults: (q = '', vendor = '', category = '', family = '', eventType = '') =>
     request<DriveFaultEntry[]>(
-      `/api/drives/faults?q=${encodeURIComponent(q)}&vendor=${encodeURIComponent(vendor)}&category=${encodeURIComponent(category)}`,
+      `/api/drives/faults?q=${encodeURIComponent(q)}&vendor=${encodeURIComponent(vendor)}&category=${encodeURIComponent(category)}&family=${encodeURIComponent(family)}&event_type=${encodeURIComponent(eventType)}`,
     ),
+  getDriveFaultMeta: () => request<DriveFaultMeta>('/api/drives/faults/meta'),
+  listDriveInterventions: (projectId: number, driveId?: number | null, faultId = '') => {
+    const params = new URLSearchParams();
+    if (driveId !== undefined && driveId !== null) params.set('drive_id', String(driveId));
+    if (faultId) params.set('fault_id', faultId);
+    const suffix = params.toString() ? `?${params.toString()}` : '';
+    return request<DriveFaultIntervention[]>(`/api/projects/${projectId}/drive-interventions${suffix}`);
+  },
+  createDriveIntervention: (
+    projectId: number,
+    payload: {
+      drive_id?: number | null;
+      fault_id: string;
+      checks: string[];
+      resolution: string;
+      notes: string;
+      technician: string;
+      resolved: boolean;
+    },
+  ) =>
+    request<DriveFaultIntervention>(`/api/projects/${projectId}/drive-interventions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  updateDriveIntervention: (
+    interventionId: number,
+    payload: { checks?: string[]; resolution?: string; notes?: string; technician?: string; resolved?: boolean },
+  ) =>
+    request<DriveFaultIntervention>(`/api/drive-interventions/${interventionId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteDriveIntervention: (interventionId: number) =>
+    request<void>(`/api/drive-interventions/${interventionId}`, { method: 'DELETE' }),
 
   // Schematics (PDF indexer & viewer)
   listSchematics: (projectId: number) =>
