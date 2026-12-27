@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.49 · **BETA**
+> **Versión de referencia:** 0.8.50 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -415,7 +415,11 @@ Es el inventario de la sección 9, con avance por zona. Se usa para preparar el 
 
 ### 11.3. Checklist Pre-Arranque
 
-Checklist por secciones (seguridad, eléctrico/neumática, motores, comunicaciones) con estados `PENDIENTE`, `OK`, `NOK`, `NA`, notas y responsable. Puedes añadir, editar y borrar puntos. El Demo ya trae una checklist con estados variados.
+Checklist por secciones (seguridad, **puesta en marcha segura**, eléctrico/neumática, motores, comunicaciones) con estados `PENDIENTE`, `OK`, `NOK`, `NA`, notas, responsable y fecha. Puedes añadir, editar y borrar puntos. El Demo ya trae una checklist con estados variados.
+
+La sección **Puesta en marcha segura** incluye las comprobaciones de validación de funciones de safety, accesos, setas de emergencia, reset, prueba con y sin carga y registro/firma. El resultado, las notas, el técnico y la fecha se incluyen en el **Acta PDF** y en la hoja **Checklist Pre-Arranque** del Excel.
+
+Referencias orientativas: **ISO 12100** (análisis de riesgos), **ISO 13849-2** (validación), **ISO 13850** (paro de emergencia), **ISO 14118** (prevención de rearranque), **ISO 14119** (enclavamientos), **ISO 10218-1/-2** (robots), **IEC 62046** (muting) e **ISO 4414** (neumática). La aplicación concreta debe salir del análisis de riesgos.
 
 ### 11.4. Exportar
 
@@ -530,7 +534,7 @@ La detección es orientativa: se basa en que el PDF tenga capa de texto y en que
 <a id="s16"></a>
 ## 16. Ayuda 3D para nuevos
 
-La pestaña **Ayuda 3D** es una guía visual para quien empieza: explica criterios de montaje con escenas tridimensionales que se pueden girar, ampliar y modificar.
+La pestaña **Ayuda 3D** es una guía visual para quien empieza: explica criterios de montaje con escenas tridimensionales que se pueden girar, ampliar y modificar. La checklist de **puesta en marcha segura** está en **Informe PEM → Checklist**, donde queda registrada y se incluye en el informe.
 
 Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barra **Cámara** con botones etiquetados: **Acercar**, **Alejar**, **Girar izq.**, **Girar der.** y **Centrar**, además de vistas predefinidas **Isométrica**, **Frontal**, **Lateral** y **Cenital**. Con ratón: **clic izquierdo** selecciona (y arrastra nodos en modo edición), **botón derecho + arrastrar** gira la cámara y la **rueda** hace zoom. En pantallas táctiles se mantiene el arrastre para girar, el **pellizco con dos dedos** hace zoom y el **doble toque** vuelve a la vista inicial/centrada (en Layout 3D, el doble clic o doble toque sobre el fondo). El giro y el zoom se realizan sobre el **centro del plano**, no sobre una esquina del sistema de coordenadas. La vista inicial de Ayuda 3D se encuadra automáticamente para dejar ver toda la barrera.
 
@@ -571,27 +575,6 @@ Los **controles de simulación** están situados debajo del lienzo 3D, ocupando 
 - Los soportes van **laterales al transportador** y tienen un **ajuste máximo de 300 mm** de altura. La escena muestra la guía de ajuste del soporte.
 - Enfrentadas a media altura, el haz puede pasar entre los tacos y no detectar el pallet.
 - Gira la escena para ver la diagonal y el punto donde corta la tabla superior.
-
-### 16.4. LOTO / consignación
-
-- El nuevo tema **LOTO / consignación** muestra una escena de mantenimiento con cuatro energías: **eléctrico**, **neumático**, **gravedad** y **acumulador**.
-- El panel de la derecha recorre **8 pasos**: identificar energías, aislar eléctrico, aislar neumático, soportar gravedad, descargar acumuladores, verificar ausencia de energía, colocar candado y tarjeta, y retirada ordenada. Se puede avanzar, retroceder o pulsar un paso concreto.
-- La escena resalta con **LOTO** las energías ya bloqueadas según el paso seleccionado.
-- Referencias: **ISO 14118**, procedimiento LOTO del centro; en EE. UU., **OSHA 1910.147**.
-
-### 16.5. Teach / velocidad reducida
-
-- El tema **Teach / velocidad reducida** representa un robot con un dispositivo de habilitación de **3 posiciones**.
-- **Soltar** y **A fondo** dejan el robot en paro; solo la **posición media** habilita el movimiento.
-- El selector de **velocidad (10 % / 100 %)** permite comprobar que en teach no se admite la velocidad de producción. La combinación correcta es posición media + 10 %.
-- El panel explica qué se permite y qué no, y recuerda comprobar la velocidad real y la distancia de seguridad con el robot en movimiento.
-- Referencias: **ISO 10218-1/-2**; **ISO/TS 15066** si la aplicación es colaborativa.
-
-### 16.6. Checklist de puesta en marcha segura
-
-- Al final de **Ayuda 3D** hay una **checklist práctica** con seis comprobaciones: funciones de safety validadas, accesos, setas de emergencia, reset, prueba con y sin carga, y registro/firma.
-- Marca cada punto para ver el progreso; **Limpiar checklist** reinicia las marcas.
-- Referencias: **ISO 12100**, **ISO 13849-2** y procedimiento interno de validación.
 
 > La ayuda es interactiva: usa los deslizadores y botones del panel derecho y arrastra la escena para verla desde otros ángulos. Los ejemplos son orientativos: la solución final debe salir del análisis de riesgos y de la normativa vigente aplicable.
 

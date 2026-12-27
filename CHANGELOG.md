@@ -11,6 +11,16 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.50] - 2026-12-27
+
+### Cambiado
+
+- **Ayuda 3D:** eliminados los temas **LOTO / consignación** y **Teach / velocidad reducida**; la ayuda 3D queda centrada en barreras, muting y fotocélula con espejo.
+- La **checklist de puesta en marcha segura** pasa a **Informe PEM → Checklist**, como sección persistente **Puesta en marcha segura** con seis comprobaciones.
+- La checklist se integra en el procedimiento del proyecto: estado, notas, técnico y fecha se guardan por proyecto.
+- El **informe PDF** incluye ahora responsable y fecha de cada punto, y tanto PDF como Excel incluyen las referencias orientativas de seguridad.
+- Los proyectos con checklist ya creada reciben automáticamente la sección de puesta en marcha segura si faltaba.
+
 ## [0.8.49] - 2026-12-27
 
 ### Corregido
@@ -436,7 +446,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.49...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.50...HEAD
+[0.8.50]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.50
 [0.8.49]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.49
 [0.8.48]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.48
 [0.8.47]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.47

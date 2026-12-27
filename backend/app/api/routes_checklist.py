@@ -30,6 +30,17 @@ DEFAULT_CHECKLIST_TEMPLATE: list[tuple[str, str]] = [
     ("Comunicaciones", "IO-Link / EtherCAT sin errores RX/CRC ni dispositivos ausentes"),
 ]
 
+SAFETY_COMMISSIONING_SECTION = "Puesta en marcha segura"
+SAFETY_COMMISSIONING_TEMPLATE: list[tuple[str, str]] = [
+    (SAFETY_COMMISSIONING_SECTION, "¿Están todas las funciones de safety validadas?"),
+    (SAFETY_COMMISSIONING_SECTION, "¿Se ha probado cada acceso?"),
+    (SAFETY_COMMISSIONING_SECTION, "¿Se ha probado cada seta de emergencia?"),
+    (SAFETY_COMMISSIONING_SECTION, "¿Se ha probado el reset?"),
+    (SAFETY_COMMISSIONING_SECTION, "¿Se ha probado con carga y sin carga?"),
+    (SAFETY_COMMISSIONING_SECTION, "¿Está registrado y firmado?"),
+]
+DEFAULT_CHECKLIST_TEMPLATE += SAFETY_COMMISSIONING_TEMPLATE
+
 
 class ChecklistCreate(BaseModel):
     section: str = Field(default="General", min_length=1, max_length=100)
@@ -82,6 +93,42 @@ async def _ensure_project(db: AsyncSession, project_id: int) -> None:
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
 
 
+async def ensure_checklist_template(
+    db: AsyncSession,
+    project_id: int,
+    auto_seed: bool = True,
+) -> list[ChecklistItem]:
+    """Ensure the standard checklist and the safety commissioning section exist."""
+    res = await db.execute(
+        select(ChecklistItem)
+        .where(ChecklistItem.project_id == project_id)
+        .order_by(ChecklistItem.sort_order, ChecklistItem.id)
+    )
+    items = list(res.scalars().all())
+    if not auto_seed:
+        return items
+
+    additions: list[tuple[int, tuple[str, str]]] = []
+    if not items:
+        additions = [(idx, entry) for idx, entry in enumerate(DEFAULT_CHECKLIST_TEMPLATE)]
+    elif not any(item.section == SAFETY_COMMISSIONING_SECTION for item in items):
+        next_order = max(item.sort_order for item in items) + 1
+        additions = [(next_order + idx, entry) for idx, entry in enumerate(SAFETY_COMMISSIONING_TEMPLATE)]
+
+    if not additions:
+        return items
+
+    for order, (section, title) in additions:
+        db.add(ChecklistItem(project_id=project_id, section=section, title=title, sort_order=order))
+    await db.commit()
+    res = await db.execute(
+        select(ChecklistItem)
+        .where(ChecklistItem.project_id == project_id)
+        .order_by(ChecklistItem.sort_order, ChecklistItem.id)
+    )
+    return list(res.scalars().all())
+
+
 @router.get("")
 async def list_checklist(
     project_id: int,
@@ -89,22 +136,7 @@ async def list_checklist(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     await _ensure_project(db, project_id)
-    res = await db.execute(
-        select(ChecklistItem)
-        .where(ChecklistItem.project_id == project_id)
-        .order_by(ChecklistItem.sort_order, ChecklistItem.id)
-    )
-    items = list(res.scalars().all())
-    if not items and auto_seed:
-        for idx, (sec, title) in enumerate(DEFAULT_CHECKLIST_TEMPLATE):
-            db.add(ChecklistItem(project_id=project_id, section=sec, title=title, sort_order=idx))
-        await db.commit()
-        res2 = await db.execute(
-            select(ChecklistItem)
-            .where(ChecklistItem.project_id == project_id)
-            .order_by(ChecklistItem.sort_order, ChecklistItem.id)
-        )
-        items = list(res2.scalars().all())
+    items = await ensure_checklist_template(db, project_id, auto_seed)
     return {
         "items": [_item_to_dict(i) for i in items],
         "summary": _build_checklist_summary(items),

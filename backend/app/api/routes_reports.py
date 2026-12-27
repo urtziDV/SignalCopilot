@@ -6,6 +6,7 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.routes_checklist import ensure_checklist_template
 from app.config import settings
 from app.db.database import get_db
 from app.db.models import (
@@ -49,12 +50,7 @@ async def _load_project_bundle(db: AsyncSession, project_id: int) -> tuple[Proje
 
 
 async def _load_checklist(db: AsyncSession, project_id: int) -> list[ChecklistItem]:
-    res = await db.execute(
-        select(ChecklistItem)
-        .where(ChecklistItem.project_id == project_id)
-        .order_by(ChecklistItem.sort_order, ChecklistItem.id)
-    )
-    return list(res.scalars().all())
+    return await ensure_checklist_template(db, project_id, auto_seed=True)
 
 
 @router.get("/summary", response_model=ProjectSummaryResponse)

@@ -10,7 +10,7 @@ import {
   type MutingPhase,
 } from '../utils/mutingSimulation';
 
-type TopicId = 'barriers' | 'muting' | 'mirror' | 'loto' | 'teach';
+type TopicId = 'barriers' | 'muting' | 'mirror';
 type BarrierRef = 'floor' | 'rollers';
 type MirrorMode = 'diagonal' | 'opposed';
 type MutingFaultDemo = 'none' | 'empty' | 'timeout' | 'person';
@@ -73,8 +73,6 @@ const TOPICS: Array<{ id: TopicId; label: string; subtitle: string }> = [
   { id: 'barriers', label: 'Barreras y resguardos', subtitle: 'Hueco válido: 165–200 mm' },
   { id: 'muting', label: 'Fotocélulas de muting', subtitle: 'Secuencia 1 → 2 → barrera · haces cruzados' },
   { id: 'mirror', label: 'Fotocélula con espejo', subtitle: 'Montaje en diagonal para pallets' },
-  { id: 'loto', label: 'LOTO / consignación', subtitle: 'Eléctrico · neumático · gravedad · acumuladores' },
-  { id: 'teach', label: 'Teach / velocidad reducida', subtitle: 'Habilitación de 3 posiciones · velocidad segura' },
 ];
 
 const MUTING_FAULT_DEMO_LABEL: Record<Exclude<MutingFaultDemo, 'none'>, string> = {
@@ -82,26 +80,6 @@ const MUTING_FAULT_DEMO_LABEL: Record<Exclude<MutingFaultDemo, 'none'>, string> 
   timeout: 'Timeout de muting superado: la salida de seguridad debe pasar a OFF.',
   person: 'Persona dentro de la zona durante el muting: no debe permitirse el paso.',
 };
-
-const LOTO_STEPS = [
-  { title: 'Identificar todas las energías', detail: 'Eléctrico, neumático, gravedad y acumuladores.' },
-  { title: 'Aislar eléctrico', detail: 'Cortar el seccionador principal y bloquearlo.' },
-  { title: 'Aislar neumático', detail: 'Cerrar la llave de aire y purgar el circuito.' },
-  { title: 'Soportar la gravedad', detail: 'Bloquear el eje vertical o apoyar la carga.' },
-  { title: 'Descargar acumuladores', detail: 'Vaciado y verificación de presión cero.' },
-  { title: 'Verificar ausencia de energía', detail: 'Medir tensión, presión y movimiento antes de entrar.' },
-  { title: 'Candado y tarjeta', detail: 'Colocar candado, tarjeta y nombre del responsable.' },
-  { title: 'Retirada ordenada', detail: 'Comprobar que no queda nadie y retirar solo lo propio.' },
-];
-
-const SAFETY_CHECKS = [
-  { id: 'functions', label: '¿Están todas las funciones de safety validadas?' },
-  { id: 'accesses', label: '¿Se ha probado cada acceso?' },
-  { id: 'estops', label: '¿Se ha probado cada seta de emergencia?' },
-  { id: 'reset', label: '¿Se ha probado el reset?' },
-  { id: 'load', label: '¿Se ha probado con carga y sin carga?' },
-  { id: 'recorded', label: '¿Está registrado y firmado?' },
-];
 
 const MUTING_PHASE_LABEL: Record<MutingPhase, string> = {
   waiting: 'Esperando pallet',
@@ -621,84 +599,6 @@ function drawSensor(
   ctx.restore();
 }
 
-function drawLotoScene(ctx: CanvasRenderingContext2D, project: Projector, step: number) {
-  const energies = [
-    { x: 420, y: 560, dx: 540, dy: 420, dz: 620, color: '#475569', label: 'ELÉCTRICO', at: 1 },
-    { x: 1450, y: 620, dx: 430, dy: 320, dz: 400, color: '#0e7490', label: 'NEUMÁTICO', at: 2 },
-    { x: 2450, y: 540, dx: 320, dy: 320, dz: 980, color: '#b45309', label: 'GRAVEDAD', at: 3 },
-    { x: 3300, y: 600, dx: 420, dy: 420, dz: 560, color: '#7c3aed', label: 'ACUMULADOR', at: 4 },
-  ];
-  for (const item of energies) {
-    const locked = step >= item.at;
-    drawBox(ctx, project, item.x, item.y, 0, item.dx, item.dy, item.dz, item.color, 0.95);
-    const top = project(item.x + item.dx / 2, item.y + item.dy / 2, item.dz + 80);
-    drawCanvasLabel(ctx, top.x, top.y, item.label, locked ? '#fbbf24' : '#94a3b8', {
-      align: 'center',
-      size: 11,
-      weight: 800,
-    });
-    if (locked) {
-      const lock = project(item.x + item.dx / 2, item.y, item.dz * 0.72);
-      drawBox(ctx, project, item.x + item.dx / 2 - 55, item.y - 45, item.dz * 0.62, 110, 90, 110, '#dc2626', 0.95);
-      drawCanvasLabel(ctx, lock.x, lock.y - 20, 'LOTO', '#fecaca', { align: 'center', size: 9, weight: 800 });
-    }
-  }
-  const tag = project(1200, 1120, 60);
-  drawBox(ctx, project, 1040, 1080, 0, 320, 150, 120, '#f59e0b', 0.95);
-  drawCanvasLabel(ctx, tag.x, tag.y - 24, 'CANDADO + TARJETA', '#fde68a', { align: 'center', size: 10, weight: 800 });
-  const title = project(2100, 1250, 80);
-  drawCanvasLabel(ctx, title.x, title.y, 'CONSIGNACIÓN · VERIFICAR 0 ENERGÍA', '#f8fafc', {
-    align: 'center',
-    size: 12,
-    weight: 800,
-  });
-}
-
-function drawTeachScene(
-  ctx: CanvasRenderingContext2D,
-  project: Projector,
-  enablePosition: number,
-  speedPct: number,
-) {
-  const enabled = enablePosition === 1;
-  const speedOk = speedPct <= 10;
-  const robotColor = enabled && speedOk ? '#0ea5e9' : '#64748b';
-  drawBox(ctx, project, 1050, 520, 0, 900, 760, 30, '#f59e0b', 0.16);
-  drawBox(ctx, project, 1320, 650, 0, 360, 360, 230, '#334155', 0.98);
-  drawBox(ctx, project, 1450, 720, 230, 170, 170, 720, robotColor, 0.98);
-  drawBox(ctx, project, 1620, 760, 880, 640, 150, 150, robotColor, 0.98);
-  drawBox(ctx, project, 2260, 720, 860, 220, 220, 230, '#0f172a', 0.98);
-  drawBox(ctx, project, 2990, 680, 0, 360, 300, 720, '#334155', 0.98);
-  drawBox(ctx, project, 3060, 660, 520, 220, 90, 150, enabled ? '#22c55e' : '#ef4444', 0.98);
-  const robotLabel = project(1840, 430, 1150);
-  drawCanvasLabel(ctx, robotLabel.x, robotLabel.y, 'ROBOT · MODO TEACH', '#e2e8f0', {
-    align: 'center',
-    size: 12,
-    weight: 800,
-  });
-  const speedLabel = project(1840, 430, 520);
-  drawCanvasLabel(ctx, speedLabel.x, speedLabel.y, `VELOCIDAD ${speedPct}%`, speedOk ? '#86efac' : '#fca5a5', {
-    align: 'center',
-    size: 12,
-    weight: 800,
-  });
-  const pendantLabel = project(3170, 410, 900);
-  drawCanvasLabel(ctx, pendantLabel.x, pendantLabel.y, 'HABILITACIÓN 3 POSICIONES', '#fde68a', {
-    align: 'center',
-    size: 11,
-    weight: 800,
-  });
-  const controlLabel = project(3170, 1080, 80);
-  drawCanvasLabel(
-    ctx,
-    controlLabel.x,
-    controlLabel.y,
-    enablePosition === 0 ? 'LIBRE · PARO' : enablePosition === 1 ? 'POSICIÓN MEDIA · HABILITADO' : 'A FONDO · PARO',
-    enablePosition === 1 ? '#86efac' : '#fca5a5',
-    { align: 'center', size: 10, weight: 800 },
-  );
-}
-
 export function HelpPage() {
   const [topic, setTopic] = useState<TopicId>('barriers');
   const [view, setView] = useState<View>(DEFAULT_VIEW);
@@ -727,10 +627,6 @@ export function HelpPage() {
   const [mutingMachine, setMutingMachine] = useState<MutingMachineState>(IDLE_MUTING_STATE);
   const mutingMachineRef = useRef<MutingMachineState>(IDLE_MUTING_STATE);
   const [mutingFaultDemo, setMutingFaultDemo] = useState<MutingFaultDemo>('none');
-  const [lotoStep, setLotoStep] = useState(0);
-  const [teachEnable, setTeachEnable] = useState(0);
-  const [teachSpeed, setTeachSpeed] = useState(10);
-  const [safetyChecks, setSafetyChecks] = useState<Record<string, boolean>>({});
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -1021,14 +917,7 @@ export function HelpPage() {
 
     }
 
-    if (topic === 'loto') {
-      drawLotoScene(ctx, project, lotoStep);
-    }
-    if (topic === 'teach') {
-      drawTeachScene(ctx, project, teachEnable, teachSpeed);
-    }
-
-  }, [topic, size, view, barrierHeight, barrierRef, mutingHeight, loaded, mirrorMode, simState, simPos, simTime, mutingMachine, shortPallet, layers, simSpeed, simDirection, mutingFaultDemo, lotoStep, teachEnable, teachSpeed]);
+  }, [topic, size, view, barrierHeight, barrierRef, mutingHeight, loaded, mirrorMode, simState, simPos, simTime, mutingMachine, shortPallet, layers, simSpeed, simDirection, mutingFaultDemo]);
 
   const pointerPos = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -1049,11 +938,7 @@ export function HelpPage() {
       ? barrierOk
       : topic === 'muting'
         ? mutingOk && !mutingDemoFault
-        : topic === 'mirror'
-          ? mirrorOk
-          : topic === 'teach'
-            ? teachEnable === 1 && teachSpeed <= 10
-            : true;
+        : mirrorOk;
   const mutingDisplayOssd =
     mutingFaultDemo === 'empty'
       ? true
@@ -1063,7 +948,6 @@ export function HelpPage() {
   const mutingStatusLabel = mutingDemoFault ? 'FALLO SIMULADO' : MUTING_PHASE_LABEL[mutingMachine.phase];
 
   const currentTopic = TOPICS.find((t) => t.id === topic) ?? TOPICS[0];
-  const safetyCheckedCount = SAFETY_CHECKS.filter((item) => safetyChecks[item.id]).length;
   const canSimulate = topic === 'barriers' || topic === 'muting';
   const simStartPos = faultScenario === 'm2-first' ? 1800 : simDirection === 'forward' ? SIM_START_X : SIM_END_X;
   const simProgress =
@@ -1189,7 +1073,7 @@ export function HelpPage() {
             <HelpCircle className="h-6 w-6 text-amber-400" /> Ayuda 3D para nuevos
           </h1>
           <p className="text-sm text-slate-400">
-            Criterios prácticos de montaje, seguridad, consignación y modo teach, explicados con escenas 3D interactivas.
+            Criterios prácticos de montaje y seguridad en transportadores, explicados con escenas 3D interactivas.
           </p>
         </div>
         <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wide text-amber-300">
@@ -1316,19 +1200,9 @@ export function HelpPage() {
                   : `Desde suelo · ${barrierHeight} mm`
                 : topic === 'muting'
                   ? `Altura ${mutingHeight} mm sobre ${barrierRef === 'rollers' ? 'rodillos' : 'suelo'} · ${loaded ? 'con carga' : 'pallet vacío'}`
-                  : topic === 'mirror'
-                    ? mirrorMode === 'diagonal'
-                      ? 'Montaje diagonal'
-                      : 'Montaje enfrentado'
-                    : topic === 'loto'
-                      ? `Consignación · paso ${Math.min(lotoStep + 1, LOTO_STEPS.length)}/${LOTO_STEPS.length}`
-                      : teachEnable === 0
-                        ? 'Teach · habilitación libre (paro)'
-                        : teachEnable === 2
-                          ? 'Teach · pulsado a fondo (paro)'
-                          : teachSpeed <= 10
-                            ? 'Teach · posición media · 10%'
-                            : 'Teach · velocidad 100% no permitida'}
+                  : mirrorMode === 'diagonal'
+                    ? 'Montaje diagonal'
+                    : 'Montaje enfrentado'}
             </span>
           </div>
 
@@ -1779,138 +1653,6 @@ export function HelpPage() {
             </>
           )}
 
-          {topic === 'loto' && (
-            <>
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">
-                    Paso {lotoStep + 1} de {LOTO_STEPS.length}
-                  </div>
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setLotoStep((step) => Math.max(0, step - 1))}
-                      disabled={lotoStep === 0}
-                      className="min-h-[30px] rounded-md border border-slate-600 bg-slate-900 px-2 text-[10px] font-bold text-slate-300 disabled:opacity-40"
-                    >
-                      Anterior
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLotoStep((step) => Math.min(LOTO_STEPS.length - 1, step + 1))}
-                      disabled={lotoStep === LOTO_STEPS.length - 1}
-                      className="min-h-[30px] rounded-md border border-amber-500/40 bg-amber-500/10 px-2 text-[10px] font-bold text-amber-300 disabled:opacity-40"
-                    >
-                      Siguiente
-                    </button>
-                  </div>
-                </div>
-                <div className="text-sm font-extrabold text-white">{LOTO_STEPS[lotoStep].title}</div>
-                <p className="text-xs leading-relaxed text-slate-300">{LOTO_STEPS[lotoStep].detail}</p>
-                <div className="space-y-1">
-                  {LOTO_STEPS.map((item, index) => (
-                    <button
-                      key={item.title}
-                      type="button"
-                      onClick={() => setLotoStep(index)}
-                      className={`flex w-full items-start gap-2 rounded-lg border px-2 py-1.5 text-left text-[10px] ${
-                        index === lotoStep
-                          ? 'border-amber-400/50 bg-amber-500/10 text-amber-100'
-                          : index < lotoStep
-                            ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-200'
-                            : 'border-slate-800 bg-slate-950 text-slate-400'
-                      }`}
-                    >
-                      <span className="mt-[1px] font-mono-ind">{index < lotoStep ? '✓' : index === lotoStep ? '●' : '○'}</span>
-                      <span>{item.title}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] leading-relaxed text-slate-300">
-                <div className="mb-1 flex items-center gap-1.5 font-extrabold text-sky-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Cuatro energías, una sola regla</div>
-                Aísla y verifica <b className="text-slate-100">eléctrico, neumático, gravedad y acumuladores</b>. No basta con cortar el seccionador: el aire atrapado, la carga suspendida o un acumulador pueden seguir siendo peligrosos. Un candado sin tarjeta no identifica quién trabaja; una tarjeta sin candado no impide un rearranque.
-              </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
-                <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Referencias</div>
-                <b>ISO 14118</b> · procedimiento LOTO del centro · en EE. UU., <b>OSHA 1910.147</b>. La retirada debe ser ordenada y comprobar que no queda nadie en la zona.
-              </div>
-            </>
-          )}
-
-          {topic === 'teach' && (
-            <>
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 space-y-2">
-                <div className="text-[10px] font-extrabold uppercase tracking-wide text-amber-300">Habilitación de 3 posiciones</div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {([
-                    [0, 'Soltar'],
-                    [1, 'Posición media'],
-                    [2, 'A fondo'],
-                  ] as const).map(([position, label]) => (
-                    <button
-                      key={position}
-                      type="button"
-                      onClick={() => setTeachEnable(position)}
-                      className={`min-h-[40px] rounded-lg border px-2 text-[10px] font-bold ${
-                        teachEnable === position
-                          ? position === 1
-                            ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
-                            : 'border-rose-400/60 bg-rose-500/15 text-rose-200'
-                          : 'border-slate-700 bg-slate-900 text-slate-300'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[10px] leading-snug text-slate-400">
-                  Solo la <b className="text-slate-200">posición media</b> habilita el movimiento. Al soltar o apretar a fondo, el robot debe parar.
-                </p>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Velocidad</span>
-                  <div className="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5">
-                    {[10, 100].map((speed) => (
-                      <button
-                        key={speed}
-                        type="button"
-                        onClick={() => setTeachSpeed(speed)}
-                        className={`min-h-[30px] rounded-md px-2.5 text-[10px] font-bold ${teachSpeed === speed ? 'bg-sky-500 text-slate-950' : 'text-slate-300'}`}
-                      >
-                        {speed}%
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <div className={`rounded-xl border p-3 text-xs ${teachEnable === 1 && teachSpeed <= 10 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-rose-500/40 bg-rose-500/10 text-rose-200'}`}>
-                <div className="flex items-center gap-2 font-extrabold">
-                  {teachEnable === 1 && teachSpeed <= 10 ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-                  {teachEnable === 0
-                    ? 'Robot no habilitado: habilitación libre.'
-                    : teachEnable === 2
-                      ? 'Robot no habilitado: pulsado a fondo.'
-                      : teachSpeed > 10
-                        ? 'Velocidad no permitida en modo teach.'
-                        : 'Habilitado en posición media a velocidad reducida.'}
-                </div>
-                <p className="mt-1 text-[11px] leading-relaxed opacity-90">
-                  {teachEnable === 1 && teachSpeed <= 10
-                    ? 'Cumple: dispositivo de habilitación en posición media y velocidad de teach (10%).'
-                    : 'No cumple: el robot no debe moverse con el dispositivo suelto, pulsado a fondo o a velocidad de producción.'}
-                </p>
-              </div>
-              <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3 text-[11px] leading-relaxed text-slate-300">
-                <div className="mb-1 flex items-center gap-1.5 font-extrabold text-sky-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Qué se permite y qué no</div>
-                En teach se permite la marcha lenta con el dispositivo en posición media y el pulsador de habilitación activo. No se permite la velocidad de producción, el movimiento con el dispositivo suelto o a fondo, ni que el robot rearranque al soltar y volver a pulsar sin una acción consciente.
-              </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-400">
-                <div className="mb-1 flex items-center gap-1.5 font-extrabold text-slate-200"><Info className="h-3.5 w-3.5 text-sky-400" /> Referencias</div>
-                <b>ISO 10218-1/-2</b> · <b>ISO/TS 15066</b> si la aplicación es colaborativa. Comprueba la velocidad real y la distancia de seguridad con el robot en movimiento.
-              </div>
-            </>
-          )}
-
           <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-[11px] leading-relaxed text-amber-100/80">
             <div className="mb-1 flex items-center gap-1.5 font-extrabold text-amber-200"><ShieldCheck className="h-3.5 w-3.5" /> Regla de oro</div>
             Antes de dar por buena una protección: párate a mirar el hueco, prueba con pallet vacío y cargado y comprueba que el dispositivo actúa cuando debe y NO cuando no debe.
@@ -1918,60 +1660,6 @@ export function HelpPage() {
         </aside>
       </div>
 
-      <section className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-2 text-sm font-extrabold text-white">
-              <ShieldCheck className="h-4 w-4 text-emerald-400" /> Checklist de puesta en marcha segura
-            </div>
-            <p className="mt-1 text-xs text-slate-400">
-              Antes de dar por buena una instalación, comprueba y documenta cada punto.
-            </p>
-          </div>
-          <span className={`rounded-lg border px-2.5 py-1 text-[11px] font-extrabold ${safetyCheckedCount === SAFETY_CHECKS.length ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/40 bg-amber-500/10 text-amber-300'}`}>
-            {safetyCheckedCount}/{SAFETY_CHECKS.length} comprobados
-          </span>
-        </div>
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-          {SAFETY_CHECKS.map((item) => (
-            <label
-              key={item.id}
-              className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-xs leading-snug transition ${
-                safetyChecks[item.id]
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-100'
-                  : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700'
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={Boolean(safetyChecks[item.id])}
-                onChange={(e) =>
-                  setSafetyChecks((prev) => ({ ...prev, [item.id]: e.target.checked }))
-                }
-                className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-500"
-              />
-              <span>{item.label}</span>
-            </label>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-          <span>
-            Referencias: <b className="text-slate-300">ISO 12100</b>, <b className="text-slate-300">ISO 13849-2</b> y procedimiento interno de validación.
-          </span>
-          <button
-            type="button"
-            onClick={() => setSafetyChecks({})}
-            className="min-h-[32px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-[11px] font-bold text-slate-300 hover:bg-slate-800"
-          >
-            Limpiar checklist
-          </button>
-        </div>
-        {safetyCheckedCount === SAFETY_CHECKS.length && (
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-bold text-emerald-200">
-            Checklist completo. Falta registrar la fecha, la persona que valida y las pruebas realizadas.
-          </div>
-        )}
-      </section>
 
       <div className="px-1 text-[11px] leading-relaxed text-slate-500">
         También puedes consultar la sección <b className="text-slate-300">Layout 3D</b> para ver los elementos reales del proyecto en su posición y probar sus señales.

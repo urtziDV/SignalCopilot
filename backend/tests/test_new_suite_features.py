@@ -144,12 +144,13 @@ def test_checklist_autoseed_crud_and_reports():
             assert demo.status_code == 200
             pid = demo.json()["id"]
 
-            # The demo seeds 14 template items plus one demo-only EtherCAT item.
+            # The demo seeds 20 template items (including safety commissioning) plus one demo-only EtherCAT item.
             cl = client.get(f"/api/projects/{pid}/checklist")
             assert cl.status_code == 200
             data = cl.json()
-            assert len(data["items"]) == 15
-            assert data["summary"]["total"] == 15
+            assert len(data["items"]) == 21
+            assert data["summary"]["total"] == 21
+            assert any(item["section"] == "Puesta en marcha segura" for item in data["items"])
             first_id = data["items"][0]["id"]
 
             # PATCH status + notes
@@ -241,6 +242,52 @@ def test_project_backup_zip_roundtrip():
             assert len(new_acts) == len(orig_acts)
 
             new_cl = client.get(f"/api/projects/{new_pid}/checklist").json()
-            assert len(new_cl["items"]) == 15
+            assert len(new_cl["items"]) == 21
+    finally:
+        asyncio.run(registry.shutdown_all())
+
+
+def test_safety_checklist_backfill_and_report():
+    try:
+        with TestClient(app) as client:
+            project = client.post("/api/projects", json={"name": "Safety Backfill"}).json()
+            pid = project["id"]
+
+            # Simulate an existing checklist that predates the safety commissioning section.
+            created = client.post(
+                f"/api/projects/{pid}/checklist",
+                json={"section": "General", "title": "Punto previo a la puesta en marcha segura"},
+            )
+            assert created.status_code == 201
+
+            data = client.get(f"/api/projects/{pid}/checklist").json()
+            safety_items = [item for item in data["items"] if item["section"] == "Puesta en marcha segura"]
+            assert len(safety_items) == 6
+            assert len(data["items"]) == 7
+
+            # The backfill must not duplicate the safety section on later loads.
+            assert len(client.get(f"/api/projects/{pid}/checklist").json()["items"]) == 7
+
+            upd = client.patch(
+                f"/api/projects/{pid}/checklist/{safety_items[0]['id']}",
+                json={"status": "OK", "checked_by": "QA Safety", "notes": "Función de safety validada"},
+            )
+            assert upd.status_code == 200
+            assert upd.json()["status"] == "OK"
+
+            xlsx = client.get(f"/api/projects/{pid}/reports/excel")
+            assert xlsx.status_code == 200
+            wb = load_workbook(io.BytesIO(xlsx.content))
+            ws = wb["Checklist Pre-Arranque"]
+            sheet_text = " ".join(str(c.value or "") for row in ws.iter_rows() for c in row)
+            assert "Puesta en marcha segura" in sheet_text
+            assert "¿Están todas las funciones de safety validadas?" in sheet_text
+            assert "QA Safety" in sheet_text
+
+            pdf = client.get(f"/api/projects/{pid}/reports/pdf")
+            assert pdf.status_code == 200
+            assert pdf.content[:4] == b"%PDF"
+
+            assert client.delete(f"/api/projects/{pid}").status_code == 204
     finally:
         asyncio.run(registry.shutdown_all())

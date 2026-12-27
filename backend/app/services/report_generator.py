@@ -454,6 +454,19 @@ def generate_fat_excel(
             fill = STATUS_FILLS.get(ci.status)
             if fill:
                 ws_ck.cell(row=r_idx, column=3).fill = fill
+        ref_row = ws_ck.max_row + 2
+        ws_ck.cell(
+            row=ref_row,
+            column=1,
+            value=(
+                "Referencias orientativas (ISO): ISO 12100, ISO 13849-2, ISO 13850, ISO 14118, ISO 14119, "
+                "ISO 10218-1/-2, IEC 62046 e ISO 4414. La aplicación concreta debe salir del análisis de riesgos."
+            ),
+        )
+        ws_ck.merge_cells(start_row=ref_row, start_column=1, end_row=ref_row, end_column=6)
+        ws_ck.cell(row=ref_row, column=1).font = Font(italic=True, color="475569")
+        ws_ck.cell(row=ref_row, column=1).alignment = Alignment(wrap_text=True, vertical="top")
+        ws_ck.row_dimensions[ref_row].height = 32
         ws_ck.freeze_panes = "A2"
         _autosize_columns(ws_ck)
 
@@ -955,7 +968,7 @@ def generate_fat_pdf(
     # Checklist Pre-Arranque
     if checklist:
         story.append(Paragraph(f"4. Checklist de seguridad y pre-arranque ({len(checklist)})", section_style))
-        ck_rows = [["Sección", "Punto de verificación", "Estado", "Notas"]]
+        ck_rows = [["Sección", "Punto de verificación", "Estado", "Notas", "Responsable", "Fecha"]]
         for ci in checklist:
             ck_rows.append(
                 [
@@ -963,11 +976,13 @@ def generate_fat_pdf(
                     Paragraph(ci.title, cell_style),
                     ci.status,
                     Paragraph(ci.notes or "-", cell_style),
+                    Paragraph(getattr(ci, "checked_by", "") or "-", cell_style),
+                    ci.checked_at.strftime("%Y-%m-%d %H:%M") if ci.checked_at else "-",
                 ]
             )
         ck_table = Table(
             ck_rows,
-            colWidths=[42 * mm, 130 * mm, 24 * mm, 75 * mm],
+            colWidths=[36 * mm, 104 * mm, 18 * mm, 55 * mm, 28 * mm, 30 * mm],
             repeatRows=1,
         )
         ck_table.setStyle(
@@ -984,6 +999,13 @@ def generate_fat_pdf(
             )
         )
         story.append(ck_table)
+        story.append(
+            Paragraph(
+                "Referencias orientativas: ISO 12100, ISO 13849-2, ISO 13850, ISO 14118, ISO 14119, "
+                "ISO 10218-1/-2, IEC 62046 e ISO 4414. La aplicación concreta debe salir del análisis de riesgos.",
+                cell_style,
+            )
+        )
 
     # Motores y Cintas
     if drives:

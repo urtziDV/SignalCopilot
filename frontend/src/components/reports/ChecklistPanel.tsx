@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Check, ClipboardCheck, Minus, Plus, Trash2, X } from 'lucide-react';
+import { Check, ClipboardCheck, Minus, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
 import { api } from '../../api/client';
 import { useProjectStore, useUiStore } from '../../store/stores';
 import type { ChecklistItem, ChecklistStatus } from '../../types';
 import { SearchableSelect } from '../common/SearchableSelect';
 
-const SECTIONS = ['Seguridad', 'Eléctrico & Neumática', 'Motores & Ejes', 'Comunicaciones', 'General'];
+const SECTIONS = ['Seguridad', 'Puesta en marcha segura', 'Eléctrico & Neumática', 'Motores & Ejes', 'Comunicaciones', 'General'];
 
 export function ChecklistPanel() {
   const { activeProjectId } = useProjectStore();
@@ -104,7 +104,7 @@ export function ChecklistPanel() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-extrabold text-white">
             <ClipboardCheck className="h-5 w-5 text-emerald-400" />
-            Checklist de Seguridad y Pre-Arranque (incluido en el Acta PDF / Excel)
+            Checklist de puesta en marcha segura y pre-arranque (incluido en el Acta PDF / Excel)
           </div>
           <div className="font-mono-ind text-sm font-black text-emerald-400">
             {summary.progress_pct}% completado
@@ -123,6 +123,23 @@ export function ChecklistPanel() {
           <span className="text-sky-400">Pend.: <b>{summary.pending}</b></span>
           <span className="text-slate-400">N/A: <b>{summary.na}</b></span>
         </div>
+      </div>
+
+      <div className="rounded-2xl border border-sky-500/30 bg-sky-950/20 p-3.5 text-xs leading-relaxed text-slate-300 space-y-1.5">
+        <div className="flex items-center gap-2 font-extrabold text-sky-200">
+          <ShieldCheck className="h-4 w-4 text-sky-400" /> Puesta en marcha segura
+        </div>
+        <p>
+          Comprueba las funciones de safety, prueba cada acceso, seta y reset, verifica con y sin carga y registra el responsable.
+          El estado, las notas, el técnico y la fecha se incluyen en el <b className="text-slate-100">Acta PDF / Excel</b>.
+        </p>
+        <p className="text-[11px] text-slate-400">
+          Referencias orientativas: <b className="text-slate-200">ISO 12100</b> (análisis de riesgos),{' '}
+          <b className="text-slate-200">ISO 13849-2</b> (validación), <b className="text-slate-200">ISO 13850</b> (paro de emergencia),{' '}
+          <b className="text-slate-200">ISO 14118</b> (prevención de rearranque), <b className="text-slate-200">ISO 14119</b> (enclavamientos),{' '}
+          <b className="text-slate-200">ISO 10218-1/-2</b> (robots), <b className="text-slate-200">IEC 62046</b> (muting) e{' '}
+          <b className="text-slate-200">ISO 4414</b> (neumática). La aplicación concreta debe salir del análisis de riesgos.
+        </p>
       </div>
 
       {/* Add new item */}
