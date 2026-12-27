@@ -11,6 +11,13 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.41] - 2026-12-27
+
+### Corregido
+
+- Contraste del resumen de la **auditoría PDF SEE Electrical** en tema claro: fondo, texto principal y nota explicativa ahora usan colores de alto contraste.
+- Añadidas reglas de tema claro para los tintes esmeralda `bg-emerald-950/20`, `border-emerald-500/30` y `text-emerald-300/70`.
+
 ## [0.8.40] - 2026-12-27
 
 ### Añadido
@@ -362,7 +369,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.40...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.41...HEAD
+[0.8.41]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.41
 [0.8.40]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.40
 [0.8.39]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.39
 [0.8.38]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.38

@@ -204,7 +204,7 @@ export function AuditPage() {
                 </>
               )}
               .
-              <span className="text-emerald-300/70">
+              <span className="text-emerald-300">
                 {' '}
                 Se revisan la Lista de cables (identificadores duplicados o reutilizados), las parejas
                 de dirección neumática AVANCE/RETROCESO, SUBIR/BAJAR, ABRIR/CERRAR, SACAR/RECOGER y
