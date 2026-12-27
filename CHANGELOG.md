@@ -11,6 +11,14 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.42] - 2026-12-27
+
+### Añadido
+
+- Al pulsar un hallazgo de la auditoría PDF (o el botón **Ver en esquema**) se abre el **visor de esquemas** en la página exacta del error.
+- El PDF auditado se guarda y se indexa como esquema del proyecto; si se vuelve a auditar el mismo archivo, se reutiliza en lugar de duplicarlo.
+- Los hallazgos de la auditoría PDF guardan la página y el identificador del esquema para que el salto funcione también desde el historial de auditorías.
+
 ## [0.8.41] - 2026-12-27
 
 ### Corregido
@@ -369,7 +377,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.41...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.42...HEAD
+[0.8.42]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.42
 [0.8.41]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.41
 [0.8.40]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.40
 [0.8.39]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.39

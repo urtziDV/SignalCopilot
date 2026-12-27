@@ -324,6 +324,8 @@ export interface AuditFinding {
   address: string;
   locations: string[];
   message: string;
+  page?: number;
+  doc_id?: number;
 }
 
 export interface AuditReport {

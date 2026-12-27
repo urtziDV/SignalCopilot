@@ -339,6 +339,7 @@ def _finding(
         "category": category,
         "tag": tag,
         "address": address,
+        "page": page,
         "locations": [f"PDF p.{page}"] if page > 0 else ["PDF"],
         "message": message,
     }

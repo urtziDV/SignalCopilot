@@ -84,6 +84,22 @@ def test_see_pdf_polarity_and_endpoint_history():
         body = response.json()
         assert body["source_type"] == "see_pdf"
         assert body["summary"]["critical"] >= 1
+        critical = next(item for item in body["findings"] if item["category"] == "NEUMATICA_POLARIDAD")
+        assert isinstance(critical.get("page"), int) and critical["page"] == 1
+        assert isinstance(critical.get("doc_id"), int)
+        schematics = client.get(f"/api/projects/{pid}/schematics").json()
+        assert any(doc["id"] == critical["doc_id"] for doc in schematics)
+
+        # Re-auditing the same bytes reuses the indexed schematic.
+        response2 = client.post(
+            f"/api/projects/{pid}/audit/see-pdf",
+            files={"file": ("esquema.pdf", pdf_bytes, "application/pdf")},
+        )
+        assert response2.status_code == 200
+        assert response2.json()["schematic_doc_id"] == body["schematic_doc_id"]
+        schematics_after = client.get(f"/api/projects/{pid}/schematics").json()
+        assert len([doc for doc in schematics_after if doc["filename"] == "esquema.pdf"]) == 1
+
         history = client.get(f"/api/projects/{pid}/audit/history").json()
         assert any(item["source_type"] == "see_pdf" and item["filename"] == "esquema.pdf" for item in history)
 

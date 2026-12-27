@@ -15,7 +15,7 @@ import type { AuditReport, SampleFileInfo } from '../types';
 
 export function AuditPage() {
   const { activeProjectId } = useProjectStore();
-  const { showToast } = useUiStore();
+  const { showToast, openSchematicViewer } = useUiStore();
 
   const [mode, setMode] = useState<'xml' | 'eplan' | 'see_pdf'>('xml');
   const [samples, setSamples] = useState<SampleFileInfo[]>([]);
@@ -248,8 +248,17 @@ export function AuditPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800">
-                    {filteredFindings.map((f, i) => (
-                      <tr key={i} className="hover:bg-slate-800/40">
+                    {filteredFindings.map((f, i) => {
+                      const canOpen = typeof f.doc_id === 'number' && typeof f.page === 'number' && f.page > 0;
+                      return (
+                      <tr
+                        key={i}
+                        onClick={() => {
+                          if (canOpen) openSchematicViewer({ docId: f.doc_id, page: f.page });
+                        }}
+                        title={canOpen ? 'Abrir esta página en el visor de esquemas' : undefined}
+                        className={`hover:bg-slate-800/40 ${canOpen ? 'cursor-pointer' : ''}`}
+                      >
                         <td className="px-3 py-2.5">
                           <span
                             className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-bold text-[10px] ${
@@ -277,10 +286,24 @@ export function AuditPage() {
                         </td>
                         <td className="px-3 py-2.5 font-mono-ind text-slate-400">
                           {f.locations.join(', ') || '-'}
+                          {canOpen && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openSchematicViewer({ docId: f.doc_id, page: f.page });
+                              }}
+                              className="mt-1.5 flex min-h-[28px] items-center gap-1 rounded-md border border-sky-500/40 bg-sky-500/15 px-2 py-1 text-[10px] font-bold text-sky-300 hover:bg-sky-500/25"
+                            >
+                              <FileText className="h-3 w-3" />
+                              Ver en esquema
+                            </button>
+                          )}
                         </td>
                         <td className="px-3 py-2.5 text-slate-200">{f.message}</td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

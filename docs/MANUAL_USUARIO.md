@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.41 · **BETA**
+> **Versión de referencia:** 0.8.42 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -451,6 +451,7 @@ En **Proyecto → Auditoría Offline** puedes revisar el programa antes de ir a 
   - Solo se auditan componentes de tipo válvula (`QC`, `QB`, `QM`, `YV`, `EV`); los bloques de detectores o sensores con textos de dirección no se tratan como válvulas.
   - La comprobación de pareja se aplica cuando el bloque identifica las dos direcciones; una única dirección se considera válvula monoestable o bloque incompleto no concluyente.
   - Resumen de páginas, cables/hilos de la Lista de cables, válvulas analizadas y páginas con bookmarks de válvula.
+- **Ir al error en el esquema:** pulsa un hallazgo de la auditoría PDF o su botón **Ver en esquema** para abrir el visor de esquemas en la página exacta. El PDF auditado se añade al proyecto (o se reutiliza si ya estaba) para que el enlace funcione también desde el historial.
 - Archivos de ejemplo en un clic e historial de auditorías.
 - La auditoría PDF se apoya en los bookmarks, en la Lista de cables y en el texto del PDF de SEE Electrical. Permite revisar identificadores de cable/hilo y la neumática, pero **no valida la conectividad completa del netlist** ni PDF escaneados sin capa de texto. Para una validación eléctrica completa se recomienda exportar de SEE Electrical la lista de conexiones/netlist (CSV/Excel) o facilitar el proyecto de SEE Electrical.
 

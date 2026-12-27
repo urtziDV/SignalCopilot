@@ -11,6 +11,7 @@ from app.config import settings
 from app.db.database import get_db
 from app.db.models import AuditRun, Project, Signal
 from app.services.offline_auditor import audit_plc_xml, compare_with_eplan
+from app.services.schematic_storage import ensure_project_schematic
 from app.services.see_pdf_auditor import audit_see_electrical_pdf
 
 router = APIRouter(prefix="/api", tags=["audit"])
@@ -122,6 +123,46 @@ async def run_see_pdf_audit(
         report = await run_in_threadpool(audit_see_electrical_pdf, filename, content)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"No se pudo analizar el PDF SEE Electrical: {exc}")
+
+    # Store/index the audited PDF as a project schematic so every page finding
+    # can be opened at its exact page in the existing schematic viewer.
+    try:
+        schematic, _created = await ensure_project_schematic(db, project_id, filename, content)
+    except Exception as exc:
+        schematic = None
+        report["findings"].append(
+            {
+                "severity": "WARNING",
+                "category": "AUDITORIA_PDF",
+                "tag": "-",
+                "address": "-",
+                "page": 0,
+                "locations": ["PDF"],
+                "message": f"No se pudo indexar el PDF para el visor de esquemas: {exc}",
+            }
+        )
+        report["summary"]["total_findings"] = len(report["findings"])
+        report["summary"]["warning"] = sum(
+            1 for item in report["findings"] if item.get("severity") == "WARNING"
+        )
+        report["summary"]["critical"] = sum(
+            1 for item in report["findings"] if item.get("severity") == "CRITICAL"
+        )
+        report["summary"]["info"] = sum(
+            1 for item in report["findings"] if item.get("severity") == "INFO"
+        )
+        report["summary"]["by_category"] = {}
+        for item in report["findings"]:
+            category = item.get("category", "SIN_CATEGORIA")
+            report["summary"]["by_category"][category] = (
+                report["summary"]["by_category"].get(category, 0) + 1
+            )
+
+    if schematic is not None:
+        for finding in report["findings"]:
+            if finding.get("page", 0) > 0:
+                finding["doc_id"] = schematic.id
+        report["schematic_doc_id"] = schematic.id
 
     run = AuditRun(
         project_id=project_id,
