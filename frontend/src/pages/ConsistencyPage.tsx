@@ -8,6 +8,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { SchematicDocumentsPanel } from '../components/common/SchematicDocumentsPanel';
 import { useProjectStore, useUiStore } from '../store/stores';
 import type { ConsistencyFinding, ConsistencyResponse } from '../types';
 
@@ -146,6 +147,8 @@ export function ConsistencyPage() {
           {loading ? 'Comprobando...' : 'Comprobar ahora'}
         </button>
       </div>
+
+      <SchematicDocumentsPanel />
 
       {error && (
         <div className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">

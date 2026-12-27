@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.53 · **BETA**
+> **Versión de referencia:** 0.8.54 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -125,11 +125,12 @@ Prueba siempre con **Probar TCP / Driver** antes de salir a máquina. El resulta
 
 ### 3.3. Adjuntar el esquema eléctrico PDF
 
-En la misma pantalla del proyecto, sección **Esquemas Eléctricos (PDF)**:
+En **Proyecto → Comprobador**, sección **Esquemas eléctricos (PDF) del proyecto**:
 
 1. Pulsa **Subir esquema PDF**.
 2. La app indexa las páginas y los marcadores (hojas IEC, secciones, tags).
-3. Desde I/O Check, motores, variadores, robots o averías puedes pulsar el botón de esquema y abrir la página exacta.
+3. Puedes abrir el visor o eliminar un esquema desde la misma lista.
+4. Desde I/O Check, motores, variadores, robots o averías puedes pulsar el botón de esquema y abrir la página exacta.
 
 Si el PDF no tiene marcadores, el visor sigue sirviendo para abrirlo, pero las búsquedas automáticas serán menos precisas. Para un resultado óptimo, exporta el PDF con sus marcadores de hoja.
 
@@ -184,9 +185,8 @@ Al reimportar, las marcas de test de los elementos que hayas hecho **en la app**
 1. Crea el proyecto.
 2. Configura la conexión PLC (o Mock).
 3. Sube el **RESUMEN** y confirma.
-4. Sube el **esquema PDF**.
-5. Importa los backups de robots (si los tienes).
-6. Entra en **Proyecto → Comprobador** y revisa las discrepancias.
+4. Importa los backups de robots (si los tienes).
+5. Entra en **Proyecto → Comprobador**, sube el **esquema PDF** en la sección de esquemas y revisa las discrepancias.
 7. Genera la checklist y empieza las pruebas.
 
 ---
@@ -483,8 +483,7 @@ Este es el orden recomendado para una máquina real:
 1. **Crear proyecto** y configurar cliente/código de máquina.
 2. **Conectar PLC:** driver, IP y prueba TCP. Si quieres usar el **Explorador OPC UA**, comprueba que el puerto 4840 es accesible.
 3. **Importar el RESUMEN** (revisa la vista previa y las opciones).
-4. **Subir el esquema PDF** y comprobar que se indexan las hojas.
-5. **Cruzar datos:** Proyecto → Comprobador. Corrige tarjetas o servos sin hoja y señales duplicadas.
+4. **Cruzar datos:** Proyecto → Comprobador; sube ahí el **esquema PDF**, comprueba que se indexan las hojas y corrige tarjetas o servos sin hoja y señales duplicadas.
 6. **Preparar el proyecto:** importa backups de robots, revisa variadores/checklist y designaciones de hardware.
 7. **I/O Check:** empieza por las DI de seguridad, usa Signal Hunter con el móvil; después salidas, analógicas y NC/rebotes.
 8. **Redes:** revisa dispositivos IP, topología, ASi e IO-Link; si usas DB.PLC/SISTEMA/PROYECTO, abre el **Explorador OPC UA**.
