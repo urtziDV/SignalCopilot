@@ -11,6 +11,14 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.47] - 2026-12-27
+
+### Cambiado
+
+- La presentación **Kaizen** y sus recursos quedan **solo en local**; `docs/kaizen` está ignorado por Git y ya no se publica en el repositorio.
+- El instalador excluye `docs/kaizen` para que el material local no se distribuya.
+- Eliminados el enlace del README y la imagen del manual que apuntaban a recursos de Kaizen.
+
 ## [0.8.46] - 2026-12-27
 
 ### Añadido
@@ -413,7 +421,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.46...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.47...HEAD
+[0.8.47]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.47
 [0.8.46]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.46
 [0.8.45]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.45
 [0.8.44]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.44

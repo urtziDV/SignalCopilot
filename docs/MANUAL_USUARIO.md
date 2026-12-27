@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.46 · **BETA**
+> **Versión de referencia:** 0.8.47 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -310,8 +310,6 @@ La pestaña **Actuadores & Motion** tiene cinco vistas:
 ### 7.1. Accionamientos / EV
 
 Banco de cilindros/electroválvulas con sus finales de carrera. Permite lanzar un **ciclo vigilado**, medir tiempos en milisegundos y detectar `TIMEOUT`, `BOTH_SENSORS_ON` o **sensores invertidos**. En la Demo hay un cilindro ASi y su electroválvula.
-
-![Banco de cilindros y electroneumática](kaizen/img/kaizen_actuators_cylinders.png)
 
 ### 7.2. Motores & Cintas
 

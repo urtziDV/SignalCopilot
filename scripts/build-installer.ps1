@@ -47,6 +47,10 @@ foreach ($pair in $CopyDirs) {
         Copy-Item -Path (Join-Path $src "*") -Destination $dst -Recurse -Force
     }
 }
+# Kaizen presentation and assets are local-only: never include them in the package.
+$kaizenStage = Join-Path $StageDir "docs\kaizen"
+if (Test-Path $kaizenStage) { Remove-Item -Recurse -Force $kaizenStage }
+
 # Clean any __pycache__ inside stage
 Get-ChildItem -Path $StageDir -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 

@@ -39,3 +39,6 @@ release/
 
 # temporary test data dirs
 signalcopilot-tests-*/
+
+# local-only Kaizen presentation and assets
+/docs/kaizen/
