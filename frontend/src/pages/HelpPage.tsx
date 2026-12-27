@@ -340,6 +340,20 @@ function drawPhotoBarrier(
   if (showGap && bottom > referenceZ + 1) {
     drawBox(ctx, project, x - 2, yNear - 4, referenceZ, 4, yFar - yNear + 8, bottom - referenceZ, color, 0.05);
   }
+  // Los postes van sobre soportes de suelo fuera del conveyor, para que la
+  // barrera no quede flotando sobre los rodillos.
+  const supportY = [yNear - 90, yFar + 90];
+  const armBottomZ = Math.min(top - 40, Math.max(30, bottom - 30));
+  for (const sy of supportY) {
+    const nearSide = sy < yNear;
+    const columnY = nearSide ? yNear : yFar;
+    const armY0 = Math.min(sy, columnY);
+    const armY1 = Math.max(sy, columnY);
+    drawBox(ctx, project, x - 90, sy - 80, 0, 180, 160, 20, '#1e293b', 0.98);
+    drawBox(ctx, project, x - 20, sy - 20, 20, 40, 40, top - 20, '#64748b', 0.98);
+    drawBox(ctx, project, x - 12, armY0, armBottomZ, 24, armY1 - armY0, 24, '#f59e0b', 0.98);
+    drawBox(ctx, project, x - 12, armY0, top - 24, 24, armY1 - armY0, 24, '#f59e0b', 0.98);
+  }
   // Dos únicas columnas: emisor en un lateral y receptor en el opuesto.
   drawBox(ctx, project, x - 12, yNear - 22, bottom, 24, 44, top - bottom, '#f59e0b', 0.95);
   drawBox(ctx, project, x - 12, yFar - 22, bottom, 24, 44, top - bottom, '#f59e0b', 0.95);

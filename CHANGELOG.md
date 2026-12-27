@@ -11,6 +11,12 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.53] - 2026-12-27
+
+### Cambiado
+
+- **Ayuda 3D:** los postes de la barrera fotoeléctrica y de muting se apoyan ahora en **soportes metálicos con base anclada al suelo**, fuera del conveyor, con brazos de unión. Ya no aparecen flotando sobre los rodillos.
+
 ## [0.8.52] - 2026-12-27
 
 ### Documentación
@@ -465,7 +471,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.52...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.53...HEAD
+[0.8.53]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.53
 [0.8.52]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.52
 [0.8.51]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.51
 [0.8.50]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.50

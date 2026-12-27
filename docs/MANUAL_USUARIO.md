@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.52 · **BETA**
+> **Versión de referencia:** 0.8.53 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -542,6 +542,7 @@ Los visores 3D (**Layout 3D** y **Ayuda 3D**) incorporan bajo el lienzo una barr
 
 - Mueve la altura del hueco inferior con el deslizador y cambia la referencia entre **Suelo** y **Rodillos**. Con **Suelo**, el pallet se apoya en el suelo y se oculta el conveyor; con **Rodillos**, el pallet y el conveyor se muestran en su posición real.
 - La escena muestra una **barrera fotoeléctrica de emisor y receptor**: emisor en un lateral del conveyor y receptor en el opuesto, con los haces entre ambos. Debajo queda el hueco inferior, con una **cota dinámica** que se mueve con el deslizador; se pone en verde cuando el hueco está entre **165 y 200 mm** y en rojo si queda por debajo o por encima. La acotación indica el punto de referencia (suelo/rodillos) y el borde inferior de la barrera. El pallet de la escena es EU 1200 × 800 × 150 mm y el resto de la instalación está a escala.
+- Los postes de emisor y receptor se apoyan en **soportes metálicos con base anclada al suelo**, fuera del conveyor, unidos a los postes por brazos superiores e inferiores. La base queda siempre en el suelo aunque la referencia del hueco sea **Rodillos**, de modo que la barrera no flota sobre los rodillos.
 - **Simulación:** con **Iniciar** el pallet recorre el conveyor y pasa bajo la barrera; **Pausar** congela el movimiento y **Detener** vuelve a la vista fija. La altura y la referencia se pueden cambiar en marcha.
 - **Regla práctica:** el hueco inferior de la barrera fotoeléctrica debe quedar entre **165 y 200 mm** desde el suelo o desde los rodillos. Por debajo de 165 mm, el pallet vacío (130–165 mm) puede cortar o golpear la barrera; por encima de 200 mm queda un acceso inseguro.
 - Prueba los botones `150`, `200` y `300 mm` para ver la diferencia.
@@ -553,7 +554,7 @@ Los **controles de simulación** están situados debajo del lienzo 3D, ocupando 
 - Elige **Vacío** o **Con carga** y mueve la altura de las fotocélulas. Los pallets se dibujan a escala **EU 1200 × 800 × 150 mm** (largo × ancho × alto), con largueros, tacos y tablas superiores. El conveyor (4000 × 1000 mm) se prolonga 2000 mm a cada lado de la barrera, de modo que el pallet nunca queda fuera y no parece flotar en el aire; el suelo, las barreras, los sensores y el resto de elementos se han escalado en consecuencia.
 - La carga es un **paletizado de cajas**: 24 cajas de cartón (4 × 3 por capa, 2 capas), con cinta y etiquetas en la capa superior y film de embalaje semitransparente. El conjunto mide 1000 × 600 × 300 mm sobre el pallet.
 - La escena usa la **misma referencia que Barreras**: con **Suelo** se oculta el conveyor y el pallet queda apoyado en el suelo; con **Rodillos** se muestra el conveyor y el pallet sobre los rodillos. La altura de las fotocélulas se mide desde esa misma referencia.
-- La escena muestra la **barrera fotoeléctrica emisor/receptor** que se va a mutear, con dos fotocélulas de muting en cotas distintas y **haces cruzados**.
+- La escena muestra la **barrera fotoeléctrica emisor/receptor** que se va a mutear, con dos fotocélulas de muting en cotas distintas y **haces cruzados**. La barrera va montada en soportes metálicos con base en el suelo, fuera del conveyor, igual que en la escena de barreras.
 - **Montaje:** las dos fotocélulas van en el **mismo lateral**, una al lado de la otra: **Muting 1 a 400 mm** y **Muting 2 a 200 mm** antes de la barrera. Los dos espejos van en el **lado opuesto**, también uno al lado del otro. Muting 1 apunta al espejo situado frente a Muting 2 y Muting 2 al espejo situado frente a Muting 1, de modo que los haces quedan **en cruz**. Los espejos quedan a **400 y 200 mm** de la barrera, cumpliendo el mínimo de **50 mm**.
 - **Secuencia:** primero se corta **Muting 1**; después **Muting 2** sin dejar de cortar Muting 1; finalmente la **barrera** mientras siguen cortadas las dos fotocélulas. La escena muestra una cota vertical dinámica desde la referencia hasta el haz y dos cotas horizontales de 200 mm (separación entre fotocélulas y de Muting 2 a la barrera).
 - La baliza blanca del emisor se enciende cuando se completa la secuencia y permanece mientras el pallet termina de cruzar la barrera.
