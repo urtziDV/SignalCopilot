@@ -11,6 +11,15 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.48] - 2026-12-27
+
+### Cambiado
+
+- En **Nuevo proyecto** se elimina el campo **Nombre**. El nombre se genera automáticamente como **Código Máquina + Cliente**; por ejemplo, `PS1-2218` + `JUNO` → `PS1-2218 JUNO`.
+- **Código Máquina** pasa a ser obligatorio en el alta y en la edición del proyecto.
+- La edición de proyecto también recalcula el nombre con código y cliente, y muestra una vista previa.
+- El campo de cliente sigue siendo opcional; si está vacío, el nombre queda solo con el código de máquina.
+
 ## [0.8.47] - 2026-12-27
 
 ### Cambiado
@@ -421,7 +430,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.47...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.48...HEAD
+[0.8.48]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.48
 [0.8.47]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.47
 [0.8.46]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.46
 [0.8.45]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.45

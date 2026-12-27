@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.47 · **BETA**
+> **Versión de referencia:** 0.8.48 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -102,7 +102,7 @@ En **Proyecto → Proyectos & PLC**, pulsa **Cargar Proyecto Demo**. El proyecto
 
 En **Proyectos & PLC**:
 
-- **Nuevo proyecto:** nombre, cliente y código de máquina.
+- **Nuevo proyecto:** código de máquina y cliente. El nombre se genera automáticamente como `CÓDIGO CLIENTE` (por ejemplo, `PS1-2218 JUNO`). El código de máquina es obligatorio; el cliente es opcional.
 - **Botón lápiz:** edita los metadatos del proyecto.
 - **Botón papelera:** pide confirmación y elimina toda la información del proyecto.
 - La tarjeta muestra el **progreso de I/O Check** (`OK` sobre el total de señales).

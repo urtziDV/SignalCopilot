@@ -38,6 +38,10 @@ import type {
   VendorType,
 } from '../types';
 
+function buildProjectName(machineCode: string, customer: string): string {
+  return [machineCode.trim(), customer.trim()].filter(Boolean).join(' ');
+}
+
 export function ProjectsPage() {
   const { t } = useI18n();
   const {
@@ -105,7 +109,6 @@ export function ProjectsPage() {
     }
   };
 
-  const [name, setName] = useState('');
   const [customer, setCustomer] = useState('');
   const [machineCode, setMachineCode] = useState('');
   const [vendor, setVendor] = useState<VendorType>('siemens');
@@ -119,7 +122,6 @@ export function ProjectsPage() {
 
   // Project edit / delete confirmation state
   const [editProj, setEditProj] = useState<Project | null>(null);
-  const [editName, setEditName] = useState('');
   const [editCustomer, setEditCustomer] = useState('');
   const [editMachineCode, setEditMachineCode] = useState('');
   const [editDescription, setEditDescription] = useState('');
@@ -285,10 +287,11 @@ export function ProjectsPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!machineCode.trim()) return;
+    const projectName = buildProjectName(machineCode, customer);
     try {
       const proj = await api.createProject({
-        name: name.trim(),
+        name: projectName,
         customer: customer.trim(),
         machine_code: machineCode.trim(),
         connection: {
@@ -306,7 +309,6 @@ export function ProjectsPage() {
       });
       await fetchProjects();
       await setActiveProject(proj.id);
-      setName('');
       setCustomer('');
       setMachineCode('');
       setNewEndpoint('');
@@ -321,7 +323,6 @@ export function ProjectsPage() {
 
   const openEditProject = (p: Project) => {
     setEditProj(p);
-    setEditName(p.name);
     setEditCustomer(p.customer || '');
     setEditMachineCode(p.machine_code || '');
     setEditDescription(p.description || '');
@@ -329,11 +330,11 @@ export function ProjectsPage() {
 
   const handleSaveProject = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editProj || !editName.trim()) return;
+    if (!editProj || !editMachineCode.trim()) return;
     setEditBusy(true);
     try {
       await api.updateProject(editProj.id, {
-        name: editName.trim(),
+        name: buildProjectName(editMachineCode, editCustomer),
         customer: editCustomer.trim(),
         machine_code: editMachineCode.trim(),
         description: editDescription.trim(),
@@ -457,13 +458,13 @@ export function ProjectsPage() {
           <h2 className="text-base font-bold text-white">{t('proj.createTitle')}</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Nombre *</label>
+              <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Código Máquina *</label>
               <input
                 required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Ej: Línea Paletizado L02"
-                className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
+                value={machineCode}
+                onChange={(e) => setMachineCode(e.target.value)}
+                placeholder="Ej: PS1-2218"
+                className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
               />
             </div>
             <div>
@@ -471,18 +472,14 @@ export function ProjectsPage() {
               <input
                 value={customer}
                 onChange={(e) => setCustomer(e.target.value)}
-                placeholder="Ej: Planta Norte"
+                placeholder="Ej: JUNO"
                 className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Código Máquina</label>
-              <input
-                value={machineCode}
-                onChange={(e) => setMachineCode(e.target.value)}
-                placeholder="Ej: PAL-02"
-                className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm font-mono-ind text-white"
-              />
+            <div className="md:col-span-1 flex items-end">
+              <p className="text-[11px] leading-snug text-slate-500">
+                El proyecto se guardará como <b className="text-slate-300">{buildProjectName(machineCode, customer) || '—'}</b>.
+              </p>
             </div>
             <div>
               <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">Plataforma PLC</label>
@@ -1073,35 +1070,30 @@ export function ProjectsPage() {
               </button>
             </div>
 
-            <div>
-              <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Nombre *</label>
-              <input
-                required
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-                className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
-              />
-            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Código de máquina *</label>
+                <input
+                  required
+                  value={editMachineCode}
+                  onChange={(e) => setEditMachineCode(e.target.value)}
+                  placeholder="Ej: PS1-2218"
+                  className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white font-mono-ind"
+                />
+              </div>
               <div>
                 <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Cliente</label>
                 <input
                   value={editCustomer}
                   onChange={(e) => setEditCustomer(e.target.value)}
-                  placeholder="Cliente / planta"
+                  placeholder="Ej: JUNO"
                   className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white"
                 />
               </div>
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Código de máquina</label>
-                <input
-                  value={editMachineCode}
-                  onChange={(e) => setEditMachineCode(e.target.value)}
-                  placeholder="Ej: EMB-P01"
-                  className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-white font-mono-ind"
-                />
-              </div>
             </div>
+            <p className="text-[11px] text-slate-500">
+              Nombre del proyecto: <b className="text-slate-300">{buildProjectName(editMachineCode, editCustomer) || '—'}</b>
+            </p>
             <div>
               <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Descripción</label>
               <textarea
@@ -1125,7 +1117,7 @@ export function ProjectsPage() {
               </button>
               <button
                 type="submit"
-                disabled={editBusy || !editName.trim()}
+                disabled={editBusy || !editMachineCode.trim()}
                 className="min-h-[42px] px-4 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 text-xs font-extrabold"
               >
                 {editBusy ? 'Guardando...' : 'Guardar cambios'}
