@@ -6,7 +6,7 @@
 
 ### La «navaja suiza» local para puesta en marcha industrial: PLCs, I/O Check, diagnóstico online, servos/variadores e informe de pruebas de inicio PEM
 
-[![Versión](https://img.shields.io/badge/versión-v0.8.51-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot/releases)
+[![Versión](https://img.shields.io/badge/versión-v0.8.52-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot/releases)
 [![Plataforma](https://img.shields.io/badge/Windows-Setup.exe_%2B_Wi--Fi_LAN-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#-arranque-rápido-en-windows)
 [![Tests](https://img.shields.io/badge/pytest-105_passed-10b981?style=for-the-badge&logo=pytest&logoColor=white)](#-tests-y-validación)
 [![Licencia](https://img.shields.io/badge/Licencia-AGPL--3.0-0ea5e9?style=for-the-badge&logo=gnu&logoColor=white)](LICENSE)

@@ -11,6 +11,14 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.52] - 2026-12-27
+
+### Documentación
+
+- **README** actualizado: estado de tests, alta de proyectos por código y cliente, cruces con dirección `%I...`, informe PEM con checklist de puesta en marcha segura y referencias ISO, y Ayuda 3D con la escena de fallos de muting.
+- **Manual de usuario** revisado con la checklist movida a Informe PEM, rebotes persistentes con confirmación, cruces con dirección, eliminación del Visor DB PLC y nuevo subtítulo de marca **COMMISSIONING SUITE**.
+- Retiradas las referencias a los temas 3D de LOTO y Teach y a Kaizen en la documentación pública.
+
 ## [0.8.51] - 2026-12-27
 
 ### Cambiado
@@ -457,7 +465,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.51...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.52...HEAD
+[0.8.52]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.52
 [0.8.51]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.51
 [0.8.50]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.50
 [0.8.49]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.49
