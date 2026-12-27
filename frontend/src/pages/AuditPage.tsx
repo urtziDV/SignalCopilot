@@ -207,8 +207,8 @@ export function AuditPage() {
               <span className="text-emerald-300">
                 {' '}
                 Se revisan la Lista de cables (identificadores duplicados o reutilizados), las parejas
-                de dirección neumática AVANCE/RETROCESO, SUBIR/BAJAR, ABRIR/CERRAR, SACAR/RECOGER y
-                la identificación de hilos de las válvulas.
+                de dirección neumática AVANCE/RETROCESO, SUBIR/BAJAR, ABRIR/CERRAR, SACAR/RECOGER,
+                la regla de bobinas .1 (+) / .2 (-) y la identificación de hilos de las válvulas.
               </span>
             </div>
           )}

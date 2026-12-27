@@ -26,6 +26,28 @@ def _make_pdf(pages: list[list[str]], valve_bookmarks: list[tuple[str, int]]) ->
     return buffer.getvalue()
 
 
+def _make_positioned_valve_pdf(
+    first_direction: str,
+    first_marker: str,
+    second_direction: str,
+    second_marker: str,
+) -> bytes:
+    """Create a PDF where wire .1/.2 share x positions with their direction labels."""
+    buffer = BytesIO()
+    pdf = canvas.Canvas(buffer)
+    pdf.drawString(40, 800, "Esquemas de circuitos")
+    pdf.drawString(40, 780, "-58QC1")
+    pdf.drawString(100, 740, f"{first_direction} ({first_marker})")
+    pdf.drawString(250, 740, f"{second_direction} ({second_marker})")
+    pdf.drawString(100, 720, "- W58QC1.1")
+    pdf.drawString(250, 720, "- W58QC1.2")
+    pdf.bookmarkPage("coil_valve")
+    pdf.addOutlineEntry("-58QC1", "coil_valve", level=0)
+    pdf.showPage()
+    pdf.save()
+    return buffer.getvalue()
+
+
 def _make_cable_pdf(pages: list[list[str]]) -> bytes:
     """Create a synthetic PDF with a 'Lista de cables' outline section and children."""
     buffer = BytesIO()
@@ -265,6 +287,25 @@ def test_see_pdf_audits_cable_list_duplicates_and_unparsed_rows():
     assert summary["cable_same_location_duplicates"] == 1
     assert summary["cable_cross_location_repeats"] == 1
     assert summary["cable_unparsed_rows"] == 1
+
+
+def test_see_pdf_coil_1_must_be_positive_and_coil_2_negative():
+    wrong = _make_positioned_valve_pdf("AVANCE", "+", "RETROCESO", "+")
+    report = audit_see_electrical_pdf("coil-wrong.pdf", wrong)
+    assert any(
+        f["category"] == "NEUMATICA_BOBINA"
+        and f["severity"] == "CRITICAL"
+        and f["tag"] == "58QC1"
+        for f in report["findings"]
+    )
+
+    correct = _make_positioned_valve_pdf("AVANCE", "+", "RETROCESO", "-")
+    report = audit_see_electrical_pdf("coil-correct.pdf", correct)
+    assert not any(f["category"] == "NEUMATICA_BOBINA" for f in report["findings"])
+
+    crossed = _make_positioned_valve_pdf("AVANCE", "-", "RETROCESO", "+")
+    report = audit_see_electrical_pdf("coil-crossed.pdf", crossed)
+    assert any(f["category"] == "NEUMATICA_BOBINA" for f in report["findings"])
 
 
 def test_see_pdf_rejects_non_pdf():

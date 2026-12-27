@@ -230,6 +230,132 @@ def _direction_hits(flat: str) -> list[dict[str, Any]]:
     return hits
 
 
+def _positioned_words(page: Any) -> list[tuple[float, str]]:
+    """Reconstruct text tokens with their horizontal position from a PDF page."""
+    chunks: list[tuple[float, float, str]] = []
+
+    def visitor(text: str, _cm: Any, tm: Any, _font_dict: Any, _font_size: Any) -> None:
+        for char in text:
+            if char.strip():
+                chunks.append((float(tm[4]), float(tm[5]), char))
+
+    try:
+        page.extract_text(visitor_text=visitor)
+    except Exception:
+        return []
+
+    chunks.sort(key=lambda item: (-item[1], item[0]))
+    words: list[tuple[float, str]] = []
+    line: list[tuple[float, str]] = []
+    current_y: float | None = None
+
+    def flush_line(items: list[tuple[float, str]]) -> None:
+        if not items:
+            return
+        items.sort(key=lambda item: item[0])
+        chars: list[str] = []
+        word_x: float | None = None
+        last_x: float | None = None
+        for x, char in items:
+            if chars and last_x is not None and x - last_x > 120:
+                words.append((word_x or 0.0, "".join(chars)))
+                chars = []
+            if not chars:
+                word_x = x
+            chars.append(char)
+            last_x = x
+        if chars:
+            words.append((word_x or 0.0, "".join(chars)))
+
+    for x, y, char in chunks:
+        if current_y is None or abs(y - current_y) > 5:
+            flush_line(line)
+            line = []
+            current_y = y
+        line.append((x, char))
+    flush_line(line)
+    return words
+
+
+def _coil_rule_message(
+    tag: str,
+    hits: list[dict[str, Any]],
+    wires: list[str],
+    positioned: list[tuple[float, str]],
+) -> str | None:
+    """Check that coil .1 is next to (+) and coil .2 next to (-).
+
+    The mapping is only evaluated for a single direction pair with one hit per
+    side, where the PDF's x positions unambiguously identify which wire belongs
+    to which direction label.  Multi-pair manifolds and ambiguous layouts are
+    skipped rather than guessed.
+    """
+    if len(hits) != 2:
+        return None
+    pair = hits[0].get("pair")
+    if hits[1].get("pair") != pair:
+        return None
+    if {hit.get("side") for hit in hits} != {"A", "B"}:
+        return None
+    if any(hit.get("marker") is None for hit in hits):
+        return None
+
+    coil_wires: dict[str, str] = {}
+    for coil in ("1", "2"):
+        matches = [wire for wire in wires if wire.endswith(f".{coil}")]
+        if len(matches) != 1:
+            return None
+        coil_wires[coil] = matches[0]
+
+    def wire_x(label: str) -> float | None:
+        for x, word in positioned:
+            if word.lstrip("-").upper() == label:
+                return x
+        return None
+
+    x1 = wire_x(coil_wires["1"])
+    x2 = wire_x(coil_wires["2"])
+    if x1 is None or x2 is None or abs(x1 - x2) < 100:
+        return None
+
+    marker_by_word = {hit["word"]: hit["marker"] for hit in hits}
+    direction_tokens: list[tuple[float, str]] = []
+    labels_by_length = sorted(DIRECTION_LABELS, key=len, reverse=True)
+    for x, raw_word in positioned:
+        word = _flat(raw_word)
+        for label in labels_by_length:
+            if word == label or word.startswith(label):
+                direction_tokens.append((x, label))
+                break
+    if len(direction_tokens) < 2:
+        return None
+
+    def nearest(x: float) -> tuple[str, str | None] | None:
+        ordered = sorted(direction_tokens, key=lambda item: abs(item[0] - x))
+        if abs(ordered[0][0] - x) > 2000:
+            return None
+        if len(ordered) > 1 and abs(ordered[1][0] - x) == abs(ordered[0][0] - x):
+            return None
+        word = ordered[0][1]
+        if word not in marker_by_word:
+            return None
+        return word, marker_by_word[word]
+
+    first = nearest(x1)
+    second = nearest(x2)
+    if first is None or second is None or first[0] == second[0]:
+        return None
+    if first[1] == "+" and second[1] == "-":
+        return None
+
+    return (
+        f"Válvula {tag}: regla de bobinas incumplida. "
+        f"Bobina .1 ({coil_wires['1']}) debe ser (+) y bobina .2 ({coil_wires['2']}) debe ser (-). "
+        f"Según el esquema: .1 está junto a {first[0]} ({first[1] or 'sin marca'}); "
+        f".2 está junto a {second[0]} ({second[1] or 'sin marca'})."
+    )
+
+
 def _wires(block: str) -> list[str]:
     wires: list[str] = []
     for line in block.splitlines():
@@ -386,11 +512,13 @@ def audit_see_electrical_pdf(filename: str, content: bytes) -> dict[str, Any]:
     for page_number in valve_pages:
         if page_number < 1 or page_number > len(reader.pages):
             continue
+        page = reader.pages[page_number - 1]
         try:
-            text = reader.pages[page_number - 1].extract_text() or ""
+            text = page.extract_text() or ""
         except Exception:
             extraction_failures += 1
             continue
+        positioned_words: list[tuple[float, str]] | None = None
 
         is_layout = "Lay-out de Armario" in text or "Lay-out de armario" in text
         is_circuit = "Esquemas de circuitos" in text
@@ -485,6 +613,25 @@ def audit_see_electrical_pdf(filename: str, content: bytes) -> dict[str, Any]:
                         ),
                     )
                 )
+
+            # Separate rule: coil .1 must command the red (+) tube and coil .2
+            # the blue (-) tube.  The PDF x positions tell which direction label
+            # sits next to each wire label.
+            if len(hits) == 2:
+                if positioned_words is None:
+                    positioned_words = _positioned_words(page)
+                coil_message = _coil_rule_message(tag, hits, wires, positioned_words)
+                if coil_message:
+                    findings.append(
+                        _finding(
+                            "CRITICAL",
+                            "NEUMATICA_BOBINA",
+                            tag,
+                            wire_address,
+                            page_number,
+                            coil_message,
+                        )
+                    )
 
             if has_direction_pair and is_circuit and not is_layout:
                 for wire in block_wires:

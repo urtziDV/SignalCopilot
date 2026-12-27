@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.42 · **BETA**
+> **Versión de referencia:** 0.8.43 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -445,6 +445,7 @@ En **Proyecto → Auditoría Offline** puedes revisar el programa antes de ir a 
     - `SUBIR`/`BAJAR` y `ABRIR`/`CERRAR` deben tener una dirección con `(+)` y la otra con `(-)`. El `(+)` siempre representa la salida del vástago (tubo rojo) y el `(-)` la recogida (tubo azul); según el montaje, la acción puede llamarse subir, bajar, abrir o cerrar, por lo que la palabra sola no decide el signo.
     - `SACAR`/`RECOGER` (y `SALIR`/`ENTRAR`) siguen la regla estricta: sacar/salir `(+)` y recoger/meter/entrar `(-)`.
     - Marca como crítico si ambos sentidos tienen el mismo signo o si falta una marca.
+  - **Regla de bobinas:** la bobina `.1` (`W<válvula>.1`) debe activar el tubo rojo `(+)` y la bobina `.2` (`W<válvula>.2`) el tubo azul `(-)`. Se comprueba la posición de las etiquetas en el PDF para detectar bobinas cruzadas o en ubicación errónea. Se evalúa cuando la pareja de dirección es única y la asignación es inequívoca; los bloques con varios pares se revisan con la regla de polaridad general.
   - Falta de identificación de hilo en las salidas de válvula en hojas de circuito (se necesitan dos hilos distintos `W<válvula>.1` / `.2`).
   - Hilos del bloque que no coinciden con la identificación de la válvula (por ejemplo, una válvula `124QC1` con hilos `W122QC1.1` / `.2`).
   - Hilo de válvula repetido entre bloques de válvula de la misma hoja.

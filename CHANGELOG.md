@@ -11,6 +11,18 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.43] - 2026-12-27
+
+### Añadido
+
+- Regla de bobinas neumáticas: la bobina `.1` (`W<válvula>.1`) debe activar el tubo rojo `(+)` y la bobina `.2` (`W<válvula>.2`) el tubo azul `(-)`.
+- La auditoría PDF comprueba la posición de las etiquetas de dirección junto a cada hilo para detectar bobinas `.1`/`.2` cruzadas o en ubicación errónea.
+- Nuevo hallazgo crítico `NEUMATICA_BOBINA`; por ejemplo, en KARTOGROUP `58QC1` muestra que `.2` está junto a `RETROCESO (+)` en lugar de `(-)`.
+
+### Limitación
+
+- La regla de bobinas se aplica a bloques con una única pareja de dirección y una asignación de hilo inequívoca. Los bloques con varios pares de dirección (varios cilindros/funciones) se auditan con la regla general de `(+)`/`(-)`.
+
 ## [0.8.42] - 2026-12-27
 
 ### Añadido
@@ -377,7 +389,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.42...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.43...HEAD
+[0.8.43]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.43
 [0.8.42]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.42
 [0.8.41]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.41
 [0.8.40]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.40
