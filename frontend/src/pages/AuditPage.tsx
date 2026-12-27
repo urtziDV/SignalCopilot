@@ -10,8 +10,9 @@ import {
   Upload,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { SearchableSelect } from '../components/common/SearchableSelect';
 import { useProjectStore, useUiStore } from '../store/stores';
-import type { AuditReport, SampleFileInfo } from '../types';
+import type { AuditReport, SampleFileInfo, SchematicDocument } from '../types';
 
 export function AuditPage() {
   const { activeProjectId } = useProjectStore();
@@ -19,6 +20,8 @@ export function AuditPage() {
 
   const [mode, setMode] = useState<'xml' | 'eplan' | 'see_pdf'>('xml');
   const [samples, setSamples] = useState<SampleFileInfo[]>([]);
+  const [schematics, setSchematics] = useState<SchematicDocument[]>([]);
+  const [selectedSchematicId, setSelectedSchematicId] = useState('');
   const [report, setReport] = useState<AuditReport | null>(null);
   const [history, setHistory] = useState<AuditReport[]>([]);
   const [sevFilter, setSevFilter] = useState<'ALL' | 'CRITICAL' | 'WARNING' | 'INFO'>('ALL');
@@ -28,6 +31,22 @@ export function AuditPage() {
     api.listAuditSamples().then(setSamples).catch(() => undefined);
     if (activeProjectId) {
       api.listAuditHistory(activeProjectId).then(setHistory).catch(() => undefined);
+      api
+        .listSchematics(activeProjectId)
+        .then((list) => {
+          setSchematics(list);
+          setSelectedSchematicId((current) =>
+            current && list.some((doc) => String(doc.id) === current)
+              ? current
+              : list.length > 0
+                ? String(list[0].id)
+                : '',
+          );
+        })
+        .catch(() => undefined);
+    } else {
+      setSchematics([]);
+      setSelectedSchematicId('');
     }
   };
 
@@ -54,6 +73,26 @@ export function AuditPage() {
             : await api.runSeePdfAudit(activeProjectId, file);
       setReport(res);
       setMode(targetMode);
+      await loadMeta();
+      showToast(
+        `Auditoría completada: ${res.summary.critical} críticos, ${res.summary.warning} avisos`,
+        res.summary.critical > 0 ? 'warn' : 'ok',
+      );
+    } catch (e) {
+      showToast(`Error en auditoría: ${(e as Error).message}`, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runExistingSchematic = async () => {
+    const docId = Number(selectedSchematicId);
+    if (!docId) return;
+    setBusy(true);
+    try {
+      const res = await api.runSeePdfAuditExisting(activeProjectId, docId);
+      setReport(res);
+      setMode('see_pdf');
       await loadMeta();
       showToast(
         `Auditoría completada: ${res.summary.critical} críticos, ${res.summary.warning} avisos`,
@@ -114,6 +153,46 @@ export function AuditPage() {
               <FileText className="h-4 w-4" /> PDF SEE Electrical
             </button>
           </div>
+
+          {mode === 'see_pdf' && (
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
+              <div className="text-xs font-bold text-slate-200">Esquemas ya cargados en el proyecto</div>
+              {schematics.length === 0 ? (
+                <div className="text-[11px] text-slate-400">
+                  No hay PDFs cargados en este proyecto. Sube uno nuevo abajo.
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-stretch gap-2">
+                  <div className="min-w-[220px] flex-1">
+                    <SearchableSelect
+                      value={selectedSchematicId}
+                      onChange={setSelectedSchematicId}
+                      options={schematics.map((doc) => ({
+                        value: String(doc.id),
+                        label: doc.filename,
+                        sublabel: `${doc.page_count} páginas · ${doc.bookmark_count} marcadores`,
+                        keywords: doc.filename,
+                      }))}
+                      searchPlaceholder="Buscar PDF del proyecto..."
+                      buttonClassName="min-h-[42px] bg-slate-900 px-3 py-2 text-xs text-slate-200"
+                      ariaLabel="Seleccionar esquema PDF del proyecto"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={runExistingSchematic}
+                    disabled={busy || !selectedSchematicId}
+                    className="min-h-[42px] rounded-lg bg-sky-600 px-3 text-xs font-bold text-white hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Auditar seleccionado
+                  </button>
+                </div>
+              )}
+              <div className="text-[11px] text-slate-500">
+                También puedes subir un PDF nuevo abajo.
+              </div>
+            </div>
+          )}
 
           <label className="cursor-pointer rounded-xl border-2 border-dashed border-slate-700 hover:border-amber-400 bg-slate-950/60 p-6 flex flex-col items-center justify-center text-center gap-2 min-h-[140px]">
             <Upload className="h-8 w-8 text-amber-400" />

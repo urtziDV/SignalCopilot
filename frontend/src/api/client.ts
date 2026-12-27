@@ -558,6 +558,10 @@ export const api = {
     fd.append('file', file);
     return request<AuditReport>(`/api/projects/${projectId}/audit/see-pdf`, { method: 'POST', body: fd });
   },
+  runSeePdfAuditExisting: (projectId: number, docId: number) =>
+    request<AuditReport>(`/api/projects/${projectId}/audit/see-pdf/existing?doc_id=${docId}`, {
+      method: 'POST',
+    }),
   listAuditHistory: (projectId: number) =>
     request<AuditReport[]>(`/api/projects/${projectId}/audit/history`),
 

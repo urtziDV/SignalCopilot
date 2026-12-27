@@ -11,6 +11,14 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.44] - 2026-12-27
+
+### Añadido
+
+- En **Auditoría Offline → PDF SEE Electrical** aparece un selector con los **PDFs ya cargados en el proyecto**.
+- Botón **Auditar seleccionado** para lanzar la auditoría sobre un esquema existente sin volver a subirlo.
+- Nuevo endpoint de auditoría sobre un esquema indexado del proyecto; los hallazgos conservan el enlace al visor en la página exacta.
+
 ## [0.8.43] - 2026-12-27
 
 ### Añadido
@@ -389,7 +397,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.43...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.44...HEAD
+[0.8.44]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.44
 [0.8.43]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.43
 [0.8.42]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.42
 [0.8.41]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.41

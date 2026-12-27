@@ -122,6 +122,19 @@ def test_see_pdf_polarity_and_endpoint_history():
         schematics_after = client.get(f"/api/projects/{pid}/schematics").json()
         assert len([doc for doc in schematics_after if doc["filename"] == "esquema.pdf"]) == 1
 
+        # An already indexed project schematic can be audited without uploading it again.
+        existing = client.post(
+            f"/api/projects/{pid}/audit/see-pdf/existing",
+            params={"doc_id": critical["doc_id"]},
+        )
+        assert existing.status_code == 200
+        existing_body = existing.json()
+        assert existing_body["schematic_doc_id"] == critical["doc_id"]
+        assert any(
+            item["category"] == "NEUMATICA_POLARIDAD" and item.get("doc_id") == critical["doc_id"]
+            for item in existing_body["findings"]
+        )
+
         history = client.get(f"/api/projects/{pid}/audit/history").json()
         assert any(item["source_type"] == "see_pdf" and item["filename"] == "esquema.pdf" for item in history)
 

@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
 from app.db.database import get_db
-from app.db.models import AuditRun, Project, Signal
+from app.db.models import AuditRun, Project, SchematicDocument, Signal
 from app.services.offline_auditor import audit_plc_xml, compare_with_eplan
 from app.services.schematic_storage import ensure_project_schematic
 from app.services.see_pdf_auditor import audit_see_electrical_pdf
@@ -163,6 +163,48 @@ async def run_see_pdf_audit(
             if finding.get("page", 0) > 0:
                 finding["doc_id"] = schematic.id
         report["schematic_doc_id"] = schematic.id
+
+    run = AuditRun(
+        project_id=project_id,
+        source_type=report["source_type"],
+        filename=report["filename"],
+        summary_json=json.dumps(report["summary"]),
+        findings_json=json.dumps(report["findings"]),
+    )
+    db.add(run)
+    await db.commit()
+    await db.refresh(run)
+    return {"id": run.id, "created_at": run.created_at.isoformat(), **report}
+
+
+@router.post("/projects/{project_id}/audit/see-pdf/existing")
+async def run_see_pdf_audit_existing(
+    project_id: int,
+    doc_id: int = Query(..., ge=1),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    doc = await db.get(SchematicDocument, doc_id)
+    if doc is None or doc.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Esquema del proyecto no encontrado")
+    path = Path(doc.stored_path)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="No se encontró el archivo PDF del esquema en disco")
+    try:
+        content = await run_in_threadpool(path.read_bytes)
+    except OSError as exc:
+        raise HTTPException(status_code=400, detail=f"No se pudo leer el PDF del esquema: {exc}")
+    try:
+        report = await run_in_threadpool(audit_see_electrical_pdf, doc.filename, content)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"No se pudo analizar el PDF SEE Electrical: {exc}")
+
+    for finding in report["findings"]:
+        if finding.get("page", 0) > 0:
+            finding["doc_id"] = doc.id
+    report["schematic_doc_id"] = doc.id
 
     run = AuditRun(
         project_id=project_id,

@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.43 · **BETA**
+> **Versión de referencia:** 0.8.44 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -438,7 +438,7 @@ En **Proyecto → Auditoría Offline** puedes revisar el programa antes de ir a 
 
 - **XML / `.L5X`:** analiza TIA Portal Openness (XML), Sysmac Studio (PLCopen XML) y Rockwell Studio 5000 (`.L5X`). Detecta `DOUBLE_COIL`, `UNUSED_IO`, `UNDECLARED_TAG` y `MISSING_METADATA`.
 - **Cruce PLC vs. EPLAN / SEE Electrical:** compara la tabla del proyecto con un Excel/CSV eléctrico y detecta `MISSING_IN_PLC`, `MISSING_IN_EPLAN`, `ADDRESS_MISMATCH`, `IOTYPE_MISMATCH` y `LOGIC_MISMATCH`.
-- **PDF SEE Electrical:** analiza el PDF exportado con bookmarks de componentes. Detecta:
+- **PDF SEE Electrical:** analiza el PDF exportado con bookmarks de componentes. Si el proyecto ya tiene esquemas cargados, puedes **seleccionarlos en la lista** y pulsar **Auditar seleccionado** sin volver a subir el archivo. También puedes subir uno nuevo. Detecta:
   - **Lista de cables / mangueras:** identificadores repetidos en la misma ubicación (crítico), identificadores repetidos en ubicaciones distintas (aviso para revisar si es reutilización válida entre armarios) y líneas de la lista que no se pueden interpretar.
   - Polaridad neumática incorrecta en **parejas de dirección**:
     - `AVANCE`/`AVANZAR`/`ADELANTE` debe llevar `(+)` y `RETROCESO`/`RETROCEDER`/`ATRÁS` `(-)`.
