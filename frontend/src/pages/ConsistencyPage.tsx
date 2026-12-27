@@ -82,7 +82,7 @@ function FindingCard({ finding, onOpenPage }: { finding: ConsistencyFinding; onO
   );
 }
 
-export function ConsistencyPage() {
+export function ConsistencyPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { activeProjectId } = useProjectStore();
   const { showToast, openSchematicViewer } = useUiStore();
   const [report, setReport] = useState<ConsistencyResponse | null>(null);
@@ -117,7 +117,7 @@ export function ConsistencyPage() {
   if (!activeProjectId) {
     return (
       <div className="mx-auto max-w-3xl p-8 text-center text-slate-400">
-        Selecciona o carga un proyecto en <b>Proyectos</b> para ejecutar el comprobador.
+        Selecciona o carga un proyecto en <b>Proyectos</b> para ejecutar el comprobador del proyecto.
       </div>
     );
   }
@@ -126,22 +126,31 @@ export function ConsistencyPage() {
   const infos = report?.findings.filter((f) => f.severity === 'info') ?? [];
 
   return (
-    <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-6 space-y-5">
+    <div className={embedded ? 'space-y-5' : 'w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-6 space-y-5'}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-amber-400" /> Comprobador de coherencia
-          </h1>
-          <p className="text-sm text-slate-400">
-            Cruza las señales y servos/variadores importados del <b>RESUMEN</b> con los marcadores del <b>esquema eléctrico PDF</b>.
-            Detecta tarjetas sin referencia, servos sin hoja y señales duplicadas.
-          </p>
-        </div>
+        {!embedded ? (
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
+              <ShieldCheck className="h-6 w-6 text-amber-400" /> Comprobador del proyecto
+            </h1>
+            <p className="text-sm text-slate-400">
+              Cruza las señales y servos/variadores importados del <b>RESUMEN</b> con los marcadores del <b>esquema eléctrico PDF</b>.
+              Detecta tarjetas sin referencia, servos sin hoja y señales duplicadas.
+            </p>
+          </div>
+        ) : (
+          <div>
+            <div className="text-sm font-extrabold text-white">Comprobador del proyecto</div>
+            <p className="text-xs text-slate-400">
+              Cruza lo importado en el proyecto con los esquemas PDF ya cargados.
+            </p>
+          </div>
+        )}
         <button
           type="button"
           onClick={() => void runCheck()}
           disabled={loading}
-          className="min-h-[42px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-extrabold flex items-center gap-2 disabled:opacity-40"
+          className="min-h-[42px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-extrabold flex items-center gap-2 disabled:opacity-40 ml-auto"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           {loading ? 'Comprobando...' : 'Comprobar ahora'}

@@ -5,7 +5,6 @@ import {
   Cpu,
   Eye,
   EyeOff,
-  FileSpreadsheet,
   FolderKanban,
   HelpCircle,
   Pencil,
@@ -25,8 +24,7 @@ import { api } from '../api/client';
 import { useI18n } from '../i18n';
 import { SearchableSelect } from '../components/common/SearchableSelect';
 import { ImportPage } from './ImportPage';
-import { AuditPage } from './AuditPage';
-import { ConsistencyPage } from './ConsistencyPage';
+import { VerificationPage } from './VerificationPage';
 import { type ProjectSubTab, useProjectStore, useUiStore } from '../store/stores';
 import type {
   AutodetectPlcResult,
@@ -343,8 +341,7 @@ export function ProjectsPage() {
           {[
             { id: 'list' as ProjectSubTab, label: t('proj.tab.list'), icon: FolderKanban },
             { id: 'import' as ProjectSubTab, label: t('proj.tab.import'), icon: Upload },
-            { id: 'audit' as ProjectSubTab, label: t('proj.tab.audit'), icon: FileSpreadsheet },
-            { id: 'check' as ProjectSubTab, label: t('proj.tab.check'), icon: ShieldCheck },
+            { id: 'verification' as ProjectSubTab, label: t('proj.tab.verification'), icon: ShieldCheck },
           ].map((st) => {
             const Icon = st.icon;
             const active = projectSubTab === st.id;
@@ -367,8 +364,7 @@ export function ProjectsPage() {
       </div>
 
       {projectSubTab === 'import' && <div className="hidden md:block"><ImportPage /></div>}
-      {projectSubTab === 'audit' && <div className="hidden md:block"><AuditPage /></div>}
-      {projectSubTab === 'check' && <div className="hidden md:block"><ConsistencyPage /></div>}
+      {projectSubTab === 'verification' && <div className="hidden md:block"><VerificationPage /></div>}
 
       {projectSubTab === 'list' && (
     <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-5 space-y-6">

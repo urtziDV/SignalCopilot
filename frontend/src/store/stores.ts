@@ -11,7 +11,7 @@ import type {
 } from '../types';
 
 export type AppTab = 'projects' | 'layout' | 'network_hw' | 'iocheck' | 'motion' | 'diagnostics' | 'reports' | 'help';
-export type ProjectSubTab = 'list' | 'import' | 'audit' | 'check';
+export type ProjectSubTab = 'list' | 'import' | 'verification';
 export type NetworkSubTab = 'hardware' | 'network' | 'scanner' | 'topology' | 'fieldbus' | 'asi_analyzer';
 export type MotionSubTab = 'actuators' | 'motors' | 'drives' | 'robots' | 'handshake';
 export type DiagOnlineSubTab = 'interlocks' | 'watch' | 'trace' | 'opcua' | 'nc_chatter' | 'wiring';

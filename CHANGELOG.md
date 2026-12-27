@@ -11,6 +11,16 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.56] - 2026-12-27
+
+### Cambiado
+
+- **Auditoría Offline** y **Comprobador** se unifican en una sola pestaña de **Proyecto**: **Verificación**.
+- Dentro de Verificación hay dos sub-pestañas claras:
+  - **Archivos externos** (antes Auditoría Offline): programa PLC XML/L5X, listas EPLAN/SEE y PDF SEE Electrical.
+  - **Proyecto ↔ Esquema** (antes Comprobador): datos importados del proyecto frente a los esquemas PDF cargados, con gestión de PDFs incluida.
+- Manual y README actualizados con la nueva organización.
+
 ## [0.8.55] - 2026-12-27
 
 ### Licencia
@@ -488,7 +498,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.55...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.56...HEAD
+[0.8.56]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.56
 [0.8.55]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.55
 [0.8.54]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.54
 [0.8.53]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.53

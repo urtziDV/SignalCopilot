@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.55 · **BETA**
+> **Versión de referencia:** 0.8.56 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -23,9 +23,9 @@ No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React
 7. [Actuadores & Motion](#s7)
 8. [Diagnóstico Online](#s8)
 9. [Inventario de elementos y avance PEM](#s9)
-10. [Comprobador RESUMEN ↔ Esquema](#s10)
+10. [Comprobador del proyecto: Proyecto ↔ Esquema](#s10)
 11. [Informe PEM, checklist y exportaciones](#s11)
-12. [Auditoría estática offline](#s12)
+12. [Auditoría de archivos externos](#s12)
 13. [Instalador, actualización y copia de seguridad](#s13)
 14. [Puesta en marcha paso a paso](#s14)
 15. [Layout 3D](#s15)
@@ -125,7 +125,7 @@ Prueba siempre con **Probar TCP / Driver** antes de salir a máquina. El resulta
 
 ### 3.3. Adjuntar el esquema eléctrico PDF
 
-En **Proyecto → Comprobador**, sección **Esquemas eléctricos (PDF) del proyecto**:
+En **Proyecto → Verificación → Proyecto ↔ Esquema**, sección **Esquemas eléctricos (PDF) del proyecto**:
 
 1. Pulsa **Subir esquema PDF**.
 2. La app indexa las páginas y los marcadores (hojas IEC, secciones, tags).
@@ -186,7 +186,7 @@ Al reimportar, las marcas de test de los elementos que hayas hecho **en la app**
 2. Configura la conexión PLC (o Mock).
 3. Sube el **RESUMEN** y confirma.
 4. Importa los backups de robots (si los tienes).
-5. Entra en **Proyecto → Comprobador**, sube el **esquema PDF** en la sección de esquemas y revisa las discrepancias.
+5. Entra en **Proyecto → Verificación → Proyecto ↔ Esquema**, sube el **esquema PDF** en la sección de esquemas y revisa las discrepancias.
 7. Genera la checklist y empieza las pruebas.
 
 ---
@@ -383,9 +383,9 @@ En **Informe PEM → Elementos & zonas** tienes el inventario importado de las h
 ---
 
 <a id="s10"></a>
-## 10. Comprobador RESUMEN ↔ Esquema
+## 10. Comprobador del proyecto: Proyecto ↔ Esquema
 
-En **Proyecto → Comprobador** la app cruza las señales y servo/variadores del proyecto con los marcadores del esquema PDF:
+En **Proyecto → Verificación → Proyecto ↔ Esquema** la app cruza las señales y servo/variadores del proyecto con los marcadores del esquema PDF:
 
 - **Módulos/tarjetas del esquema sin referencia en el RESUMEN:** busca hojas de tipo `MÓDULO/TARJETA … E/S o CONTAJE` y comprueba si alguna de sus etiquetas aparece en las señales o variadores.
 - **Servos/variadores del RESUMEN sin hoja en el esquema:** busca por tag o por número de hoja IEC (por ejemplo `316M1` → hoja `0316`).
@@ -434,9 +434,9 @@ Los nombres de archivo son `PEM_<proyecto>.xlsx` y `PEM_<proyecto>.pdf`.
 ---
 
 <a id="s12"></a>
-## 12. Auditoría estática offline
+## 12. Auditoría de archivos externos
 
-En **Proyecto → Auditoría Offline** puedes revisar el programa antes de ir a planta:
+En **Proyecto → Verificación → Archivos externos** puedes revisar exportaciones externas antes de ir a planta: programa PLC XML/L5X, listas EPLAN/SEE y PDF SEE Electrical. La otra sub-pestaña, **Proyecto ↔ Esquema**, se reserva para comparar lo ya importado en el proyecto con sus esquemas cargados.
 
 - **XML / `.L5X`:** analiza TIA Portal Openness (XML), Sysmac Studio (PLCopen XML) y Rockwell Studio 5000 (`.L5X`). Detecta `DOUBLE_COIL`, `UNUSED_IO`, `UNDECLARED_TAG` y `MISSING_METADATA`.
 - **Cruce PLC vs. EPLAN / SEE Electrical:** compara la tabla del proyecto con un Excel/CSV eléctrico y detecta `MISSING_IN_PLC`, `MISSING_IN_EPLAN`, `ADDRESS_MISMATCH`, `IOTYPE_MISMATCH` y `LOGIC_MISMATCH`.
@@ -483,7 +483,7 @@ Este es el orden recomendado para una máquina real:
 1. **Crear proyecto** y configurar cliente/código de máquina.
 2. **Conectar PLC:** driver, IP y prueba TCP. Si quieres usar el **Explorador OPC UA**, comprueba que el puerto 4840 es accesible.
 3. **Importar el RESUMEN** (revisa la vista previa y las opciones).
-4. **Cruzar datos:** Proyecto → Comprobador; sube ahí el **esquema PDF**, comprueba que se indexan las hojas y corrige tarjetas o servos sin hoja y señales duplicadas.
+4. **Cruzar datos:** Proyecto → Verificación → Proyecto ↔ Esquema; sube ahí el **esquema PDF**, comprueba que se indexan las hojas y corrige tarjetas o servos sin hoja y señales duplicadas.
 6. **Preparar el proyecto:** importa backups de robots, revisa variadores/checklist y designaciones de hardware.
 7. **I/O Check:** empieza por las DI de seguridad, usa Signal Hunter con el móvil; después salidas, analógicas y NC/rebotes.
 8. **Redes:** revisa dispositivos IP, topología, ASi e IO-Link; si usas DB.PLC/SISTEMA/PROYECTO, abre el **Explorador OPC UA**.
@@ -589,7 +589,7 @@ Los **controles de simulación** están situados debajo del lienzo 3D, ocupando 
 
 **Una señal aparece sin descripción.** Vuelve a importar el RESUMEN o corrige la descripción en el proyecto; la búsqueda y las tarjetas usan ese texto.
 
-**No encuentro la hoja de un servo.** Sube el PDF con marcadores y ejecuta el Comprobador; si el PDF no tiene marcadores de servo, la app no puede deducir la hoja.
+**No encuentro la hoja de un servo.** Sube el PDF con marcadores y ejecuta el **Comprobador del proyecto** (Verificación → Proyecto ↔ Esquema); si el PDF no tiene marcadores de servo, la app no puede deducir la hoja.
 
 **Las pruebas de un elemento se han quedado a cero.** Los tests del Excel pueden venir vacíos; márcalos en **Elementos & zonas**. Si reimportas, las marcas de la app se conservan mientras el Excel siga en blanco.
 

@@ -14,7 +14,7 @@ import { SearchableSelect } from '../components/common/SearchableSelect';
 import { useProjectStore, useUiStore } from '../store/stores';
 import type { AuditReport, SampleFileInfo, SchematicDocument } from '../types';
 
-export function AuditPage() {
+export function AuditPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { activeProjectId } = useProjectStore();
   const { showToast, openSchematicViewer } = useUiStore();
 
@@ -57,7 +57,7 @@ export function AuditPage() {
   if (!activeProjectId) {
     return (
       <div className="mx-auto max-w-3xl p-8 text-center text-slate-400">
-        Selecciona o carga un proyecto en <b>Proyectos</b> para ejecutar la auditoría offline.
+        Selecciona o carga un proyecto en <b>Proyectos</b> para ejecutar la auditoría de archivos externos.
       </div>
     );
   }
@@ -117,13 +117,15 @@ export function AuditPage() {
   );
 
   return (
-    <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-white">Auditoría Estática Offline</h1>
-        <p className="text-sm text-slate-400">
-          Revisión previa a planta: dobles bobinas, E/S huérfanas y tags no declarados en XML / <b>.L5X</b> (TIA Portal / Sysmac / Studio 5000), cruce contra listados eléctricos (<b>Eplan</b> y <b>SEE Electrical</b>) y auditoría del <b>PDF SEE Electrical</b>: Lista de cables (identificadores duplicados/reutilizados), polaridad neumática (+ rojo / - azul) en parejas de dirección e identificación de hilos en válvulas.
-        </p>
-      </div>
+    <div className={embedded ? 'space-y-6' : 'w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-6 space-y-6'}>
+      {!embedded && (
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-white">Auditoría de archivos externos</h1>
+          <p className="text-sm text-slate-400">
+            Revisión previa a planta de exportaciones externas: dobles bobinas, E/S huérfanas y tags no declarados en XML / <b>.L5X</b> (TIA Portal / Sysmac / Studio 5000), cruce contra listados eléctricos (<b>Eplan</b> y <b>SEE Electrical</b>) y auditoría del <b>PDF SEE Electrical</b>: lista de cables (identificadores duplicados/reutilizados), polaridad neumática (+ rojo / - azul) en parejas de dirección e identificación de hilos en válvulas.
+          </p>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-4">
