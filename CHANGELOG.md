@@ -11,6 +11,12 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.49] - 2026-12-27
+
+### Corregido
+
+- Contraste en tema claro del **checklist de puesta en marcha segura**: los ítems marcados como hechos usan ahora texto verde oscuro sobre fondo verde claro, legible.
+
 ## [0.8.48] - 2026-12-27
 
 ### Cambiado
@@ -430,7 +436,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.48...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.49...HEAD
+[0.8.49]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.49
 [0.8.48]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.48
 [0.8.47]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.47
 [0.8.46]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.46

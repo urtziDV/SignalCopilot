@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.48 · **BETA**
+> **Versión de referencia:** 0.8.49 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
