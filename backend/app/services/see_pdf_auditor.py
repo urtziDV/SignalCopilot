@@ -57,6 +57,7 @@ COMPONENT_LINE_RE = re.compile(r"^\s*-\s*([0-9][A-Z0-9]*(?:\.\d+)?)\s*$", re.IGN
 VALVE_TAG_RE = re.compile(r"^[0-9]+(?:QC|QB|QM|YV|EV)[0-9]*(?:\.[0-9]+)?$", re.IGNORECASE)
 WIRE_LINE_RE = re.compile(r"^\s*-\s*(W[0-9A-Z]+(?:\.[0-9]+)?[A-Z]?)\s*$", re.IGNORECASE)
 POLARITY_RE = re.compile(r"\(\s*([+-])\s*\)")
+CABLE_ROW_RE = re.compile(r"^(\+.*?)\s+-\s*([^\s]+)\s*(.*)$")
 
 
 def _bookmarks(reader: PdfReader) -> list[tuple[str, int]]:
@@ -90,6 +91,79 @@ def _find_valve_pages(bookmarks: Iterable[tuple[str, int]]) -> list[int]:
         if VALVE_BOOKMARK_RE.match(title)
     }
     return sorted(pages)
+
+
+def _outline_section_pages(reader: PdfReader, title_prefix: str) -> list[int]:
+    """Return the pages under a top-level outline section such as 'Lista de cables'."""
+    pages: set[int] = set()
+
+    def walk(items: Any) -> None:
+        for index, item in enumerate(items):
+            if isinstance(item, list):
+                walk(item)
+                continue
+            try:
+                title = str(item.title).strip()
+            except Exception:
+                continue
+            if not title.startswith(title_prefix):
+                continue
+            try:
+                pages.add(reader.get_destination_page_number(item) + 1)
+            except Exception:
+                pass
+            # SEE exports put the detail pages in the sibling list that follows
+            # the section bookmark.
+            for next_item in items[index + 1 :]:
+                if isinstance(next_item, list):
+                    for child in next_item:
+                        if isinstance(child, list):
+                            continue
+                        try:
+                            pages.add(reader.get_destination_page_number(child) + 1)
+                        except Exception:
+                            pass
+                    break
+
+    try:
+        outline = reader.outline
+        if outline:
+            walk(outline)
+    except Exception:
+        pass
+    return sorted(page for page in pages if page > 0)
+
+
+def _cable_list_data(
+    reader: PdfReader,
+) -> tuple[list[int], list[dict[str, Any]], list[tuple[int, str]]]:
+    pages = _outline_section_pages(reader, "Lista de cables")
+    rows: list[dict[str, Any]] = []
+    unparsed: list[tuple[int, str]] = []
+    for page_number in pages:
+        if page_number < 1 or page_number > len(reader.pages):
+            continue
+        try:
+            text = reader.pages[page_number - 1].extract_text() or ""
+        except Exception:
+            continue
+        for line in text.splitlines():
+            stripped = line.strip()
+            if not stripped.startswith("+"):
+                continue
+            match = CABLE_ROW_RE.match(stripped)
+            if not match:
+                unparsed.append((page_number, stripped[:200]))
+                continue
+            rows.append(
+                {
+                    "page": page_number,
+                    "location": match.group(1).strip(),
+                    "name": match.group(2).strip(),
+                    "rest": match.group(3).strip(),
+                }
+            )
+    return pages, rows, unparsed
 
 
 def _fallback_pages(bookmarks: Iterable[tuple[str, int]]) -> list[int]:
@@ -179,6 +253,79 @@ def _wires_for_tag(text: str, tag: str) -> list[str]:
     return sorted({match.group(1).upper() for match in pattern.finditer(text)})
 
 
+def _audit_cable_list(
+    cable_pages: list[int],
+    cable_rows: list[dict[str, Any]],
+    cable_unparsed: list[tuple[int, str]],
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    findings: list[dict[str, Any]] = []
+    by_name: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    for row in cable_rows:
+        name = str(row["name"]).upper()
+        location = str(row["location"]).upper()
+        by_name.setdefault(name, {}).setdefault(location, []).append(row)
+
+    same_location_duplicates = 0
+    cross_location_repeats = 0
+    for name, locations in sorted(by_name.items()):
+        for location, rows in sorted(locations.items()):
+            if len(rows) > 1:
+                same_location_duplicates += 1
+                pages = ", ".join(str(page) for page in sorted({row["page"] for row in rows}))
+                findings.append(
+                    _finding(
+                        "CRITICAL",
+                        "ELECTRICO_CABLE_DUPLICADO",
+                        name,
+                        location,
+                        rows[0]["page"],
+                        (
+                            f"Cable/hilo {name} repetido {len(rows)} veces en la misma ubicación "
+                            f"{location} (hojas {pages}). Revisar duplicidad de identificación."
+                        ),
+                    )
+                )
+        if len(locations) > 1:
+            cross_location_repeats += 1
+            locations_text = ", ".join(sorted(locations))
+            first_page = min(row["page"] for rows in locations.values() for row in rows)
+            findings.append(
+                _finding(
+                    "WARNING",
+                    "ELECTRICO_CABLE_REPETIDO",
+                    name,
+                    locations_text,
+                    first_page,
+                    (
+                        f"Cable/hilo {name} aparece en varias ubicaciones: {locations_text}. "
+                        "Revisar si es una reutilización válida entre armarios o un duplicado."
+                    ),
+                )
+            )
+
+    for page, line in cable_unparsed:
+        findings.append(
+            _finding(
+                "WARNING",
+                "ELECTRICO_CABLE_SIN_IDENTIFICAR",
+                "-",
+                "-",
+                page,
+                f"Línea de la Lista de cables no interpretable: {line[:160]}",
+            )
+        )
+
+    stats = {
+        "cable_list_pages": len(cable_pages),
+        "cable_list_rows": len(cable_rows),
+        "cable_list_locations": len({str(row["location"]).upper() for row in cable_rows}),
+        "cable_same_location_duplicates": same_location_duplicates,
+        "cable_cross_location_repeats": cross_location_repeats,
+        "cable_unparsed_rows": len(cable_unparsed),
+    }
+    return findings, stats
+
+
 def _finding(
     severity: str,
     category: str,
@@ -227,6 +374,7 @@ def audit_see_electrical_pdf(filename: str, content: bytes) -> dict[str, Any]:
     valve_pages = _find_valve_pages(bookmarks)
     if not valve_pages:
         valve_pages = _fallback_pages(bookmarks)
+    cable_pages, cable_rows, cable_unparsed = _cable_list_data(reader)
 
     findings: list[dict[str, Any]] = []
     checked_valves = 0
@@ -392,6 +540,23 @@ def audit_see_electrical_pdf(filename: str, content: bytes) -> dict[str, Any]:
         if page_has_valve:
             pages_with_valves.append(page_number)
 
+    cable_findings, cable_stats = _audit_cable_list(cable_pages, cable_rows, cable_unparsed)
+    findings.extend(cable_findings)
+    if not cable_pages:
+        findings.append(
+            _finding(
+                "INFO",
+                "AUDITORIA_PDF",
+                "-",
+                "-",
+                0,
+                (
+                    "No se encontró la sección 'Lista de cables' en el PDF. "
+                    "La auditoría eléctrica de identificadores de cable/hilo no se pudo ejecutar."
+                ),
+            )
+        )
+
     if not valve_pages:
         findings.append(
             _finding(
@@ -433,8 +598,10 @@ def audit_see_electrical_pdf(filename: str, content: bytes) -> dict[str, Any]:
             "checked_valves": checked_valves,
             "direction_pairs_checked": checked_pairs,
             "extraction_failures": extraction_failures,
+            **cable_stats,
             "scope": (
-                "Bloques de válvula con parejas de dirección neumática "
+                "Lista de cables de SEE Electrical (identificadores duplicados), "
+                "bloques de válvula con parejas de dirección neumática "
                 "(AVANCE/RETROCESO, SUBIR/BAJAR, ABRIR/CERRAR, SACAR/RECOGER) "
                 "e identificación de hilos en PDF SEE Electrical"
             ),

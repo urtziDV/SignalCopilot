@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.39 · **BETA**
+> **Versión de referencia:** 0.8.40 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -439,6 +439,7 @@ En **Proyecto → Auditoría Offline** puedes revisar el programa antes de ir a 
 - **XML / `.L5X`:** analiza TIA Portal Openness (XML), Sysmac Studio (PLCopen XML) y Rockwell Studio 5000 (`.L5X`). Detecta `DOUBLE_COIL`, `UNUSED_IO`, `UNDECLARED_TAG` y `MISSING_METADATA`.
 - **Cruce PLC vs. EPLAN / SEE Electrical:** compara la tabla del proyecto con un Excel/CSV eléctrico y detecta `MISSING_IN_PLC`, `MISSING_IN_EPLAN`, `ADDRESS_MISMATCH`, `IOTYPE_MISMATCH` y `LOGIC_MISMATCH`.
 - **PDF SEE Electrical:** analiza el PDF exportado con bookmarks de componentes. Detecta:
+  - **Lista de cables / mangueras:** identificadores repetidos en la misma ubicación (crítico), identificadores repetidos en ubicaciones distintas (aviso para revisar si es reutilización válida entre armarios) y líneas de la lista que no se pueden interpretar.
   - Polaridad neumática incorrecta en **parejas de dirección**:
     - `AVANCE`/`AVANZAR`/`ADELANTE` debe llevar `(+)` y `RETROCESO`/`RETROCEDER`/`ATRÁS` `(-)`.
     - `SUBIR`/`BAJAR` y `ABRIR`/`CERRAR` deben tener una dirección con `(+)` y la otra con `(-)`. El `(+)` siempre representa la salida del vástago (tubo rojo) y el `(-)` la recogida (tubo azul); según el montaje, la acción puede llamarse subir, bajar, abrir o cerrar, por lo que la palabra sola no decide el signo.
@@ -449,9 +450,9 @@ En **Proyecto → Auditoría Offline** puedes revisar el programa antes de ir a 
   - Hilo de válvula repetido entre bloques de válvula de la misma hoja.
   - Solo se auditan componentes de tipo válvula (`QC`, `QB`, `QM`, `YV`, `EV`); los bloques de detectores o sensores con textos de dirección no se tratan como válvulas.
   - La comprobación de pareja se aplica cuando el bloque identifica las dos direcciones; una única dirección se considera válvula monoestable o bloque incompleto no concluyente.
-  - Resumen de páginas, válvulas analizadas y páginas con bookmarks de válvula.
+  - Resumen de páginas, cables/hilos de la Lista de cables, válvulas analizadas y páginas con bookmarks de válvula.
 - Archivos de ejemplo en un clic e historial de auditorías.
-- La auditoría PDF se apoya en los bookmarks y en el texto del PDF de SEE Electrical; no pretende detectar errores en hilos de todo el esquema eléctrico ni en PDF escaneados sin capa de texto. Para una validación eléctrica completa se recomienda el listado EPLAN/SEE Electrical (CSV/Excel) o el netlist del proyecto.
+- La auditoría PDF se apoya en los bookmarks, en la Lista de cables y en el texto del PDF de SEE Electrical. Permite revisar identificadores de cable/hilo y la neumática, pero **no valida la conectividad completa del netlist** ni PDF escaneados sin capa de texto. Para una validación eléctrica completa se recomienda exportar de SEE Electrical la lista de conexiones/netlist (CSV/Excel) o facilitar el proyecto de SEE Electrical.
 
 ![Auditoría XML de TIA Portal](screenshots/11_auditoria_xml.png)
 

@@ -11,6 +11,24 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.40] - 2026-12-27
+
+### Añadido
+
+- Auditoría de la **Lista de cables/mangueras** del PDF de SEE Electrical, además de la neumática.
+- Detecta identificadores de cable/hilo repetidos en la misma ubicación (crítico) y repetidos en ubicaciones distintas (aviso para revisar si es reutilización válida entre armarios).
+- Detecta líneas de la Lista de cables no interpretables.
+- El resumen de la auditoría PDF muestra filas de la Lista de cables y repeticiones entre ubicaciones.
+- Pruebas con los cuatro PDF reales:
+  - JUNO: 209 filas, sin duplicados.
+  - KARTOGROUP: 498 filas; repetidos entre ubicaciones `PROF14;` y `WRF1`.
+  - RADIADORES: 177 filas, sin duplicados.
+  - ULMA: 764 filas; 15 identificadores repetidos entre ubicaciones (por ejemplo `W839P1`, `W12TC1`, `W235X1`).
+
+### Limitación conocida
+
+- La lista de cables permite auditar identificadores de cable/hilo, no la conectividad completa del netlist. Para validar conexiones, bornas y continuidad eléctrica se necesita un export de conexiones/netlist de SEE Electrical (CSV/Excel) o el propio proyecto.
+
 ## [0.8.39] - 2026-12-27
 
 ### Añadido
@@ -344,7 +362,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.39...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.40...HEAD
+[0.8.40]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.40
 [0.8.39]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.39
 [0.8.38]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.38
 [0.8.37]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.37

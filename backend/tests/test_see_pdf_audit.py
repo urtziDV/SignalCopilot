@@ -26,6 +26,26 @@ def _make_pdf(pages: list[list[str]], valve_bookmarks: list[tuple[str, int]]) ->
     return buffer.getvalue()
 
 
+def _make_cable_pdf(pages: list[list[str]]) -> bytes:
+    """Create a synthetic PDF with a 'Lista de cables' outline section and children."""
+    buffer = BytesIO()
+    pdf = canvas.Canvas(buffer)
+    for page_index, lines in enumerate(pages, start=1):
+        y = 800
+        for line in lines:
+            pdf.drawString(40, y, line)
+            y -= 18
+        if page_index == 1:
+            pdf.bookmarkPage("cable_parent")
+            pdf.addOutlineEntry("Lista de cables", "cable_parent", level=0)
+        child_key = f"cable_page_{page_index}"
+        pdf.bookmarkPage(child_key)
+        pdf.addOutlineEntry(f"{page_index:04d}", child_key, level=1)
+        pdf.showPage()
+    pdf.save()
+    return buffer.getvalue()
+
+
 def _page(
     blocks: list[tuple[str, str, str | None, str | None, str | None, list[str]]]
 ) -> list[str]:
@@ -194,6 +214,41 @@ def test_see_pdf_reports_wire_prefix_mismatch():
         and "W122QC1" in f["message"]
         for f in report["findings"]
     )
+
+
+def test_see_pdf_audits_cable_list_duplicates_and_unparsed_rows():
+    pages = [
+        [
+            "Lista de cables-mangueras",
+            "+C1 -W1 +C1-X1 +C1-Y1",
+            "+C1 -W1 +C1-X2 +C1-Y2",
+            "+C2 -W10 +C2-X3 +C2-Y3",
+            "+C2 SIN-HILO",
+        ],
+        [
+            "+C2 -W2 +C2-X4 +C2-Y4",
+            "+C2 -W1 +C2-X5 +C2-Y5",
+        ],
+    ]
+    report = audit_see_electrical_pdf("cables.pdf", _make_cable_pdf(pages))
+    assert any(
+        f["category"] == "ELECTRICO_CABLE_DUPLICADO"
+        and f["severity"] == "CRITICAL"
+        and f["tag"] == "W1"
+        for f in report["findings"]
+    )
+    assert any(
+        f["category"] == "ELECTRICO_CABLE_REPETIDO"
+        and f["severity"] == "WARNING"
+        and f["tag"] == "W1"
+        for f in report["findings"]
+    )
+    assert any(f["category"] == "ELECTRICO_CABLE_SIN_IDENTIFICAR" for f in report["findings"])
+    summary = report["summary"]
+    assert summary["cable_list_rows"] == 5
+    assert summary["cable_same_location_duplicates"] == 1
+    assert summary["cable_cross_location_repeats"] == 1
+    assert summary["cable_unparsed_rows"] == 1
 
 
 def test_see_pdf_rejects_non_pdf():

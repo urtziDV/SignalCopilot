@@ -82,7 +82,7 @@ export function AuditPage() {
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-white">Auditoría Estática Offline</h1>
         <p className="text-sm text-slate-400">
-          Revisión previa a planta: dobles bobinas, E/S huérfanas y tags no declarados en XML / <b>.L5X</b> (TIA Portal / Sysmac / Studio 5000), cruce contra listados eléctricos (<b>Eplan</b> y <b>SEE Electrical</b>) y auditoría del <b>PDF SEE Electrical</b>: polaridad neumática (+ rojo / - azul) en parejas de dirección e identificación de hilos en válvulas.
+          Revisión previa a planta: dobles bobinas, E/S huérfanas y tags no declarados en XML / <b>.L5X</b> (TIA Portal / Sysmac / Studio 5000), cruce contra listados eléctricos (<b>Eplan</b> y <b>SEE Electrical</b>) y auditoría del <b>PDF SEE Electrical</b>: Lista de cables (identificadores duplicados/reutilizados), polaridad neumática (+ rojo / - azul) en parejas de dirección e identificación de hilos en válvulas.
         </p>
       </div>
 
@@ -195,11 +195,20 @@ export function AuditPage() {
               <b>{String(report.summary.checked_valves ?? 0)}</b> válvulas con etiquetas ·{' '}
               <b>{String(report.summary.direction_pairs_checked ?? 0)}</b> parejas de dirección
               comprobadas ·{' '}
-              <b>{String(report.summary.valve_page_count ?? 0)}</b> páginas con bookmarks de válvula.
+              <b>{String(report.summary.valve_page_count ?? 0)}</b> páginas con bookmarks de válvula ·{' '}
+              <b>{String(report.summary.cable_list_rows ?? 0)}</b> cables/hilos en Lista de cables
+              {Number(report.summary.cable_cross_location_repeats ?? 0) > 0 && (
+                <>
+                  {' '}
+                  (<b>{String(report.summary.cable_cross_location_repeats)}</b> repetidos entre ubicaciones)
+                </>
+              )}
+              .
               <span className="text-emerald-300/70">
                 {' '}
-                Se revisan AVANCE/RETROCESO, SUBIR/BAJAR, ABRIR/CERRAR, SACAR/RECOGER y la
-                identificación de hilos de las válvulas.
+                Se revisan la Lista de cables (identificadores duplicados o reutilizados), las parejas
+                de dirección neumática AVANCE/RETROCESO, SUBIR/BAJAR, ABRIR/CERRAR, SACAR/RECOGER y
+                la identificación de hilos de las válvulas.
               </span>
             </div>
           )}
