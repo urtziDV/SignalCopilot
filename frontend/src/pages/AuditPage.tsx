@@ -82,7 +82,7 @@ export function AuditPage() {
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-white">Auditoría Estática Offline</h1>
         <p className="text-sm text-slate-400">
-          Revisión previa a planta: dobles bobinas, E/S huérfanas y tags no declarados en XML / <b>.L5X</b> (TIA Portal / Sysmac / Studio 5000), cruce contra listados eléctricos (<b>Eplan</b> y <b>SEE Electrical</b>) y auditoría del <b>PDF SEE Electrical</b>: polaridad neumática AVANCE (+)/RETROCESO (-) e identificación de hilos en válvulas.
+          Revisión previa a planta: dobles bobinas, E/S huérfanas y tags no declarados en XML / <b>.L5X</b> (TIA Portal / Sysmac / Studio 5000), cruce contra listados eléctricos (<b>Eplan</b> y <b>SEE Electrical</b>) y auditoría del <b>PDF SEE Electrical</b>: polaridad neumática (+ rojo / - azul) en parejas de dirección e identificación de hilos en válvulas.
         </p>
       </div>
 
@@ -128,7 +128,7 @@ export function AuditPage() {
               {busy
                 ? 'Analizando...'
                 : mode === 'see_pdf'
-                  ? 'Detecta AVANCE (+)/RETROCESO (-) y hilos de válvula'
+                  ? 'Detecta (+) rojo / (-) azul en pares de dirección e hilos de válvula'
                   : 'Toca aquí para elegir archivo'}
             </div>
             <input
@@ -192,11 +192,14 @@ export function AuditPage() {
           {report.source_type === 'see_pdf' && (
             <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-4 py-3 text-xs text-emerald-200">
               PDF: <b>{String(report.summary.page_count ?? '-')}</b> páginas ·{' '}
-              <b>{String(report.summary.checked_valves ?? 0)}</b> válvulas con etiquetas analizadas ·{' '}
+              <b>{String(report.summary.checked_valves ?? 0)}</b> válvulas con etiquetas ·{' '}
+              <b>{String(report.summary.direction_pairs_checked ?? 0)}</b> parejas de dirección
+              comprobadas ·{' '}
               <b>{String(report.summary.valve_page_count ?? 0)}</b> páginas con bookmarks de válvula.
               <span className="text-emerald-300/70">
                 {' '}
-                Se revisan bloques AVANCE/RETROCESO y la identificación de hilos de sus salidas.
+                Se revisan AVANCE/RETROCESO, SUBIR/BAJAR, ABRIR/CERRAR, SACAR/RECOGER y la
+                identificación de hilos de las válvulas.
               </span>
             </div>
           )}

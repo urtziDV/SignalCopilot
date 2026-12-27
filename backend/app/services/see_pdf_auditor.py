@@ -4,8 +4,13 @@ The SEE Electrical PDF export contains a bookmark for every component/wire and
 page text with the valve/cylinder labels.  This auditor focuses on verifiable
 pneumatic rules:
 
-* Direction of rod advance (AVANCE / AVANZAR / ADELANTE) must be identified
-  with (+) and retract (RETROCESO / RETROCEDER / ATRAS) with (-).
+* Every pneumatic direction pair must be identified with (+)/(-):
+  advance/retract, up/down, open/close, take/return, etc.  The (+) mark always
+  identifies the command that extends the cylinder rod (red tube) and the (-)
+  mark the command that retracts it (blue tube).  For rod advance, take-out and
+  similar actions the sign order is enforced; for ambiguous mounting words such
+  as SUBIR/BAJAR or ABRIR/CERRAR, both signs are required but the machine word
+  alone cannot decide which physical side is the rod extension.
 * A double-acting valve block on a circuit sheet must have two distinct wire
   identifiers (one per output).
 * The same wire identifier must not be reused by two valve blocks on one sheet.
@@ -25,8 +30,25 @@ from typing import Any, Iterable
 from pypdf import PdfReader
 
 
-ADVANCE_LABELS = ("AVANCE", "AVANZAR", "ADELANTE")
-RETRACT_LABELS = ("RETROCESO", "RETROCEDER", "ATRAS")
+# Each pair: (side A labels, side B labels, side A must be (+) and side B (-)).
+# For direction pairs whose mounting varies (SUBIR/BAJAR, ABRIR/CERRAR...),
+# only the presence of one (+) and one (-) is required.
+DIRECTION_PAIRS: dict[str, tuple[tuple[str, ...], tuple[str, ...], bool]] = {
+    "AVANCE/RETROCESO": (
+        ("AVANCE", "AVANZAR", "ADELANTE", "EXTENDER"),
+        ("RETROCESO", "RETROCEDER", "ATRAS", "RETRAER"),
+        True,
+    ),
+    "SUBIR/BAJAR": (("SUBIR", "ELEVAR"), ("BAJAR", "DESCENDER"), False),
+    "ABRIR/CERRAR": (("ABRIR",), ("CERRAR",), False),
+    "SACAR/RECOGER": (("SACAR", "SALIR"), ("METER", "RECOGER", "ENTRAR"), True),
+}
+DIRECTION_LABELS = {
+    word: (pair, side)
+    for pair, (a_words, b_words, _) in DIRECTION_PAIRS.items()
+    for side, words in (("A", a_words), ("B", b_words))
+    for word in words
+}
 VALVE_BOOKMARK_RE = re.compile(
     r"^\s*-\s*([0-9A-Z]+(?:QC|QB|QM|YV|EV)\d*(?:\.\d+)?)\s*$",
     re.IGNORECASE,
@@ -105,22 +127,33 @@ def _flat(text: str) -> str:
     return re.sub(r"\s+", "", normalized).upper()
 
 
-def _direction_state(
-    flat: str,
-    labels: tuple[str, ...],
-    other_labels: tuple[str, ...],
-) -> tuple[bool, str | None, str | None]:
-    hits = [(flat.find(label), label) for label in labels if flat.find(label) >= 0]
-    if not hits:
-        return False, None, None
-    start, label = min(hits)
-    end = len(flat)
-    for other in other_labels:
-        other_start = flat.find(other, start + len(label))
-        if 0 <= other_start < end:
-            end = other_start
-    match = POLARITY_RE.search(flat[start + len(label) : end])
-    return True, label, (match.group(1) if match else None)
+def _direction_hits(flat: str) -> list[dict[str, Any]]:
+    """Return every direction label with its nearest polarity marker."""
+    raw: list[tuple[int, str]] = []
+    for label in DIRECTION_LABELS:
+        start = 0
+        while True:
+            index = flat.find(label, start)
+            if index < 0:
+                break
+            raw.append((index, label))
+            start = index + len(label)
+    raw.sort()
+    hits: list[dict[str, Any]] = []
+    for position, (index, label) in enumerate(raw):
+        end = raw[position + 1][0] if position + 1 < len(raw) else len(flat)
+        segment = flat[index + len(label) : min(end, index + len(label) + 100)]
+        match = POLARITY_RE.search(segment)
+        pair, side = DIRECTION_LABELS[label]
+        hits.append(
+            {
+                "word": label,
+                "pair": pair,
+                "side": side,
+                "marker": match.group(1) if match else None,
+            }
+        )
+    return hits
 
 
 def _wires(block: str) -> list[str]:
@@ -197,6 +230,7 @@ def audit_see_electrical_pdf(filename: str, content: bytes) -> dict[str, Any]:
 
     findings: list[dict[str, Any]] = []
     checked_valves = 0
+    checked_pairs = 0
     pages_with_valves: list[int] = []
     extraction_failures = 0
 
@@ -218,13 +252,8 @@ def audit_see_electrical_pdf(filename: str, content: bytes) -> dict[str, Any]:
             if not VALVE_TAG_RE.match(tag):
                 continue
             flat = _flat(block)
-            has_avance, avance_label, avance_polarity = _direction_state(
-                flat, ADVANCE_LABELS, RETRACT_LABELS
-            )
-            has_retroceso, retroceso_label, retroceso_polarity = _direction_state(
-                flat, RETRACT_LABELS, ADVANCE_LABELS
-            )
-            if not has_avance and not has_retroceso:
+            hits = _direction_hits(flat)
+            if not hits:
                 continue
 
             page_has_valve = True
@@ -233,64 +262,102 @@ def audit_see_electrical_pdf(filename: str, content: bytes) -> dict[str, Any]:
             block_wires = _wires(block)
             wire_address = " · ".join(wires) if wires else "sin hilos detectados"
 
-            # A double-acting valve must identify both directions with the
-            # correct polarity.  A block with only one direction is treated as
-            # a different (e.g. single-acting) device and is not forced.
-            if has_avance and has_retroceso:
-                if avance_polarity != "+" or retroceso_polarity != "-":
-                    if avance_polarity is None or retroceso_polarity is None:
-                        findings.append(
-                            _finding(
-                                "WARNING",
-                                "NEUMATICA_POLARIDAD",
-                                tag,
-                                wire_address,
-                                page_number,
-                                (
-                                    f"Válvula {tag}: la dirección neumática no está identificada con (+)/(-). "
-                                    f"{avance_label or 'AVANCE'}={avance_polarity or 'sin marca'}, "
-                                    f"{retroceso_label or 'RETROCESO'}={retroceso_polarity or 'sin marca'}. "
-                                    "Debe ser avance (+) y retroceso (-)."
-                                ),
-                            )
+            issues: list[tuple[str, str]] = []
+            has_direction_pair = False
+            for pair_name, (_, _, strict_advance) in DIRECTION_PAIRS.items():
+                side_a = [hit for hit in hits if hit["pair"] == pair_name and hit["side"] == "A"]
+                side_b = [hit for hit in hits if hit["pair"] == pair_name and hit["side"] == "B"]
+                if not side_a or not side_b:
+                    # A single direction is treated as a single-acting device
+                    # (or an incomplete pair that cannot be inferred safely).
+                    continue
+
+                has_direction_pair = True
+                checked_pairs += 1
+                detail = ", ".join(
+                    f"{hit['word']}={hit['marker'] or 'sin marca'}"
+                    for hit in side_a + side_b
+                )
+                a_markers = [hit["marker"] for hit in side_a]
+                b_markers = [hit["marker"] for hit in side_b]
+                all_markers = a_markers + b_markers
+
+                if any(marker is None for marker in all_markers):
+                    issues.append(
+                        (
+                            "WARNING",
+                            f"{pair_name}: falta la marca (+) o (-) ({detail}).",
                         )
-                    elif avance_polarity == retroceso_polarity:
+                    )
+                elif strict_advance:
+                    if any(marker != "+" for marker in a_markers) or any(
+                        marker != "-" for marker in b_markers
+                    ):
+                        if set(all_markers) == {"+"} or set(all_markers) == {"-"}:
+                            issues.append(
+                                (
+                                    "CRITICAL",
+                                    f"{pair_name}: ambas direcciones tienen la misma polaridad "
+                                    f"({detail}). Debe ser avance (+) y retroceso (-).",
+                                )
+                            )
+                        else:
+                            issues.append(
+                                (
+                                    "CRITICAL",
+                                    f"{pair_name}: polaridad neumática invertida ({detail}). "
+                                    "Debe ser avance (+) y retroceso (-).",
+                                )
+                            )
+                elif set(all_markers) != {"+", "-"}:
+                    issues.append(
+                        (
+                            "CRITICAL",
+                            f"{pair_name}: las direcciones no tienen una pareja (+)/(-) "
+                            f"({detail}). El (+) corresponde a la salida del vástago (tubo rojo) "
+                            "y el (-) a la recogida (tubo azul).",
+                        )
+                    )
+
+            if issues:
+                severity = "CRITICAL" if any(item[0] == "CRITICAL" for item in issues) else "WARNING"
+                detail = " ".join(text for _, text in issues)
+                findings.append(
+                    _finding(
+                        severity,
+                        "NEUMATICA_POLARIDAD",
+                        tag,
+                        wire_address,
+                        page_number,
+                        (
+                            f"Válvula {tag}: {detail} "
+                            "Cada pareja de direcciones neumáticas debe tener una marca (+) "
+                            "(salida del vástago, tubo rojo) y una (-) (recogida, tubo azul)."
+                        ),
+                    )
+                )
+
+            if has_direction_pair and is_circuit and not is_layout:
+                for wire in block_wires:
+                    page_wire_owners.setdefault(wire, []).append(tag)
+                if len(wires) < 2:
+                    orphan_wires = [wire for wire in block_wires if wire not in wires]
+                    if orphan_wires:
                         findings.append(
                             _finding(
                                 "CRITICAL",
-                                "NEUMATICA_POLARIDAD",
+                                "NEUMATICA_HILO",
                                 tag,
-                                wire_address,
+                                " · ".join(orphan_wires),
                                 page_number,
                                 (
-                                    f"Válvula {tag}: {avance_label or 'AVANCE'} y "
-                                    f"{retroceso_label or 'RETROCESO'} tienen la misma polaridad "
-                                    f"({avance_polarity} / {retroceso_polarity}). "
-                                    "Debe ser avance (+) y retroceso (-)."
+                                    f"Válvula {tag}: los hilos del bloque no coinciden con la "
+                                    f"identificación de la válvula ({' · '.join(orphan_wires)}). "
+                                    "Revisar si los hilos pertenecen a otra válvula."
                                 ),
                             )
                         )
                     else:
-                        findings.append(
-                            _finding(
-                                "CRITICAL",
-                                "NEUMATICA_POLARIDAD",
-                                tag,
-                                wire_address,
-                                page_number,
-                                (
-                                    f"Válvula {tag}: polaridad neumática invertida. "
-                                    f"{avance_label or 'AVANCE'}={avance_polarity}, "
-                                    f"{retroceso_label or 'RETROCESO'}={retroceso_polarity}. "
-                                    "Debe ser avance (+) y retroceso (-)."
-                                ),
-                            )
-                        )
-
-                if is_circuit and not is_layout:
-                    for wire in block_wires:
-                        page_wire_owners.setdefault(wire, []).append(tag)
-                    if len(wires) < 2:
                         findings.append(
                             _finding(
                                 "WARNING",
@@ -300,7 +367,7 @@ def audit_see_electrical_pdf(filename: str, content: bytes) -> dict[str, Any]:
                                 page_number,
                                 (
                                     f"Válvula {tag}: no se han encontrado dos identificadores de hilo "
-                                    "distintos para las salidas AVANCE y RETROCESO."
+                                    "distintos para las dos direcciones neumáticas."
                                 ),
                             )
                         )
@@ -339,7 +406,7 @@ def audit_see_electrical_pdf(filename: str, content: bytes) -> dict[str, Any]:
                 ),
             )
         )
-    elif checked_valves == 0:
+    elif checked_pairs == 0:
         findings.append(
             _finding(
                 "INFO",
@@ -348,9 +415,10 @@ def audit_see_electrical_pdf(filename: str, content: bytes) -> dict[str, Any]:
                 "-",
                 0,
                 (
-                    "No se han encontrado bloques de válvula con etiquetas AVANCE/RETROCESO "
-                    "en las páginas con bookmarks de válvula. La regla de polaridad solo se aplica "
-                    "cuando el esquema utiliza esa nomenclatura."
+                    "No se han encontrado parejas de dirección neumática con etiquetas "
+                    "(por ejemplo SUBIR/BAJAR, ABRIR/CERRAR o AVANCE/RETROCESO) en las páginas "
+                    "con bookmarks de válvula. La regla de polaridad solo se aplica a bloques "
+                    "que identifican dos direcciones."
                 ),
             )
         )
@@ -363,10 +431,12 @@ def audit_see_electrical_pdf(filename: str, content: bytes) -> dict[str, Any]:
             "valve_page_count": len(valve_pages),
             "valve_pages_with_labels": len(pages_with_valves),
             "checked_valves": checked_valves,
+            "direction_pairs_checked": checked_pairs,
             "extraction_failures": extraction_failures,
             "scope": (
-                "Bloques de válvula con direcciones AVANCE/AVANZAR/ADELANTE y "
-                "RETROCESO/RETROCEDER/ATRAS, e identificación de hilos en PDF SEE Electrical"
+                "Bloques de válvula con parejas de dirección neumática "
+                "(AVANCE/RETROCESO, SUBIR/BAJAR, ABRIR/CERRAR, SACAR/RECOGER) "
+                "e identificación de hilos en PDF SEE Electrical"
             ),
         },
     )

@@ -121,6 +121,81 @@ def test_see_pdf_ignores_sensor_blocks_and_handles_wires_before_valve():
     assert not any(f["category"].startswith("NEUMATICA") for f in report["findings"])
 
 
+def test_see_pdf_checks_subir_bajar_and_abrir_cerrar():
+    valid = [
+        "Esquemas de circuitos",
+        "- W57QC1.1",
+        "- W57QC1.2",
+        "-57QC1",
+        "SUBIR",
+        "CILINDRO (+)",
+        "BAJAR",
+        "CILINDRO (-)",
+    ]
+    report = audit_see_electrical_pdf(
+        "up-down.pdf", _make_pdf([valid], [("-57QC1", 1)])
+    )
+    assert not any(f["category"].startswith("NEUMATICA") for f in report["findings"])
+
+    wrong = [
+        "Esquemas de circuitos",
+        "- W57QC1.1",
+        "- W57QC1.2",
+        "-57QC1",
+        "ABRIR",
+        "PINZA (+)",
+        "CERRAR",
+        "PINZA (+)",
+    ]
+    report = audit_see_electrical_pdf(
+        "open-close.pdf", _make_pdf([wrong], [("-57QC1", 1)])
+    )
+    assert any(
+        f["category"] == "NEUMATICA_POLARIDAD" and "ABRIR/CERRAR" in f["message"]
+        for f in report["findings"]
+    )
+
+    reversed_take = [
+        "Esquemas de circuitos",
+        "- W57QC1.1",
+        "- W57QC1.2",
+        "-57QC1",
+        "SACAR",
+        "CILINDRO (-)",
+        "RECOGER",
+        "CILINDRO (+)",
+    ]
+    report = audit_see_electrical_pdf(
+        "take-return.pdf", _make_pdf([reversed_take], [("-57QC1", 1)])
+    )
+    assert any(
+        f["category"] == "NEUMATICA_POLARIDAD" and "SACAR/RECOGER" in f["message"]
+        for f in report["findings"]
+    )
+
+
+def test_see_pdf_reports_wire_prefix_mismatch():
+    lines = [
+        "Esquemas de circuitos",
+        "-124QC1",
+        "- W122QC1.1",
+        "- W122QC1.2",
+        "SUBIR",
+        "CILINDRO (+)",
+        "BAJAR",
+        "CILINDRO (-)",
+    ]
+    report = audit_see_electrical_pdf(
+        "wire-mismatch.pdf", _make_pdf([lines], [("-124QC1", 1)])
+    )
+    assert any(
+        f["category"] == "NEUMATICA_HILO"
+        and f["severity"] == "CRITICAL"
+        and "W122QC1" in f["message"]
+        for f in report["findings"]
+    )
+
+
 def test_see_pdf_rejects_non_pdf():
     with TestClient(app) as client:
         pid = client.post("/api/projects/demo").json()["id"]

@@ -11,6 +11,21 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.39] - 2026-12-27
+
+### Añadido
+
+- La auditoría PDF de SEE Electrical revisa todas las parejas de dirección neumática: `AVANCE/RETROCESO`, `SUBIR/BAJAR`, `ABRIR/CERRAR` y `SACAR/RECOGER`, con sus sinónimos.
+- En cada pareja debe haber una dirección con `(+)` (salida del vástago, tubo rojo) y otra con `(-)` (recogida, tubo azul). En `AVANCE/RETROCESO` y `SACAR/RECOGER` se aplica regla estricta; en `SUBIR/BAJAR` y `ABRIR/CERRAR` se exige la pareja (+) y (-), ya que la palabra depende del montaje del cilindro.
+- Detecta hilos del bloque que no coinciden con la identificación de la válvula (por ejemplo, válvula `124QC1` con hilos `W122QC1.1` / `.2`).
+- El resumen de la auditoría PDF muestra las parejas de dirección comprobadas.
+
+### Probado con
+
+- **PS1-2214 KARTOGROUP:** polaridad incorrecta en `58QC1` (avance y retroceso ambos `+`).
+- **PS2188 ULMA:** 16 parejas de dirección comprobadas; 2 identificaciones de hilo no coincidentes (`124QC1` con `W122QC1` y `202QC2` con `W203QC2`).
+- **PS1-2218 JUNO** y **PS1-2211 RADIADORES ORDOÑEZ:** sin hallazgos de polaridad en las parejas detectadas.
+
 ## [0.8.38] - 2026-12-27
 
 ### Añadido
@@ -329,7 +344,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.38...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.39...HEAD
+[0.8.39]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.39
 [0.8.38]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.38
 [0.8.37]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.37
 [0.8.36]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.36
