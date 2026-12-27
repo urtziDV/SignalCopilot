@@ -155,6 +155,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
     activeTab,
     setActiveTab,
     setProjectSubTab,
+    setNetworkSubTab,
     technicianName,
     setTechnicianName,
     theme,
@@ -598,7 +599,10 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
           return (
             <button
               key={item.id}
-              onClick={() => setActiveTab(item.id)}
+              onClick={() => {
+                if (item.id === 'network_hw') setNetworkSubTab('hardware');
+                setActiveTab(item.id);
+              }}
               title={t(item.labelKey)}
               aria-label={t(item.labelKey)}
               className={`${desktopOnly ? 'hidden md:flex' : 'flex'} min-h-[46px] shrink-0 items-center gap-2 px-3.5 text-sm font-semibold border-b-2 transition ${

@@ -393,7 +393,7 @@ interface UiState {
 export const useUiStore = create<UiState>((set) => ({
   activeTab: initialActiveTab(),
   projectSubTab: 'list',
-  networkSubTab: 'network',
+  networkSubTab: 'hardware',
   motionSubTab: 'actuators',
   diagSubTab: 'interlocks',
   reportsSubTab: 'summary',

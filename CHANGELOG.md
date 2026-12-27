@@ -11,6 +11,12 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.57] - 2026-12-28
+
+### Corregido
+
+- **Redes & Hardware** abre siempre en la primera sub-pestaña, **Config. Hardware**, en lugar de recordar la última vista o cargar la pestaña de dispositivos IP.
+
 ## [0.8.56] - 2026-12-27
 
 ### Cambiado
@@ -498,7 +504,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.56...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.57...HEAD
+[0.8.57]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.57
 [0.8.56]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.56
 [0.8.55]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.55
 [0.8.54]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.54
