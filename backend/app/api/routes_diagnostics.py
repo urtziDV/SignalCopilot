@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.database import get_db
 from app.db.models import (
     Actuator,
+    ChatteringAlert,
     DriveAsset,
     HardwareModuleDesignation,
     InterlockTree,
@@ -20,6 +21,7 @@ from app.db.models import (
 )
 from app.drivers.registry import registry
 from app.services.actuator_sync import sync_actuators_from_project
+from app.services.chattering_alerts import sync_and_list_chattering_alerts
 from app.services.plc_refs import infer_signal_plc_ref
 from app.services.diagnostics import (
     build_auto_interlock_tree,
@@ -155,7 +157,32 @@ async def chattering_check(
 ) -> dict:
     signals = await _load_signals(db, project_id)
     rt = await registry.ensure_runtime(project_id, db)
-    return get_chattering_diagnostics(signals, rt.polling, window_sec=window_sec, min_toggles=min_toggles)
+    report = get_chattering_diagnostics(signals, rt.polling, window_sec=window_sec, min_toggles=min_toggles)
+    alerts = await sync_and_list_chattering_alerts(db, project_id, signals, report["items"])
+    report["alerts"] = alerts
+    report["active_count"] = sum(1 for alert in alerts if alert["active"])
+    return report
+
+
+@router.delete("/chattering/alerts/{alert_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def confirm_chattering_alert(
+    project_id: int,
+    alert_id: int,
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    alert = await db.get(ChatteringAlert, alert_id)
+    if alert is None or alert.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Aviso de rebote no encontrado")
+    signals = await _load_signals(db, project_id)
+    rt = await registry.ensure_runtime(project_id, db)
+    report = get_chattering_diagnostics(signals, rt.polling)
+    if any(item["signal_id"] == alert.signal_id for item in report["items"]):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El rebote sigue activo. Espera a que pare para confirmarlo.",
+        )
+    await db.delete(alert)
+    await db.commit()
 
 
 @router.get("/fieldbus")

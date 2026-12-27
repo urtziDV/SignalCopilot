@@ -103,7 +103,7 @@ namespace SignalCopilotLauncher
 
         private static int Main(string[] args)
         {
-            Console.Title = "SignalCopilot — PLC Commissioning & I/O Check";
+            Console.Title = "SignalCopilot — Commissioning Suite";
 
             int port = 8000;
             bool noBrowser = false;
@@ -210,7 +210,7 @@ namespace SignalCopilotLauncher
             Console.WriteLine();
             Console.ForegroundColor = ConsoleColor.Cyan;
             Console.WriteLine("===============================================");
-            Console.WriteLine("  SignalCopilot — PLC Commissioning & I/O Check");
+            Console.WriteLine("  SignalCopilot — Commissioning Suite");
             Console.WriteLine("===============================================");
             Console.ResetColor();
             Console.ForegroundColor = ConsoleColor.Green;

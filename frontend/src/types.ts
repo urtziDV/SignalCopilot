@@ -178,10 +178,28 @@ export interface NCRestReport {
   }>;
 }
 
+export interface ChatteringAlert {
+  id: number;
+  signal_id: number;
+  tag: string;
+  address: string;
+  cabinet: string;
+  bus_type: BusType;
+  bus_node_address: string;
+  description: string;
+  toggles: number;
+  hz: number;
+  severity: 'WARNING' | 'CRITICAL';
+  first_detected_at: string | null;
+  last_detected_at: string | null;
+  active: boolean;
+}
+
 export interface ChatteringReport {
   window_sec: number;
   min_toggles: number;
   count: number;
+  active_count: number;
   checked_at: string;
   items: Array<{
     signal_id: number;
@@ -195,6 +213,7 @@ export interface ChatteringReport {
     hz: number;
     severity: 'WARNING' | 'CRITICAL';
   }>;
+  alerts: ChatteringAlert[];
 }
 
 export interface FieldbusDiagnostics {
@@ -591,6 +610,7 @@ export interface ProjectSummary {
     wire_number: string;
     check_status: CheckStatus;
     crossed_with_tag: string | null;
+    crossed_with_address: string | null;
     notes: string;
     photo_path: string | null;
     checked_at: string | null;

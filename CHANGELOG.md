@@ -11,6 +11,17 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.51] - 2026-12-27
+
+### Cambiado
+
+- En **I/O Check**, la indicación de cruce muestra ahora el tag de la señal cruzada **y su dirección `%I...`**.
+- Los **informes PDF y Excel**, el resumen PEM y el As-Built incluyen también la dirección de la señal cruzada.
+- Eliminado el botón/pestaña **Visor DB PLC**, redundante con **Explorador OPC UA**. El árbol `DB.PLC`/`DB.SISTEMA`/`DB.PROYECTO` se consulta desde el explorador.
+- Manual y textos de interfaz actualizados sin referencias al visor eliminado.
+- **Rebotes persistentes:** los avisos de chattering se guardan por proyecto y ya no desaparecen al pasar la ventana de detección. Indican **SIGUE PASANDO** o **HA PASADO**; cuando ya ha pasado se pueden **confirmar y eliminar**. Mientras sigue activo no se permite confirmarlo.
+- Marca simplificada a **Commissioning Suite** en cabecera, instalador, acceso directo, lanzador y arranque: ya no se presenta como una herramienta solo de PLC.
+
 ## [0.8.50] - 2026-12-27
 
 ### Cambiado
@@ -446,7 +457,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.50...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.51...HEAD
+[0.8.51]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.51
 [0.8.50]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.50
 [0.8.49]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.49
 [0.8.48]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.48

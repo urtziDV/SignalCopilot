@@ -79,7 +79,6 @@ type DiagTab =
   | 'watch'
   | 'trace'
   | 'opcua'
-  | 'plcdb'
   | 'nc'
   | 'chatter'
   | 'wiring';
@@ -207,7 +206,6 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
         next === 'watch' ||
         next === 'trace' ||
         next === 'opcua' ||
-        next === 'plcdb' ||
         next === 'wiring'
       ) {
         setDiagSubTab(next);
@@ -362,6 +360,17 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
       return () => window.clearInterval(id);
     }
   }, [activeProjectId, tab, selectedTreeId]);
+
+  const confirmChatteringAlert = async (alertId: number) => {
+    if (!activeProjectId) return;
+    try {
+      await api.confirmChatteringAlert(activeProjectId, alertId);
+      setChatter(await api.getChattering(activeProjectId));
+      showToast('Rebote confirmado y eliminado', 'ok');
+    } catch (e) {
+      showToast(`Error confirmando rebote: ${(e as Error).message}`, 'error');
+    }
+  };
 
   const handleCheckAllDevices = async (silent = false) => {
     if (!activeProjectId || netChecking) return;
@@ -861,12 +870,6 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
             { id: 'watch', label: t('diag.tab.watch'), icon: Eye },
             { id: 'trace', label: t('diag.tab.trace'), icon: LineChart },
             { id: 'opcua', label: t('diag.tab.opcua'), icon: Database },
-            {
-              id: 'plcdb',
-              label: t('diag.tab.plcdb'),
-              icon: Database,
-              title: 'Valores en vivo de DB.PLC, DB.SISTEMA y DB.PROYECTO',
-            },
             { id: 'nc', label: t('diag.tab.nc'), icon: ShieldCheck },
             { id: 'chatter', label: t('diag.tab.chatter'), icon: Activity },
             { id: 'wiring', label: t('diag.tab.wiring'), icon: Cable, title: t('wiring.title') },
@@ -917,7 +920,6 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
       {tab === 'watch' && <WatchtablePanel />}
       {tab === 'trace' && <TraceRecorderPanel />}
       {tab === 'opcua' && <OpcUaBrowserPanel />}
-      {tab === 'plcdb' && <OpcUaBrowserPanel dbMode />}
       {tab === 'topology' && <TopologyPanel />}
       {tab === 'robots' && <RobotsPanel />}
       {tab === 'handshake' && <HandshakeMonitorPanel />}
@@ -2046,23 +2048,29 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
           <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
             <div className="flex items-center justify-between mb-3">
               <div>
-                <h2 className="text-base font-extrabold text-white">Entradas con rebotes (últimos {chatter.window_sec}s)</h2>
-                <p className="text-xs text-slate-400">Umbral: ≥ {chatter.min_toggles} flancos en la ventana.</p>
+                <h2 className="text-base font-extrabold text-white">Rebotes activos y registrados</h2>
+                <p className="text-xs text-slate-400">
+                  Umbral: ≥ {chatter.min_toggles} flancos en la ventana. Los avisos se mantienen hasta confirmarlos cuando ya han pasado.
+                </p>
               </div>
               <span className="rounded-lg bg-slate-800 px-3 py-1 font-mono-ind text-sm font-bold text-slate-200">
-                {chatter.count} detectadas
+                {chatter.active_count} activos · {chatter.alerts.length} registrados
               </span>
             </div>
-            {chatter.items.length === 0 ? (
+            {chatter.alerts.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-700 p-8 text-center text-sm text-slate-400">
-                Sin rebotes anormales detectados. Puedes activar <b>Chattering</b> en el panel <b>Simulador</b> para probar esta vista.
+                Sin rebotes registrados. Puedes activar <b>Chattering</b> en el panel <b>Simulador</b> para probar esta vista.
               </div>
             ) : (
               <div className="space-y-2">
-                {chatter.items.map((it) => (
+                {chatter.alerts.map((it) => (
                   <div
-                    key={it.signal_id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/50 bg-rose-950/25 px-4 py-3"
+                    key={it.id}
+                    className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
+                      it.active
+                        ? 'border-rose-500/50 bg-rose-950/25'
+                        : 'border-amber-500/30 bg-amber-500/5'
+                    }`}
                   >
                     <div>
                       <div className="flex items-center gap-2">
@@ -2071,12 +2079,27 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
                         <BusBadge busType={it.bus_type} node={it.bus_node_address} />
                       </div>
                       <div className="text-xs text-slate-300">{it.description}</div>
+                      <div className="text-[11px] text-slate-400">
+                        Último aviso: {it.last_detected_at ? new Date(it.last_detected_at).toLocaleString('es-ES') : '-'}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-3 font-mono-ind">
-                      <span className="text-sm font-bold text-rose-300">{it.toggles} flancos · ~{it.hz} Hz</span>
+                    <div className="flex flex-wrap items-center gap-3 font-mono-ind">
+                      <span className="text-sm font-bold text-rose-300">{it.toggles} flancos · ~{it.hz.toFixed(1)} Hz</span>
                       <span className={`rounded px-2 py-1 text-[10px] font-extrabold ${it.severity === 'CRITICAL' ? 'bg-rose-600 text-white' : 'bg-amber-500 text-slate-950'}`}>
                         {it.severity}
                       </span>
+                      <span className={`rounded px-2 py-1 text-[10px] font-extrabold ${it.active ? 'bg-rose-600 text-white' : 'bg-amber-500 text-slate-950'}`}>
+                        {it.active ? 'SIGUE PASANDO' : 'HA PASADO'}
+                      </span>
+                      {!it.active && (
+                        <button
+                          type="button"
+                          onClick={() => confirmChatteringAlert(it.id)}
+                          className="min-h-[32px] rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 text-[10px] font-extrabold text-emerald-300 hover:bg-emerald-500/20"
+                        >
+                          Confirmar y eliminar
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}

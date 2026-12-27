@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.50 · **BETA**
+> **Versión de referencia:** 0.8.51 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -216,6 +216,7 @@ Al reimportar, las marcas de test de los elementos que hayas hecho **en la app**
 3. Cuando alguien acciona el sensor en campo (o el Simulador):
    - suena el aviso, aparece una tarjeta grande con flanco `0→1`/`1→0`, tag, dirección, descripción, armario, módulo, canal, hilo y bus;
    - si esperabas una señal y cambió otra, aparece el aviso de **posible cruce** y puedes registrar el cruce en ambas señales;
+   - cuando una señal está marcada como **Cruce**, se muestra el tag de la señal cruzada **junto con su dirección `%I...`**, tanto en la fila de I/O Check como en los informes;
    - se detectan **rebotes** si hay demasiados flancos en pocos segundos.
 4. Marca **OK**, **NOK**, **Cruce** o añade una nota/foto. El botón **Auto-siguiente** salta a la siguiente DI pendiente al marcar una OK. **Agrupar por armario** ayuda cuando hay muchas tarjetas.
 
@@ -254,7 +255,7 @@ La tarjeta muestra el **estado físico** (LED grande), la **dirección**, la **r
 ### 5.5. NC & Rebotes
 
 - **Chequeo NC:** comprueba en un clic que setas, relés, térmicos y presostatos NC estén sanos (`1`).
-- **Rebotes:** lista las señales con conmutaciones anormales en la ventana de 5 s, con nº de flancos y severidad.
+- **Rebotes:** lista las señales con conmutaciones anormales en la ventana de 5 s, con nº de flancos y severidad. Los avisos **no desaparecen** al pasar la ventana: quedan registrados por proyecto e indican si el rebote **sigue pasando** o ya **ha pasado**. Cuando ya ha pasado, se puede pulsar **Confirmar y eliminar**; mientras sigue activo no se permite confirmarlo.
 
 ---
 
@@ -354,13 +355,12 @@ Aquí se agrupan las herramientas de diagnóstico en vivo:
 - **¿Por qué no arranca?:** evalúa un árbol `AND`/`OR` con valores esperados y marca en rojo el bit que bloquea. En la Demo hay un árbol de marcha general y otro de permisivo robot.
 - **Watchtable:** añade señales o variables OPC UA y observa su valor; en variables no-Safety puedes escribir consignas. En la Demo hay 10 variables precargadas.
 - **Osciloscopio / Trace:** captura hasta 8 canales durante 30 s y exporta a CSV para ver microcortes, rebotes o retrasos.
-- **Explorador OPC UA:** navega el árbol del servidor y añade nodos a Watchtable.
-- **Visor DB PLC:** muestra en árbol los valores de `DB.PLC`, `DB.SISTEMA` y `DB.PROYECTO` por OPC UA. Si el driver principal es S7, la app abre una conexión OPC UA aparte al puerto 4840 de la IP configurada. El árbol de `DB.PLC` incluye **IN2**, por lo que puedes navegar a `DB.PLC.IN2` directamente desde el explorador; no hay un visor IN2 separado.
+- **Explorador OPC UA:** navega el árbol del servidor y añade nodos a Watchtable. Incluye el acceso a `DB.PLC`, `DB.SISTEMA` y `DB.PROYECTO`; el árbol de `DB.PLC` incluye **IN2**, por lo que puedes navegar a `DB.PLC.IN2` directamente desde el explorador. Si el driver principal es S7, la app abre una conexión OPC UA aparte al puerto 4840 de la IP configurada.
 - **Chequeo NC:** repaso de entradas NC en reposo.
-- **Rebotes:** entradas con conmutación anómala.
+- **Rebotes:** entradas con conmutación anómala, con el mismo estado persistente **Sigue pasando / Ha pasado** y confirmación para eliminar los avisos ya pasados.
 - **Auto-cableado DO→DI:** define pares salida/entrada (o usa **Autosugerir pares**), selecciona el pulso y ejecuta el **Watchdog**. La app activa la DO, comprueba que la DI esperada responde, mide el tiempo y registra el resultado. En Demo hay un par de ejemplo del cilindro; las F-DO se bloquean.
 
-> **Visor DB/IN2 y OPC UA:** el PLC debe tener el servidor OPC UA accesible. Si no lo tiene, verás el error de conexión y valores vacíos; no es un fallo de la app. La app usa la IP y credenciales de la conexión activa.
+> **Explorador OPC UA:** el PLC debe tener el servidor OPC UA accesible. Si no lo tiene, verás el error de conexión y valores vacíos; no es un fallo de la app. La app usa la IP y credenciales de la conexión activa.
 
 ![Diagnóstico de enclavamientos ¿Por qué no arranca?](screenshots/10_diagnostico_enclavamientos.png)
 
@@ -481,13 +481,13 @@ En **Proyecto → Auditoría Offline** puedes revisar el programa antes de ir a 
 Este es el orden recomendado para una máquina real:
 
 1. **Crear proyecto** y configurar cliente/código de máquina.
-2. **Conectar PLC:** driver, IP y prueba TCP. Si es S7 y quieres Visor DB/IN2, comprueba que el puerto OPC UA 4840 es accesible.
+2. **Conectar PLC:** driver, IP y prueba TCP. Si quieres usar el **Explorador OPC UA**, comprueba que el puerto 4840 es accesible.
 3. **Importar el RESUMEN** (revisa la vista previa y las opciones).
 4. **Subir el esquema PDF** y comprobar que se indexan las hojas.
 5. **Cruzar datos:** Proyecto → Comprobador. Corrige tarjetas o servos sin hoja y señales duplicadas.
 6. **Preparar el proyecto:** importa backups de robots, revisa variadores/checklist y designaciones de hardware.
 7. **I/O Check:** empieza por las DI de seguridad, usa Signal Hunter con el móvil; después salidas, analógicas y NC/rebotes.
-8. **Redes:** revisa dispositivos IP, topología, ASi e IO-Link; si usas DB.PLC/SISTEMA/PROYECTO, abre el Visor DB.
+8. **Redes:** revisa dispositivos IP, topología, ASi e IO-Link; si usas DB.PLC/SISTEMA/PROYECTO, abre el **Explorador OPC UA**.
 9. **Motion:** cilindros, motores, servos/variadores, robots y handshake PLC↔robot.
 10. **Diagnóstico:** “¿Por qué no arranca?”, Watchtable, Trace y auto-cableado DO→DI.
 11. **Elementos:** marca TEST I/O, PROG. y HMI en **Informe PEM → Elementos & zonas**.
@@ -585,7 +585,7 @@ Los **controles de simulación** están situados debajo del lienzo 3D, ocupando 
 
 **No conecta con el PLC.** Revisa IP, puerto, driver, firewall y que el PLC permita conexiones. Usa **Probar TCP / Driver** y la consola del backend.
 
-**El Visor DB PLC no muestra valores.** El PLC debe tener servidor OPC UA accesible en 4840. La app intenta usar el driver OPC UA si es el principal; si el driver es S7, abre una conexión OPC UA independiente con la misma IP. Si el PLC no expone OPC UA, verás `SIN DATOS` / error.
+**El Explorador OPC UA no muestra valores.** El PLC debe tener servidor OPC UA accesible en 4840. La app intenta usar el driver OPC UA si es el principal; si el driver es S7, abre una conexión OPC UA independiente con la misma IP. Si el PLC no expone OPC UA, verás `SIN DATOS` / error.
 
 **Una señal aparece sin descripción.** Vuelve a importar el RESUMEN o corrige la descripción en el proyecto; la búsqueda y las tarjetas usan ese texto.
 

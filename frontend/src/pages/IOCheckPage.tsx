@@ -402,6 +402,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
     [signals],
   );
   const sortedDiForPicker = useMemo(() => sortSignals(diSignals, sortBy, sortDir), [diSignals, sortBy, sortDir]);
+  const signalByTag = useMemo(() => new Map(signals.map((s) => [s.tag, s])), [signals]);
 
   const statusCounts = useMemo(() => {
     const base = (subTab === 'DI' ? diSignals : subTab === 'DO' ? doSignals : analogSignals).filter((s) => {
@@ -459,6 +460,17 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
     const id = window.setInterval(() => loadNcChatter(activeProjectId), 1500);
     return () => window.clearInterval(id);
   }, [activeProjectId, subTab]);
+
+  const confirmChatteringAlert = async (alertId: number) => {
+    if (!activeProjectId) return;
+    try {
+      await api.confirmChatteringAlert(activeProjectId, alertId);
+      await loadNcChatter(activeProjectId);
+      showToast('Rebote confirmado y eliminado', 'ok');
+    } catch (e) {
+      showToast(`Error confirmando rebote: ${(e as Error).message}`, 'error');
+    }
+  };
 
   if (!activeProjectId) {
     return (
@@ -1535,6 +1547,7 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
             const renderRow = (sig: Signal) => {
               const live = readings[sig.id]?.bool_value ?? false;
               const isExpected = expectedDiId === sig.id;
+              const crossedAddress = sig.crossed_with_tag ? signalByTag.get(sig.crossed_with_tag)?.address : null;
               return (
                 <div
                   key={sig.id}
@@ -1597,7 +1610,10 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                           <BusBadge busType={sig.bus_type} node={sig.bus_node_address} />
                         </span>
                         {sig.crossed_with_tag && (
-                          <span className="text-[11px] font-bold text-amber-300">↔ {sig.crossed_with_tag}</span>
+                          <span className="text-[11px] font-bold text-amber-300">
+                            ↔ {sig.crossed_with_tag}
+                            {crossedAddress ? ` (${crossedAddress})` : ''}
+                          </span>
                         )}
                         <span className="sm:hidden">
                           <StatusBadge status={sig.check_status} />
@@ -2365,39 +2381,62 @@ export function IOCheckPage({ sendWs }: { sendWs: (payload: Record<string, unkno
                 {chatterReport && (
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                      chatterReport.items.length > 0
+                      chatterReport.active_count > 0
                         ? 'bg-rose-600 text-white'
-                        : 'bg-emerald-500/20 text-emerald-300'
+                        : chatterReport.alerts.length > 0
+                          ? 'bg-amber-500 text-slate-950'
+                          : 'bg-emerald-500/20 text-emerald-300'
                     }`}
                   >
-                    {chatterReport.items.length} alertas
+                    {chatterReport.active_count} activos · {chatterReport.alerts.length} registrados
                   </span>
                 )}
               </div>
               {!chatterReport ? (
                 <div className="text-xs text-slate-500 py-4 text-center">Monitorizando flancos...</div>
-              ) : chatterReport.items.length === 0 ? (
+              ) : chatterReport.alerts.length === 0 ? (
                 <div className="py-8 text-center text-xs text-emerald-300 font-semibold flex flex-col items-center gap-2">
                   <CheckCircle2 className="h-7 w-7" />
                   Sin rebotes anómalos detectados en los últimos {chatterReport.window_sec} s.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-800">
-                  {chatterReport.items.map((f) => (
-                    <div key={f.signal_id} className="py-2.5 px-2 flex items-center justify-between gap-2 text-xs bg-rose-950/25 rounded-lg my-0.5">
-                      <div>
-                        <div className="font-bold text-white flex items-center gap-2">
-                          <AlertTriangle className="h-3.5 w-3.5 text-rose-400" />
+                <div className="space-y-1.5">
+                  {chatterReport.alerts.map((f) => (
+                    <div
+                      key={f.id}
+                      className={`py-2.5 px-3 flex flex-wrap items-center justify-between gap-2 text-xs rounded-lg border ${
+                        f.active
+                          ? 'border-rose-500/40 bg-rose-500/10'
+                          : 'border-amber-500/30 bg-amber-500/5'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-white flex flex-wrap items-center gap-2">
+                          <AlertTriangle className={`h-3.5 w-3.5 ${f.active ? 'text-rose-400' : 'text-amber-400'}`} />
                           <span>{f.tag}</span>
                           <span className="font-mono-ind text-sky-300">{f.address}</span>
                         </div>
                         <div className="text-[11px] text-slate-400">
-                          {f.toggles} conmutaciones en {chatterReport.window_sec} s ({f.hz.toFixed(1)} Hz)
+                          {f.toggles} conmutaciones · ~{f.hz.toFixed(1)} Hz · último aviso{' '}
+                          {f.last_detected_at ? new Date(f.last_detected_at).toLocaleString('es-ES') : '-'}
                         </div>
                       </div>
-                      <span className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-black text-white">
-                        {f.severity}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className={`rounded px-2 py-0.5 text-[10px] font-black ${
+                          f.active ? 'bg-rose-600 text-white' : 'bg-amber-500 text-slate-950'
+                        }`}>
+                          {f.active ? 'SIGUE PASANDO' : 'HA PASADO'}
+                        </span>
+                        {!f.active && (
+                          <button
+                            type="button"
+                            onClick={() => confirmChatteringAlert(f.id)}
+                            className="min-h-[30px] rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 text-[10px] font-extrabold text-emerald-300 hover:bg-emerald-500/20"
+                          >
+                            Confirmar y eliminar
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>

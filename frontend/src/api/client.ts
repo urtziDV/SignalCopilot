@@ -448,6 +448,10 @@ export const api = {
     request<NCRestReport>(`/api/projects/${projectId}/diagnostics/nc-rest`),
   getChattering: (projectId: number) =>
     request<ChatteringReport>(`/api/projects/${projectId}/diagnostics/chattering`),
+  confirmChatteringAlert: (projectId: number, alertId: number) =>
+    request<void>(`/api/projects/${projectId}/diagnostics/chattering/alerts/${alertId}`, {
+      method: 'DELETE',
+    }),
   getFieldbusDiag: (projectId: number) =>
     request<FieldbusDiagnostics>(`/api/projects/${projectId}/diagnostics/fieldbus`),
   getHardwareConfig: (projectId: number) =>

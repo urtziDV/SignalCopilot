@@ -167,7 +167,9 @@ export function ReportsPage() {
                           <StatusBadge status={item.check_status} />
                         </td>
                         <td className="px-3 py-2.5 text-slate-300">
-                          {item.crossed_with_tag ? `Cruce con ${item.crossed_with_tag}. ` : ''}
+                          {item.crossed_with_tag
+                            ? `Cruce con ${item.crossed_with_tag}${item.crossed_with_address ? ` (${item.crossed_with_address})` : ''}. `
+                            : ''}
                           {item.notes || '-'}
                         </td>
                         <td className="px-3 py-2.5">

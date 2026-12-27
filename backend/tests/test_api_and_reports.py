@@ -60,6 +60,9 @@ def test_api_demo_check_photo_reports_and_ws():
         summary = r_sum.json()
         assert summary["crossed_count"] >= 1
         assert len(summary["punch_list"]) >= 1
+        crossed_entry = next(item for item in summary["punch_list"] if item["signal_id"] == sig_id)
+        assert crossed_entry["crossed_with_tag"] == dis[1]["tag"]
+        assert crossed_entry["crossed_with_address"] == dis[1]["address"]
 
         # Excel report valid
         r_xlsx = client.get(f"/api/projects/{pid}/reports/excel")
@@ -67,6 +70,8 @@ def test_api_demo_check_photo_reports_and_ws():
         wb = load_workbook(io.BytesIO(r_xlsx.content))
         assert "Resumen PEM" in wb.sheetnames
         assert "Listado IO" in wb.sheetnames
+        io_text = " ".join(str(c.value or "") for row in wb["Listado IO"].iter_rows() for c in row)
+        assert f"{dis[1]['tag']} ({dis[1]['address']})" in io_text
         assert "Analógicas" in wb.sheetnames
         assert "Incidencias" in wb.sheetnames
         wb.close()

@@ -565,7 +565,7 @@ namespace SignalCopilotSetup
             using (Font f = new Font("Segoe UI", 9f, FontStyle.Bold))
             using (SolidBrush b = new SolidBrush(Brand.Amber2))
             {
-                g.DrawString("PLC COMMISSIONING SUITE", f, b, Brand.S(32, s), Brand.S(254, s));
+                g.DrawString("COMMISSIONING SUITE", f, b, Brand.S(32, s), Brand.S(254, s));
             }
             using (Pen pen = new Pen(Color.FromArgb(48, 148, 163, 184), 1f))
             {
@@ -1618,7 +1618,7 @@ namespace SignalCopilotSetup
             shortcut.TargetPath = targetExe;
             shortcut.WorkingDirectory = workDir;
             shortcut.IconLocation = targetExe + ",0";
-            shortcut.Description = "SignalCopilot — PLC Commissioning & I/O Check";
+            shortcut.Description = "SignalCopilot — Commissioning Suite";
             shortcut.Save();
         }
 

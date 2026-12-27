@@ -337,6 +337,21 @@ class ChecklistItem(Base):
     sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
+class ChatteringAlert(Base):
+    __tablename__ = "chattering_alerts"
+    __table_args__ = (UniqueConstraint("project_id", "signal_id", name="uq_chattering_alert_signal"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    signal_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    tag: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    first_detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    last_detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    peak_toggles: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    peak_hz: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), default="WARNING", nullable=False)
+
+
 class RobotAsset(Base):
     __tablename__ = "robot_assets"
 

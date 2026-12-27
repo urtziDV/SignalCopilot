@@ -39,12 +39,20 @@ STATUS_FILLS = {
 }
 
 
+def _cross_with_address(tag: str | None, address_by_tag: dict[str, str]) -> str:
+    if not tag:
+        return ""
+    address = address_by_tag.get(tag)
+    return f"{tag} ({address})" if address else tag
+
+
 def compute_project_summary(
     project: Project,
     signals: list[Signal],
     events: list[CheckEvent],
 ) -> dict[str, Any]:
     total = len(signals)
+    address_by_tag = {s.tag: s.address for s in signals}
     ok_count = sum(1 for s in signals if s.check_status == "OK")
     nok_count = sum(1 for s in signals if s.check_status == "NOK")
     crossed_count = sum(1 for s in signals if s.check_status == "CROSSED")
@@ -82,6 +90,7 @@ def compute_project_summary(
             "wire_number": s.wire_number,
             "check_status": s.check_status,
             "crossed_with_tag": s.crossed_with_tag,
+            "crossed_with_address": address_by_tag.get(s.crossed_with_tag) if s.crossed_with_tag else None,
             "notes": s.notes,
             "photo_path": s.photo_path,
             "checked_at": s.checked_at.isoformat() if s.checked_at else None,
@@ -282,6 +291,7 @@ def generate_fat_excel(
     interventions: list | None = None,
 ) -> bytes:
     summary = compute_project_summary(project, signals, events)
+    address_by_tag = {s.tag: s.address for s in signals}
     wb = Workbook()
 
     # Sheet 1: Resumen PEM
@@ -361,7 +371,7 @@ def generate_fat_excel(
                 s.channel,
                 s.wire_number,
                 STATUS_LABELS.get(s.check_status, s.check_status),
-                s.crossed_with_tag or "",
+                _cross_with_address(s.crossed_with_tag, address_by_tag),
                 s.notes,
                 s.checked_at.strftime("%Y-%m-%d %H:%M") if s.checked_at else "",
             ]
@@ -426,7 +436,10 @@ def generate_fat_excel(
                 item["channel"],
                 item["wire_number"],
                 STATUS_LABELS.get(item["check_status"], item["check_status"]),
-                item["crossed_with_tag"] or "",
+                item["crossed_with_tag"]
+                    + (f" ({item['crossed_with_address']})" if item.get("crossed_with_address") else "")
+                if item["crossed_with_tag"]
+                else "",
                 item["notes"],
             ]
         )
@@ -581,6 +594,7 @@ def generate_as_built_excel(
     topology: dict[str, Any] | None = None,
 ) -> bytes:
     """Export a clean As-Built / Field Modifications workbook for EPLAN / SEE Electrical."""
+    address_by_tag = {s.tag: s.address for s in signals}
     wb = Workbook()
 
     crossed_or_nok = [s for s in signals if s.check_status in ("CROSSED", "NOK") or s.crossed_with_tag or (s.notes or "").strip()]
@@ -637,7 +651,7 @@ def generate_as_built_excel(
                 s.channel,
                 s.wire_number,
                 STATUS_LABELS.get(s.check_status, s.check_status),
-                s.crossed_with_tag or "",
+                _cross_with_address(s.crossed_with_tag, address_by_tag),
                 s.notes,
                 s.checked_by or "",
             ]
@@ -740,6 +754,7 @@ def generate_fat_pdf(
     interventions: list | None = None,
 ) -> bytes:
     summary = compute_project_summary(project, signals, events)
+    address_by_tag = {s.tag: s.address for s in signals}
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
         buf,
@@ -842,7 +857,7 @@ def generate_fat_pdf(
     for idx, s in enumerate(signals, start=1):
         note_text = s.notes
         if s.crossed_with_tag:
-            note_text = f"Cruce con {s.crossed_with_tag}. {note_text}".strip()
+            note_text = f"Cruce con {_cross_with_address(s.crossed_with_tag, address_by_tag)}. {note_text}".strip()
         loc = "/".join(p for p in (s.cabinet, s.module, s.channel) if p)
         bus_label = (
             f"ASi {s.bus_node_address}".strip()
@@ -933,7 +948,7 @@ def generate_fat_pdf(
             thumb = _load_thumbnail(s.photo_path, uploads_dir)
             detail = s.notes
             if s.crossed_with_tag:
-                detail = f"Cruce detectado con: {s.crossed_with_tag}. {detail}".strip()
+                detail = f"Cruce detectado con: {_cross_with_address(s.crossed_with_tag, address_by_tag)}. {detail}".strip()
             loc = f"{s.cabinet}/{s.module}/{s.channel} (Hilo {s.wire_number or '-'})"
             pl_rows.append(
                 [

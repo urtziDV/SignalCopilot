@@ -10,6 +10,7 @@ from fastapi import WebSocket
 
 from app.config import settings
 from app.drivers.base import PLCDriver, SignalReading
+from app.services.chattering_alerts import record_chattering_detection
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,7 @@ class PollingEngine:
         self._last_di: dict[int, bool] = {}
         self._di_toggle_times: dict[int, deque[float]] = {}
         self._last_readings: dict[int, SignalReading] = {}
+        self._last_chatter_alert_check = 0.0
         # Optional OpcUaPlcStateMonitor providing PLC.IN[n].ON / PLC.OUT[n] per signal.
         self.shadow: Any = None
 
@@ -143,6 +145,25 @@ class PollingEngine:
         valid_ids = set(readings.keys())
         self._last_di = {k: v for k, v in self._last_di.items() if k in valid_ids}
         self._last_readings = readings
+
+        # Keep rebotes registered even after the detection window passes. This runs
+        # in the background so an alert is not lost when nobody has the diagnostics
+        # view open. At most one persistence pass per second.
+        if now_mono - self._last_chatter_alert_check >= 1.0:
+            self._last_chatter_alert_check = now_mono
+            for item in self.get_chattering_report(window_sec=5.0, min_toggles=4):
+                try:
+                    await record_chattering_detection(
+                        self.project_id,
+                        int(item["signal_id"]),
+                        str(item["tag"]),
+                        int(item["toggles"]),
+                        float(item["hz"]),
+                        str(item["severity"]),
+                    )
+                except Exception:
+                    logger.exception("No se pudo registrar el aviso de rebote del proyecto %s", self.project_id)
+
         return readings, edges
 
     async def _loop(self) -> None:

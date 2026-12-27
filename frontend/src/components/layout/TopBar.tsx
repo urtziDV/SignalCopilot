@@ -229,7 +229,7 @@ export function TopBar({ sendWs }: { sendWs: (payload: Record<string, unknown>) 
               </span>
             </div>
             <div className="text-[10px] font-semibold uppercase tracking-widest text-amber-400">
-              PLC COMMISSIONING SUITE
+              COMMISSIONING SUITE
             </div>
           </div>
         </div>
