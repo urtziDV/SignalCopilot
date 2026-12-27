@@ -11,6 +11,13 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.45] - 2026-12-27
+
+### Cambiado
+
+- Subtítulo de marca en la cabecera: **PLC COMMISSIONING SUITE**, alineado con el texto del instalador.
+- Eliminada la referencia a marcas Siemens / Omron / Rockwell de la cabecera.
+
 ## [0.8.44] - 2026-12-27
 
 ### Añadido
@@ -397,7 +404,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.44...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.45...HEAD
+[0.8.45]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.45
 [0.8.44]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.44
 [0.8.43]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.43
 [0.8.42]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.42
