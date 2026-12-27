@@ -6,10 +6,10 @@
 
 ### La «navaja suiza» local para puesta en marcha industrial: PLCs, I/O Check, diagnóstico online, servos/variadores e informe de pruebas de inicio PEM
 
-[![Versión](https://img.shields.io/badge/versión-v0.8.54-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot/releases)
+[![Versión](https://img.shields.io/badge/versión-v0.8.55-0ea5e9?style=for-the-badge)](https://github.com/urtziDV/SignalCopilot/releases)
 [![Plataforma](https://img.shields.io/badge/Windows-Setup.exe_%2B_Wi--Fi_LAN-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#-arranque-rápido-en-windows)
 [![Tests](https://img.shields.io/badge/pytest-105_passed-10b981?style=for-the-badge&logo=pytest&logoColor=white)](#-tests-y-validación)
-[![Licencia](https://img.shields.io/badge/Licencia-AGPL--3.0-0ea5e9?style=for-the-badge&logo=gnu&logoColor=white)](LICENSE)
+[![Licencia](https://img.shields.io/badge/Licencia-PolyForm_Noncommercial_1.0.0-0ea5e9?style=for-the-badge)](LICENSE)
 [![Manual](https://img.shields.io/badge/Docs-Manual_en_Español-f59e0b?style=for-the-badge&logo=readthedocs&logoColor=white)](docs/MANUAL_USUARIO.md)
 [![Changelog](https://img.shields.io/badge/Changelog-Keep_a_Changelog-0ea5e9?style=for-the-badge&logo=gitbook&logoColor=white)](CHANGELOG.md)
 
@@ -210,7 +210,8 @@ SignalCopilot/
 ├── docs/
 │   ├── MANUAL_USUARIO.md   # Manual completo en español
 │   └── screenshots/        # 12 capturas reales de la interfaz
-└── LICENSE                 # GNU Affero General Public License v3.0 (AGPL-3.0)
+├── LICENSE                 # PolyForm Noncommercial License 1.0.0
+└── ATTRIBUTION.md          # Required Notice y referencia obligatoria al repositorio
 ```
 
 ---
@@ -298,14 +299,19 @@ npm run build
 
 **Copyright © 2026 urtziDV.**
 
-SignalCopilot se distribuye bajo la **GNU Affero General Public License v3.0 (AGPL-3.0)**. Puedes usar, estudiar, modificar y redistribuir el software bajo los términos de esa licencia. Si distribuyes versiones modificadas o lo pones a disposición de usuarios a través de una red, debes ofrecer el código fuente correspondiente bajo AGPL-3.0.
+SignalCopilot se distribuye bajo la **PolyForm Noncommercial License 1.0.0**. Puedes usar, estudiar, modificar y redistribuir el software para fines no comerciales según esa licencia. Es una licencia **source-available**, no una licencia open source de la OSI.
+
+**Uso comercial:** la venta, el uso con ánimo de lucro, el SaaS de pago, la integración en productos o servicios comerciales y la prestación de servicios remunerados requieren una **licencia comercial aparte** concedida por el titular de los derechos.
+
+**Atribución obligatoria:** cualquier copia, modificación o distribución permitida debe conservar el **Required Notice** y la referencia al repositorio original: https://github.com/urtziDV/SignalCopilot. El aviso está incluido en `LICENSE` y resumido en [ATTRIBUTION.md](ATTRIBUTION.md).
 
 - Texto completo de la licencia: [LICENSE](LICENSE)
+- Atribución requerida: [ATTRIBUTION.md](ATTRIBUTION.md)
 - Avisos de componentes de terceros: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
-- Código fuente: https://github.com/urtziDV/SignalCopilot
+- Repositorio original: https://github.com/urtziDV/SignalCopilot
 - Esta distribución no incluye garantía de ningún tipo; consulta la licencia.
 
-Si necesitas una licencia comercial o una excepción compatible con un producto cerrado, contacta con el titular de los derechos.
+Las versiones hasta **v0.8.54** se publicaron bajo AGPL-3.0; los derechos ya concedidos sobre esas versiones no se revocan. La licencia PolyForm Noncommercial se aplica desde **v0.8.55**. Si necesitas una licencia comercial, contacta con el titular de los derechos.
 
 ---
 

@@ -212,12 +212,13 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
 
           <section className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-2">
             <h3 className="text-sm font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-2">
-              <BookOpen className="h-4 w-4" /> Licencia AGPL-3.0
+              <BookOpen className="h-4 w-4" /> Licencia PolyForm Noncommercial 1.0.0
             </h3>
             <p className="text-xs text-slate-200 leading-relaxed">
-              SignalCopilot es software libre bajo la <b>GNU Affero General Public License v3.0</b>. Puedes usar,
-              estudiar, modificar y redistribuir el proyecto bajo los términos de la licencia. Si distribuyes una
-              versión modificada o la pones a disposición por red, debes ofrecer el código fuente correspondiente.
+              SignalCopilot se distribuye bajo la <b>PolyForm Noncommercial License 1.0.0</b>. Se permite usar,
+              estudiar, modificar y redistribuir el proyecto para <b>fines no comerciales</b>; el uso comercial
+              requiere una licencia aparte. Al distribuir copias o versiones modificadas debes conservar la licencia
+              y el <b>Required Notice</b> con la referencia al repositorio original.
             </p>
             <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-sky-300">
               <a
@@ -226,7 +227,7 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
                 rel="noreferrer"
                 className="hover:text-sky-200"
               >
-                Código fuente
+                Repositorio original
               </a>
               <a
                 href="https://github.com/urtziDV/SignalCopilot/blob/main/LICENSE"
@@ -235,6 +236,14 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
                 className="hover:text-sky-200"
               >
                 Texto de licencia
+              </a>
+              <a
+                href="https://github.com/urtziDV/SignalCopilot/blob/main/ATTRIBUTION.md"
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-sky-200"
+              >
+                Atribución requerida
               </a>
               <a
                 href="https://github.com/urtziDV/SignalCopilot/blob/main/THIRD-PARTY-NOTICES.md"

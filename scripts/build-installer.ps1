@@ -54,7 +54,7 @@ if (Test-Path $kaizenStage) { Remove-Item -Recurse -Force $kaizenStage }
 # Clean any __pycache__ inside stage
 Get-ChildItem -Path $StageDir -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
-foreach ($f in @("backend\requirements.txt", "backend\pyproject.toml", "SignalCopilot.exe", "README.md", "CHANGELOG.md", "LICENSE", "THIRD-PARTY-NOTICES.md")) {
+foreach ($f in @("backend\requirements.txt", "backend\pyproject.toml", "SignalCopilot.exe", "README.md", "CHANGELOG.md", "LICENSE", "ATTRIBUTION.md", "THIRD-PARTY-NOTICES.md")) {
     $src = Join-Path $Root $f
     $dst = Join-Path $StageDir $f
     if (Test-Path $src) {

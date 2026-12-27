@@ -11,6 +11,15 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.55] - 2026-12-27
+
+### Licencia
+
+- SignalCopilot pasa a distribuirse bajo **PolyForm Noncommercial License 1.0.0** desde esta versión. El uso comercial, la venta, el SaaS de pago y la integración en productos o servicios comerciales requieren una licencia comercial aparte.
+- Añadido el **Required Notice** con la referencia obligatoria al repositorio original en `LICENSE`, y el resumen de atribución en `ATTRIBUTION.md`.
+- Actualizados README, manual, ayuda integrada, avisos de terceros e instalador con la nueva licencia y la atribución obligatoria.
+- Las versiones hasta **v0.8.54** se publicaron bajo AGPL-3.0 y sus derechos ya concedidos no se revocan.
+
 ## [0.8.54] - 2026-12-27
 
 ### Cambiado
@@ -479,7 +488,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.54...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.55...HEAD
+[0.8.55]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.55
 [0.8.54]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.54
 [0.8.53]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.53
 [0.8.52]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.52
