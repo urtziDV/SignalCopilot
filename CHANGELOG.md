@@ -11,6 +11,17 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.38] - 2026-12-27
+
+### Añadido
+
+- Auditoría de esquemas **PDF de SEE Electrical** en **Auditoría Offline**.
+- Detecta polaridad neumática incorrecta en válvulas: avance (`AVANCE`, `AVANZAR`, `ADELANTE`) debe ser `(+)` y retroceso (`RETROCESO`, `RETROCEDER`, `ATRÁS`) `(-)`, incluyendo ambos signos iguales o invertidos.
+- Detecta falta de polaridad en etiquetas de dirección, falta de identificación de hilo en salidas de válvula de doble efecto e hilo repetido entre bloques de válvula de la misma hoja.
+- Resumen de páginas del PDF, bookmarks, páginas con válvulas y válvulas analizadas.
+- La auditoría PDF se guarda en el historial de auditorías del proyecto.
+- Pruebas con los cuatro esquemas SEE Electrical reales: PS1-2218 JUNO, PS1-2214 KARTOGROUP, PS1-2211 RADIADORES ORDOÑEZ y PS2188 ULMA.
+
 ## [0.8.37] - 2026-12-26
 
 ### Añadido
@@ -318,7 +329,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.37...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.38...HEAD
+[0.8.38]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.38
 [0.8.37]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.37
 [0.8.36]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.36
 [0.8.35]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.35

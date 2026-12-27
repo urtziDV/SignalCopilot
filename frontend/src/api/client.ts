@@ -553,6 +553,11 @@ export const api = {
     fd.append('file', file);
     return request<AuditReport>(`/api/projects/${projectId}/audit/eplan`, { method: 'POST', body: fd });
   },
+  runSeePdfAudit: (projectId: number, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request<AuditReport>(`/api/projects/${projectId}/audit/see-pdf`, { method: 'POST', body: fd });
+  },
   listAuditHistory: (projectId: number) =>
     request<AuditReport[]>(`/api/projects/${projectId}/audit/history`),
 

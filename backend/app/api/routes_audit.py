@@ -5,11 +5,13 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
 from app.db.database import get_db
 from app.db.models import AuditRun, Project, Signal
 from app.services.offline_auditor import audit_plc_xml, compare_with_eplan
+from app.services.see_pdf_auditor import audit_see_electrical_pdf
 
 router = APIRouter(prefix="/api", tags=["audit"])
 
@@ -87,6 +89,39 @@ async def run_eplan_compare(
         report = compare_with_eplan(file.filename or "eplan.xlsx", content, signals)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"No se pudo comparar con Eplan: {exc}")
+
+    run = AuditRun(
+        project_id=project_id,
+        source_type=report["source_type"],
+        filename=report["filename"],
+        summary_json=json.dumps(report["summary"]),
+        findings_json=json.dumps(report["findings"]),
+    )
+    db.add(run)
+    await db.commit()
+    await db.refresh(run)
+    return {"id": run.id, "created_at": run.created_at.isoformat(), **report}
+
+
+@router.post("/projects/{project_id}/audit/see-pdf")
+async def run_see_pdf_audit(
+    project_id: int,
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    filename = file.filename or "esquema.pdf"
+    if not filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="El archivo debe ser un PDF de SEE Electrical.")
+    content = await file.read()
+    if len(content) > 250 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="El PDF supera el límite de 250 MB.")
+    try:
+        report = await run_in_threadpool(audit_see_electrical_pdf, filename, content)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"No se pudo analizar el PDF SEE Electrical: {exc}")
 
     run = AuditRun(
         project_id=project_id,

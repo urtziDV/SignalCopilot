@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   FileCode2,
   FileSpreadsheet,
+  FileText,
   History,
   Info,
   ShieldAlert,
@@ -16,7 +17,7 @@ export function AuditPage() {
   const { activeProjectId } = useProjectStore();
   const { showToast } = useUiStore();
 
-  const [mode, setMode] = useState<'xml' | 'eplan'>('xml');
+  const [mode, setMode] = useState<'xml' | 'eplan' | 'see_pdf'>('xml');
   const [samples, setSamples] = useState<SampleFileInfo[]>([]);
   const [report, setReport] = useState<AuditReport | null>(null);
   const [history, setHistory] = useState<AuditReport[]>([]);
@@ -42,13 +43,15 @@ export function AuditPage() {
     );
   }
 
-  const runFile = async (file: File, targetMode: 'xml' | 'eplan') => {
+  const runFile = async (file: File, targetMode: 'xml' | 'eplan' | 'see_pdf') => {
     setBusy(true);
     try {
       const res =
         targetMode === 'xml'
           ? await api.runXmlAudit(activeProjectId, file)
-          : await api.runEplanAudit(activeProjectId, file);
+          : targetMode === 'eplan'
+            ? await api.runEplanAudit(activeProjectId, file)
+            : await api.runSeePdfAudit(activeProjectId, file);
       setReport(res);
       setMode(targetMode);
       await loadMeta();
@@ -79,7 +82,7 @@ export function AuditPage() {
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-white">Auditoría Estática Offline</h1>
         <p className="text-sm text-slate-400">
-          Revisión previa a planta: dobles bobinas, E/S huérfanas y tags no declarados en XML / <b>.L5X</b> (TIA Portal / Sysmac / Studio 5000), más cruce contra listados eléctricos (<b>Eplan</b> y <b>SEE Electrical</b>).
+          Revisión previa a planta: dobles bobinas, E/S huérfanas y tags no declarados en XML / <b>.L5X</b> (TIA Portal / Sysmac / Studio 5000), cruce contra listados eléctricos (<b>Eplan</b> y <b>SEE Electrical</b>) y auditoría del <b>PDF SEE Electrical</b>: polaridad neumática AVANCE (+)/RETROCESO (-) e identificación de hilos en válvulas.
         </p>
       </div>
 
@@ -102,19 +105,35 @@ export function AuditPage() {
             >
               <FileSpreadsheet className="h-4 w-4" /> Cruce PLC vs. Eplan / SEE Electrical
             </button>
+            <button
+              onClick={() => setMode('see_pdf')}
+              className={`flex-1 min-h-[42px] rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
+                mode === 'see_pdf' ? 'bg-emerald-500 text-slate-950' : 'text-slate-300'
+              }`}
+            >
+              <FileText className="h-4 w-4" /> PDF SEE Electrical
+            </button>
           </div>
 
           <label className="cursor-pointer rounded-xl border-2 border-dashed border-slate-700 hover:border-amber-400 bg-slate-950/60 p-6 flex flex-col items-center justify-center text-center gap-2 min-h-[140px]">
             <Upload className="h-8 w-8 text-amber-400" />
             <div className="text-sm font-bold text-slate-100">
-              {mode === 'xml' ? 'Subir XML de TIA Portal Openness / PLCopen Sysmac / .L5X Rockwell' : 'Subir listado Excel/CSV eléctrico (Eplan / SEE Electrical)'}
+              {mode === 'xml'
+                ? 'Subir XML de TIA Portal Openness / PLCopen Sysmac / .L5X Rockwell'
+                : mode === 'eplan'
+                  ? 'Subir listado Excel/CSV eléctrico (Eplan / SEE Electrical)'
+                  : 'Subir PDF de SEE Electrical (esquema con bookmarks de componentes)'}
             </div>
             <div className="text-xs text-slate-400">
-              {busy ? 'Analizando...' : 'Toca aquí para elegir archivo'}
+              {busy
+                ? 'Analizando...'
+                : mode === 'see_pdf'
+                  ? 'Detecta AVANCE (+)/RETROCESO (-) y hilos de válvula'
+                  : 'Toca aquí para elegir archivo'}
             </div>
             <input
               type="file"
-              accept={mode === 'xml' ? '.xml' : '.xlsx,.xlsm,.csv'}
+              accept={mode === 'xml' ? '.xml,.l5x' : mode === 'eplan' ? '.xlsx,.xlsm,.csv' : '.pdf'}
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
@@ -169,6 +188,18 @@ export function AuditPage() {
               <div className="text-3xl font-black font-mono-ind text-sky-300">{report.summary.info}</div>
             </div>
           </div>
+
+          {report.source_type === 'see_pdf' && (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-4 py-3 text-xs text-emerald-200">
+              PDF: <b>{String(report.summary.page_count ?? '-')}</b> páginas ·{' '}
+              <b>{String(report.summary.checked_valves ?? 0)}</b> válvulas con etiquetas analizadas ·{' '}
+              <b>{String(report.summary.valve_page_count ?? 0)}</b> páginas con bookmarks de válvula.
+              <span className="text-emerald-300/70">
+                {' '}
+                Se revisan bloques AVANCE/RETROCESO y la identificación de hilos de sus salidas.
+              </span>
+            </div>
+          )}
 
           <div className="rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-800">
