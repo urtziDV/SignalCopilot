@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.45 · **BETA**
+> **Versión de referencia:** 0.8.46 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -563,6 +563,8 @@ Los **controles de simulación** están situados debajo del lienzo 3D, ocupando 
 - **Controles de simulación:** sentido **Avance/Retroceso**, velocidad **0,5× / 1× / 2×**, botón **Paso** (avanza 100 mm y pausa), opción **Pallet corto** (600 mm), **Cola de pallets** de 1 a 3 pallets en pasadas consecutivas y botón **Fallo M2 primero** para inyectar ese fallo. El retroceso provoca el fallo de barrera sin secuencia; el pallet corto libera Muting 1 antes de tiempo.
 - **Máquina de estados:** la escena evalúa de verdad `espera → Muting 1 → Muting 2 → MUTING ACTIVO → fin`. Muestra el estado actual, el tiempo de secuencia, el estado de la salida de seguridad **OSSD ON/OFF** en emisor y receptor y, si procede, el fallo: Muting 2 primero, Muting 1 liberada antes de tiempo, barrera sin secuencia o timeout de 10 s. Un fallo detiene la simulación y exige **Reiniciar** o **Detener**.
 - **Baliza de muting:** si la barrera y las fotocélulas están correctamente posicionadas y se completa la secuencia `Muting 1 → Muting 2 → barrera`, aparece una **baliza blanca parpadeante sobre el emisor** con el rótulo `MUTING`, y el panel muestra `MUTING ACTIVO`. La baliza permanece hasta que el pallet termina de cruzar la barrera. Con el pallet vacío o con una altura incorrecta no se activa.
+- **Escena de fallos:** los botones **Pallet vacío**, **Timeout** y **Persona** muestran el efecto de cada fallo y actualizan el estado **OSSD** y la baliza. El caso de pallet vacío deja OSSD en ON porque el peligro es precisamente que el muting se active sin carga; timeout y persona deben llevar OSSD a OFF. La secuencia incorrecta 2 → 1 se sigue probando con **Fallo M2 primero**.
+- **Sí puede / No puede:** el panel resume que el muting solo es válido con carga real, secuencia 1 → 2 → barrera, dentro de 10 s, sin persona en la zona y con altura correcta. No debe activarse con pallet vacío, secuencia incorrecta, timeout, persona o altura fuera de rango.
 
 ### 16.3. Fotocélula con espejo
 
@@ -572,7 +574,28 @@ Los **controles de simulación** están situados debajo del lienzo 3D, ocupando 
 - Enfrentadas a media altura, el haz puede pasar entre los tacos y no detectar el pallet.
 - Gira la escena para ver la diagonal y el punto donde corta la tabla superior.
 
-> La ayuda es interactiva: usa los deslizadores y botones del panel derecho y arrastra la escena para verla desde otros ángulos.
+### 16.4. LOTO / consignación
+
+- El nuevo tema **LOTO / consignación** muestra una escena de mantenimiento con cuatro energías: **eléctrico**, **neumático**, **gravedad** y **acumulador**.
+- El panel de la derecha recorre **8 pasos**: identificar energías, aislar eléctrico, aislar neumático, soportar gravedad, descargar acumuladores, verificar ausencia de energía, colocar candado y tarjeta, y retirada ordenada. Se puede avanzar, retroceder o pulsar un paso concreto.
+- La escena resalta con **LOTO** las energías ya bloqueadas según el paso seleccionado.
+- Referencias: **ISO 14118**, procedimiento LOTO del centro; en EE. UU., **OSHA 1910.147**.
+
+### 16.5. Teach / velocidad reducida
+
+- El tema **Teach / velocidad reducida** representa un robot con un dispositivo de habilitación de **3 posiciones**.
+- **Soltar** y **A fondo** dejan el robot en paro; solo la **posición media** habilita el movimiento.
+- El selector de **velocidad (10 % / 100 %)** permite comprobar que en teach no se admite la velocidad de producción. La combinación correcta es posición media + 10 %.
+- El panel explica qué se permite y qué no, y recuerda comprobar la velocidad real y la distancia de seguridad con el robot en movimiento.
+- Referencias: **ISO 10218-1/-2**; **ISO/TS 15066** si la aplicación es colaborativa.
+
+### 16.6. Checklist de puesta en marcha segura
+
+- Al final de **Ayuda 3D** hay una **checklist práctica** con seis comprobaciones: funciones de safety validadas, accesos, setas de emergencia, reset, prueba con y sin carga, y registro/firma.
+- Marca cada punto para ver el progreso; **Limpiar checklist** reinicia las marcas.
+- Referencias: **ISO 12100**, **ISO 13849-2** y procedimiento interno de validación.
+
+> La ayuda es interactiva: usa los deslizadores y botones del panel derecho y arrastra la escena para verla desde otros ángulos. Los ejemplos son orientativos: la solución final debe salir del análisis de riesgos y de la normativa vigente aplicable.
 
 ---
 

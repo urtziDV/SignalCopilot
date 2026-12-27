@@ -11,6 +11,15 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.46] - 2026-12-27
+
+### Añadido
+
+- **Fotocélulas de muting:** nueva **Escena de fallos** con pallet vacío, timeout y persona en la zona. Muestra el estado OSSD y la baliza, y añade la comparativa **Sí puede / No puede**.
+- Nuevo ejemplo 3D **LOTO / consignación** con 8 pasos: eléctrico, neumático, gravedad, acumuladores, verificación de ausencia de energía, candado, tarjeta y retirada ordenada.
+- Nuevo ejemplo 3D **Teach / velocidad reducida** con habilitación de 3 posiciones y comprobación de velocidad.
+- **Checklist de puesta en marcha segura** con seis comprobaciones y referencias a ISO 12100 e ISO 13849-2.
+
 ## [0.8.45] - 2026-12-27
 
 ### Cambiado
@@ -404,7 +413,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.45...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.46...HEAD
+[0.8.46]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.46
 [0.8.45]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.45
 [0.8.44]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.44
 [0.8.43]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.43
