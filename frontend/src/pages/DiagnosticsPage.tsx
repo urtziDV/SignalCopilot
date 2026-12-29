@@ -43,6 +43,7 @@ import { WiringCheckPanel } from '../components/diagnostics/WiringCheckPanel';
 import { HandshakeMonitorPanel } from '../components/diagnostics/HandshakeMonitorPanel';
 import { RobotsPanel } from '../components/robots/RobotsPanel';
 import { MotorCheckPanel } from '../components/drives/MotorCheckPanel';
+import { HardwareModuleModal } from '../components/diagnostics/HardwareModuleModal';
 import { DrivesPage } from './DrivesPage';
 import { useLiveStore, useProjectStore, useUiStore } from '../store/stores';
 import { useShowSimulatorControls } from '../utils/simulatorAccess';
@@ -214,6 +215,8 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
   };
   const [hwConfig, setHwConfig] = useState<HardwareConfigResponse | null>(null);
   const [selectedModKey, setSelectedModKey] = useState<string | null>(null);
+  const [hwDetailKey, setHwDetailKey] = useState<string | null>(null);
+  const [hwDetailRackName, setHwDetailRackName] = useState('');
   const [hwOnlyErrors, setHwOnlyErrors] = useState(false);
   const [hwSearch, setHwSearch] = useState('');
   const [hwFaultBusy, setHwFaultBusy] = useState(false);
@@ -1095,6 +1098,13 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
                                   key={mod.module_key}
                                   type="button"
                                   onClick={() => setSelectedModKey(mod.module_key)}
+                                  onDoubleClick={(event) => {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    setHwDetailKey(mod.module_key);
+                                    setHwDetailRackName(rack.name);
+                                  }}
+                                  title="Doble clic para ver detalle, errores y pilotos DIO"
                                   className={`relative z-10 w-full min-w-0 rounded-xl border-2 text-left overflow-hidden flex flex-col justify-between transition shadow-lg ${
                                     isErr
                                       ? 'border-rose-500 bg-rose-950/50 ring-2 ring-rose-500/40'
@@ -2758,6 +2768,30 @@ export function DiagnosticsPage({ section = 'online' }: { section?: DiagSection 
       )}
 
       {tab === 'asi_analyzer' && <AsiAnalyzerPanel />}
+
+      {hwDetailKey && (() => {
+        const detailRack =
+          hwConfig?.racks.find((rack) => rack.name === hwDetailRackName && rack.modules.some((m) => m.module_key === hwDetailKey)) ??
+          hwConfig?.racks.find((rack) => rack.modules.some((m) => m.module_key === hwDetailKey));
+        const detailMod = detailRack?.modules.find((m) => m.module_key === hwDetailKey) ?? null;
+        if (!detailMod || !detailRack) return null;
+        return (
+          <HardwareModuleModal
+            module={detailMod}
+            rackName={detailRack.name}
+            checkedAt={hwConfig?.checked_at}
+            onClose={() => setHwDetailKey(null)}
+            onOpenSchematic={
+              hasSchematics
+                ? () => {
+                    setHwDetailKey(null);
+                    openSchematicViewer({ query: detailMod.label });
+                  }
+                : undefined
+            }
+          />
+        );
+      })()}
     </div>
   );
 }
