@@ -15,7 +15,8 @@ export type ProjectSubTab = 'list' | 'import' | 'verification';
 export type NetworkSubTab = 'hardware' | 'network' | 'scanner' | 'topology' | 'fieldbus' | 'asi_analyzer';
 export type MotionSubTab = 'actuators' | 'motors' | 'drives' | 'robots' | 'handshake';
 export type DiagOnlineSubTab = 'interlocks' | 'watch' | 'trace' | 'opcua' | 'nc_chatter' | 'wiring';
-export type ReportsSubTab = 'summary' | 'elements' | 'checklist';
+export type ReportsSubTab = 'readiness' | 'summary' | 'elements' | 'checklist';
+export type VerificationSubTab = 'files' | 'project';
 
 interface ProjectState {
   projects: Project[];
@@ -357,6 +358,7 @@ interface UiState {
   motionSubTab: MotionSubTab;
   diagSubTab: DiagOnlineSubTab;
   reportsSubTab: ReportsSubTab;
+  verificationSubTab: VerificationSubTab;
   technicianName: string;
   theme: AppTheme;
   language: AppLanguage;
@@ -374,6 +376,7 @@ interface UiState {
   setMotionSubTab: (sub: MotionSubTab) => void;
   setDiagSubTab: (sub: DiagOnlineSubTab) => void;
   setReportsSubTab: (sub: ReportsSubTab) => void;
+  setVerificationSubTab: (sub: VerificationSubTab) => void;
   setTechnicianName: (name: string) => void;
   setTheme: (theme: AppTheme) => void;
   toggleTheme: () => void;
@@ -396,7 +399,8 @@ export const useUiStore = create<UiState>((set) => ({
   networkSubTab: 'hardware',
   motionSubTab: 'actuators',
   diagSubTab: 'interlocks',
-  reportsSubTab: 'summary',
+  reportsSubTab: 'readiness',
+  verificationSubTab: 'files',
   technicianName: loadInitialTechnician(),
   theme: loadInitialTheme(),
   language: loadInitialLanguage(),
@@ -414,6 +418,7 @@ export const useUiStore = create<UiState>((set) => ({
   setMotionSubTab: (motionSubTab) => set({ motionSubTab }),
   setDiagSubTab: (diagSubTab) => set({ diagSubTab }),
   setReportsSubTab: (reportsSubTab) => set({ reportsSubTab }),
+  setVerificationSubTab: (verificationSubTab) => set({ verificationSubTab }),
   setTechnicianName: (technicianName) => {
     const clean = technicianName.trim().slice(0, 60);
     try {

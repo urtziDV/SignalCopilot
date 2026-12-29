@@ -1,9 +1,7 @@
-import { useState } from 'react';
 import { FileCode2, ShieldCheck } from 'lucide-react';
 import { AuditPage } from './AuditPage';
 import { ConsistencyPage } from './ConsistencyPage';
-
-type VerificationSubTab = 'files' | 'project';
+import { type VerificationSubTab, useUiStore } from '../store/stores';
 
 const SUB_TABS: Array<{
   id: VerificationSubTab;
@@ -26,7 +24,7 @@ const SUB_TABS: Array<{
 ];
 
 export function VerificationPage() {
-  const [tab, setTab] = useState<VerificationSubTab>('files');
+  const { verificationSubTab: tab, setVerificationSubTab: setTab } = useUiStore();
 
   return (
     <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-6 space-y-5">

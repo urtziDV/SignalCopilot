@@ -11,6 +11,19 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 
 - En preparación: ampliación de fuentes y familias de la biblioteca de fallos.
 
+## [0.8.60] - 2026-12-29
+
+### Añadido
+
+- **Informe PEM → Preparación PEM:** guía general de completitud que no genera el PDF. Muestra avance global y por apartados: datos del proyecto, E/S digitales, analógicas, elementos, motores/variadores, actuadores, robots, red, topología, esquemas PDF y checklist.
+- En **Motores y variadores** se comprueban datos de motor, sentido de giro, checklist de conexionado, autotune completado (`TUNED`) y térmico/freno de ejes verticales.
+- Cada apartado muestra los pendientes/incidencias, un botón para abrir directamente la sección correspondiente y si se incluye o no en el PDF (`En PDF` / `Solo guía`).
+- El **PDF** y el **Excel** de motores incluyen ahora el avance del checklist de conexionado y el estado de autotune; el PDF añade potencia, RPM y par nominal en la descripción del motor.
+
+### Cambiado
+
+- **Informe PEM** abre por defecto en la nueva pestaña **Preparación PEM**; el resumen, elementos y checklist siguen disponibles en sus pestañas.
+
 ## [0.8.59] - 2026-12-29
 
 ### Cambiado
@@ -517,7 +530,8 @@ y el proyecto utiliza [Versionado Semántico 2.0.0](https://semver.org/lang/es/)
 > Para el detalle completo de versiones anteriores a 0.8.0, consulta las
 > [releases históricas](https://github.com/urtziDV/SignalCopilot/releases).
 
-[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.59...HEAD
+[No publicado]: https://github.com/urtziDV/SignalCopilot/compare/v0.8.60...HEAD
+[0.8.60]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.60
 [0.8.59]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.59
 [0.8.58]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.58
 [0.8.57]: https://github.com/urtziDV/SignalCopilot/releases/tag/v0.8.57

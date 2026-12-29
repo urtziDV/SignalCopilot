@@ -15,12 +15,17 @@ from app.db.models import (
     ChecklistItem,
     DriveAsset,
     DriveFaultIntervention,
+    ElementAsset,
+    NetworkDevice,
     Project,
     RobotAsset,
+    SchematicDocument,
     Signal,
     TopologySnapshot,
 )
 from app.schemas.control import ProjectSummaryResponse
+from app.schemas.readiness import PemReadinessResponse
+from app.services.pem_readiness import compute_pem_readiness
 from app.services.report_generator import (
     compute_project_summary,
     generate_as_built_excel,
@@ -63,6 +68,35 @@ async def get_project_summary(
     return ProjectSummaryResponse(**summary)
 
 
+@router.get("/readiness", response_model=PemReadinessResponse)
+async def get_pem_readiness(
+    project_id: int,
+    db: AsyncSession = Depends(get_db),
+) -> PemReadinessResponse:
+    project, signals, _events = await _load_project_bundle(db, project_id)
+    checklist = await _load_checklist(db, project_id)
+    drives = await _load_drives(db, project_id)
+    actuators = await _load_actuators(db, project_id)
+    robots = await _load_robots(db, project_id)
+    devices = await _load_network_devices(db, project_id)
+    topology = await _load_topology(db, project_id)
+    schematics = await _load_schematics(db, project_id)
+    elements = await _load_elements(db, project_id)
+    data = compute_pem_readiness(
+        project=project,
+        signals=signals,
+        checklist=checklist,
+        drives=drives,
+        actuators=actuators,
+        robots=robots,
+        devices=devices,
+        topology=topology,
+        schematics=schematics,
+        elements=elements,
+    )
+    return PemReadinessResponse(**data)
+
+
 async def _load_drives(db: AsyncSession, project_id: int) -> list[DriveAsset]:
     res = await db.execute(
         select(DriveAsset)
@@ -91,6 +125,33 @@ async def _load_actuators(db: AsyncSession, project_id: int) -> list[Actuator]:
 async def _load_robots(db: AsyncSession, project_id: int) -> list[RobotAsset]:
     res = await db.execute(
         select(RobotAsset).where(RobotAsset.project_id == project_id).order_by(RobotAsset.tag)
+    )
+    return list(res.scalars().all())
+
+
+async def _load_network_devices(db: AsyncSession, project_id: int) -> list[NetworkDevice]:
+    res = await db.execute(
+        select(NetworkDevice)
+        .where(NetworkDevice.project_id == project_id)
+        .order_by(NetworkDevice.category, NetworkDevice.ip_address, NetworkDevice.id)
+    )
+    return list(res.scalars().all())
+
+
+async def _load_schematics(db: AsyncSession, project_id: int) -> list[SchematicDocument]:
+    res = await db.execute(
+        select(SchematicDocument)
+        .where(SchematicDocument.project_id == project_id)
+        .order_by(SchematicDocument.created_at, SchematicDocument.id)
+    )
+    return list(res.scalars().all())
+
+
+async def _load_elements(db: AsyncSession, project_id: int) -> list[ElementAsset]:
+    res = await db.execute(
+        select(ElementAsset)
+        .where(ElementAsset.project_id == project_id)
+        .order_by(ElementAsset.zone, ElementAsset.element_type, ElementAsset.element_group, ElementAsset.number)
     )
     return list(res.scalars().all())
 

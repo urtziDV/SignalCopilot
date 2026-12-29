@@ -27,6 +27,7 @@ import type {
   EthercatScanResponse,
   FieldbusDiagnostics,
   HardwareConfigResponse,
+  PemReadinessResponse,
   ImportPreview,
   AsiAnalyzerResponse,
   InterlockEvalResult,
@@ -363,6 +364,7 @@ export const api = {
 
   // Reports
   getSummary: (projectId: number) => request<ProjectSummary>(`/api/projects/${projectId}/summary`),
+  getPemReadiness: (projectId: number) => request<PemReadinessResponse>(`/api/projects/${projectId}/readiness`),
   excelReportUrl: (projectId: number) => `/api/projects/${projectId}/reports/excel`,
   pdfReportUrl: (projectId: number) => `/api/projects/${projectId}/reports/pdf`,
   asBuiltExcelUrl: (projectId: number) => `/api/projects/${projectId}/reports/as-built-excel`,

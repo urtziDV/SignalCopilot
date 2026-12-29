@@ -22,6 +22,7 @@ from reportlab.platypus import (
 )
 
 from app.db.models import CheckEvent, Project, Signal
+from app.services.drives import get_drive_playbook
 
 
 STATUS_LABELS = {
@@ -44,6 +45,33 @@ def _cross_with_address(tag: str | None, address_by_tag: dict[str, str]) -> str:
         return ""
     address = address_by_tag.get(tag)
     return f"{tag} ({address})" if address else tag
+
+
+def _drive_wiring_progress(drive: Any) -> tuple[int, int]:
+    playbook = get_drive_playbook(
+        getattr(drive, "drive_category", "vfd") or "vfd",
+        getattr(drive, "vendor", "siemens") or "siemens",
+        getattr(drive, "model", "") or "",
+    )
+    steps = playbook.get("wiring_steps") or []
+    try:
+        checklist = json.loads(getattr(drive, "checklist_json", "{}") or "{}")
+    except (TypeError, ValueError):
+        checklist = {}
+    if not isinstance(checklist, dict):
+        checklist = {}
+    done = sum(1 for step in steps if checklist.get(str(step.get("id") or "")))
+    return done, len(steps)
+
+
+def _drive_commissioning_label(drive: Any) -> str:
+    status = getattr(drive, "commissioning_status", "PENDING") or "PENDING"
+    return {
+        "TUNED": "TUNED",
+        "WIRING_OK": "WIRING_OK",
+        "FAULT": "FALLO",
+        "PENDING": "PENDIENTE",
+    }.get(status, status)
 
 
 def compute_project_summary(
@@ -497,6 +525,8 @@ def generate_fat_excel(
             "I medida (A)",
             "Freno OK",
             "Térmico OK",
+            "Conexionado",
+            "Autotune",
             "Notas motor",
         ]
         ws_mot.append(mot_headers)
@@ -507,6 +537,7 @@ def generate_fat_excel(
             rot_lbl = "OK" if rot == "OK" else "INVERTIDO" if rot == "INVERTED" else "PENDIENTE"
             brake = getattr(d, "brake_ok", None)
             thermal = getattr(d, "thermal_ok", None)
+            wiring_done, wiring_total = _drive_wiring_progress(d)
             ws_mot.append(
                 [
                     d.tag,
@@ -519,6 +550,8 @@ def generate_fat_excel(
                     getattr(d, "measured_current_a", None) if getattr(d, "measured_current_a", None) is not None else "",
                     "SÍ" if brake is True else "NO" if brake is False else "-",
                     "SÍ" if thermal is True else "NO" if thermal is False else "-",
+                    f"{wiring_done}/{wiring_total}" if wiring_total else "-",
+                    _drive_commissioning_label(d),
                     getattr(d, "motor_notes", "") or "",
                 ]
             )
@@ -1025,7 +1058,19 @@ def generate_fat_pdf(
     # Motores y Cintas
     if drives:
         story.append(Paragraph(f"5. Verificación de motores y cintas ({len(drives)})", section_style))
-        m_rows = [["Tag", "Descripción", "Tipo", "Giro", "In / I med (A)", "Freno", "Térmico"]]
+        m_rows = [
+            [
+                "Tag",
+                "Descripción",
+                "Tipo",
+                "Giro",
+                "In / I med (A)",
+                "Freno",
+                "Térmico",
+                "Conex.",
+                "Autotune",
+            ]
+        ]
         for d in drives:
             rot = getattr(d, "rotation_status", "PENDING") or "PENDING"
             rot_lbl = "OK" if rot == "OK" else "INVERTIDO" if rot == "INVERTED" else "PEND."
@@ -1033,20 +1078,33 @@ def generate_fat_pdf(
             mc = getattr(d, "measured_current_a", None)
             brake = getattr(d, "brake_ok", None)
             thermal = getattr(d, "thermal_ok", None)
+            wiring_done, wiring_total = _drive_wiring_progress(d)
+            motor_data = []
+            if getattr(d, "motor_power_kw", None):
+                motor_data.append(f"{d.motor_power_kw:g} kW")
+            if getattr(d, "rated_rpm", None):
+                motor_data.append(f"{d.rated_rpm:g} rpm")
+            if getattr(d, "rated_torque_nm", None):
+                motor_data.append(f"{d.rated_torque_nm:g} Nm")
+            description = d.name or "-"
+            if motor_data:
+                description = f"{description}<br/><font size='6' color='#475569'>{' · '.join(motor_data)}</font>"
             m_rows.append(
                 [
                     d.tag,
-                    Paragraph(d.name or "-", cell_style),
+                    Paragraph(description, cell_style),
                     "SERVO" if d.drive_category == "servo" else "VFD",
                     rot_lbl,
                     f"{rc if rc is not None else '-'} / {mc if mc is not None else '-'}",
                     "SÍ" if brake is True else "NO" if brake is False else "-",
                     "SÍ" if thermal is True else "NO" if thermal is False else "-",
+                    f"{wiring_done}/{wiring_total}" if wiring_total else "-",
+                    _drive_commissioning_label(d),
                 ]
             )
         m_table = Table(
             m_rows,
-            colWidths=[28 * mm, 100 * mm, 20 * mm, 28 * mm, 42 * mm, 24 * mm, 29 * mm],
+            colWidths=[24 * mm, 78 * mm, 17 * mm, 24 * mm, 39 * mm, 18 * mm, 22 * mm, 24 * mm, 23 * mm],
             repeatRows=1,
         )
         m_table.setStyle(

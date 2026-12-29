@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.59 · **BETA**
+> **Versión de referencia:** 0.8.60 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -401,19 +401,27 @@ Cada aviso con página tiene botón **Ver hoja p.X** para abrirla en el visor. L
 <a id="s11"></a>
 ## 11. Informe PEM, checklist y exportaciones
 
-La pestaña **Informe PEM** tiene tres vistas:
+La pestaña **Informe PEM** tiene cuatro vistas:
 
-### 11.1. Resumen & incidencias
+### 11.1. Preparación PEM
+
+La primera vista es la guía de preparación. **No genera el PDF**: revisa el proyecto y muestra el avance global y por apartados: datos del proyecto, E/S digitales, señales analógicas, elementos y sus pruebas, motores y variadores, actuadores, robots, red, topología, esquemas PDF y checklist de seguridad.
+
+En **Motores y variadores** se comprueban los datos de motor (corriente nominal), el sentido de giro, el checklist de conexionado, el autotune completado (`TUNED`) y el térmico/freno de ejes verticales. Los pendientes indican qué equipo falta y cada tarjeta tiene un botón para abrir el apartado correspondiente. El estado se recalcula al pulsar **Actualizar**.
+
+La etiqueta **En PDF** indica que el apartado se incluye en el informe PDF; **Solo guía** indica que se revisa aquí pero no se añade al PDF actual.
+
+### 11.2. Resumen & incidencias
 
 - KPIs: total, OK, NOK, cruces, pendientes y progreso.
 - **Incidencias**: señales NOK/cruce con ubicación, hilo, cruce detectado y miniaturas de fotos.
 - **Linealidad analógica:** resumen de los puntos 0/50/100.
 
-### 11.2. Elementos & zonas
+### 11.3. Elementos & zonas
 
 Es el inventario de la sección 9, con avance por zona. Se usa para preparar el estado real de la PEM antes de cerrar el informe.
 
-### 11.3. Checklist Pre-Arranque
+### 11.4. Checklist Pre-Arranque
 
 Checklist por secciones (seguridad, **puesta en marcha segura**, eléctrico/neumática, motores, comunicaciones) con estados `PENDIENTE`, `OK`, `NOK`, `NA`, notas, responsable y fecha. Puedes añadir, editar y borrar puntos. El Demo ya trae una checklist con estados variados.
 
@@ -421,10 +429,10 @@ La sección **Puesta en marcha segura** incluye las comprobaciones de validació
 
 Referencias orientativas: **ISO 12100** (análisis de riesgos), **ISO 13849-2** (validación), **ISO 13850** (paro de emergencia), **ISO 14118** (prevención de rearranque), **ISO 14119** (enclavamientos), **ISO 10218-1/-2** (robots), **IEC 62046** (muting) e **ISO 4414** (neumática). La aplicación concreta debe salir del análisis de riesgos.
 
-### 11.4. Exportar
+### 11.5. Exportar
 
-- **Exportar Excel (`.xlsx`):** libro con resumen, listado de E/S, analógicas, incidencias, checklist, motores, robots y topología/equipos según el contenido del proyecto.
-- **Informe PEM (`.pdf`):** documento apaisado para imprimir/firmar, con resumen, incidencias, robots, topología y evidencias fotográficas.
+- **Exportar Excel (`.xlsx`):** libro con resumen, listado de E/S, analógicas, incidencias, checklist, motores, robots y topología/equipos según el contenido del proyecto. La hoja **Motores y Cintas** incluye el avance del checklist de conexionado y el estado de autotune.
+- **Informe PEM (`.pdf`):** documento apaisado para imprimir/firmar, con resumen, incidencias, robots, topología y evidencias fotográficas. La sección de motores incluye potencia/RPM, giro, corrientes, freno, térmico, avance del checklist de conexionado y estado de autotune.
 - **Hoja As-Built (`.xlsx`):** orientada a cambios de campo, cruces, motores invertidos y notas para EPLAN/SEE Electrical.
 
 Los nombres de archivo son `PEM_<proyecto>.xlsx` y `PEM_<proyecto>.pdf`.

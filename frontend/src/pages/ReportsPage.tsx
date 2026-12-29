@@ -5,21 +5,28 @@ import { useI18n } from '../i18n';
 import { IOTypeBadge, StatusBadge } from '../components/common/StatusBadge';
 import { ChecklistPanel } from '../components/reports/ChecklistPanel';
 import { ElementsPanel } from '../components/reports/ElementsPanel';
-import { type ReportsSubTab, useProjectStore } from '../store/stores';
-import type { ProjectSummary } from '../types';
+import { PemReadinessPanel } from '../components/reports/PemReadinessPanel';
+import { type ReportsSubTab, useProjectStore, useUiStore } from '../store/stores';
+import type { PemReadinessResponse, ProjectSummary } from '../types';
 
 export function ReportsPage() {
   const { t } = useI18n();
   const { activeProjectId } = useProjectStore();
-  const [subTab, setSubTab] = useState<ReportsSubTab>('summary');
+  const { reportsSubTab: subTab, setReportsSubTab: setSubTab } = useUiStore();
   const [summary, setSummary] = useState<ProjectSummary | null>(null);
+  const [readiness, setReadiness] = useState<PemReadinessResponse | null>(null);
   const [loading, setLoading] = useState(false);
 
   const load = async () => {
     if (!activeProjectId) return;
     setLoading(true);
     try {
-      setSummary(await api.getSummary(activeProjectId));
+      const [nextSummary, nextReadiness] = await Promise.all([
+        api.getSummary(activeProjectId),
+        api.getPemReadiness(activeProjectId),
+      ]);
+      setSummary(nextSummary);
+      setReadiness(nextReadiness);
     } finally {
       setLoading(false);
     }
@@ -43,7 +50,7 @@ export function ReportsPage() {
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-white">{t('reports.title')}</h1>
           <p className="text-sm text-slate-400">
-            Resultados de las pruebas de inicio PEM: elementos, E/S, analógicas, motores, variadores, robots, topología y checklist.
+            Preparación y resultados de las pruebas PEM: elementos, E/S, analógicas, motores, variadores, robots, topología y checklist.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -81,6 +88,7 @@ export function ReportsPage() {
 
       <div className="inline-flex flex-wrap rounded-xl border border-slate-800 bg-slate-900 p-1 gap-1">
         {[
+          { id: 'readiness' as ReportsSubTab, label: t('reports.tab.readiness'), icon: ClipboardCheck },
           { id: 'summary' as ReportsSubTab, label: t('reports.tab.summary'), icon: FileText },
           { id: 'elements' as ReportsSubTab, label: t('reports.tab.elements'), icon: Boxes },
           { id: 'checklist' as ReportsSubTab, label: t('reports.tab.checklist'), icon: ClipboardCheck },
@@ -105,6 +113,9 @@ export function ReportsPage() {
 
       {subTab === 'elements' && <ElementsPanel />}
       {subTab === 'checklist' && <ChecklistPanel />}
+      {subTab === 'readiness' && (
+        <PemReadinessPanel data={readiness} loading={loading} onRefresh={load} />
+      )}
 
       {subTab === 'summary' && summary && (
         <>

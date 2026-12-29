@@ -639,6 +639,49 @@ export interface ProjectSummary {
   }>;
 }
 
+export type ReadinessStatus = 'OK' | 'PENDING' | 'ERROR' | 'NA';
+
+export interface PemReadinessCheck {
+  key: string;
+  label: string;
+  status: ReadinessStatus;
+  done: number;
+  total: number;
+  missing: string[];
+  target?: {
+    page: string;
+    subtab?: string;
+    verification_subtab?: string;
+  } | null;
+}
+
+export interface PemReadinessSection {
+  key: string;
+  title: string;
+  description: string;
+  status: ReadinessStatus;
+  done: number;
+  total: number;
+  checks_done: number;
+  checks_total: number;
+  checks: PemReadinessCheck[];
+  target?: {
+    page: string;
+    subtab?: string;
+    verification_subtab?: string;
+  } | null;
+  in_pdf: boolean;
+}
+
+export interface PemReadinessResponse {
+  project_id: number;
+  project_name: string;
+  generated_at: string;
+  ready: boolean;
+  overall_pct: number;
+  sections: PemReadinessSection[];
+}
+
 export interface NetworkInterfaceInfo {
   name: string;
   description: string;
