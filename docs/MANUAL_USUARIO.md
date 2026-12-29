@@ -4,7 +4,7 @@
 
 No necesita internet en planta. El backend (Python/FastAPI) y la interfaz (React) se ejecutan en tu portátil y pueden abrirse desde cualquier móvil o tablet conectado a la misma red Wi-Fi.
 
-> **Versión de referencia:** 0.8.58 · **BETA**
+> **Versión de referencia:** 0.8.59 · **BETA**
 >
 > Esta edición se distribuye como beta: las funciones están en validación con equipos de campo.
 
@@ -61,7 +61,7 @@ El lanzador intenta primero `127.0.0.1`; si ya hay una instancia de SignalCopilo
 En pantallas pequeñas (menos de 768 px) la app se comporta como **herramienta remota de pruebas**:
 
 - Entra directamente en **I/O Check** y muestra una barra superior reducida: proyecto, conexión, tarjeta de red global y **STOP ALL DO**.
-- Las pestañas de navegación quedan como iconos: **Layout 3D, Redes & Hardware, I/O Check, Actuadores & Motion, Diagnóstico Online y Ayuda 3D**.
+- Las pestañas de navegación quedan como iconos: **Proyecto, Redes & Hardware, I/O Check, Actuadores & Motion, Diagnóstico Online, Layout 3D, Informe PEM y Ayuda 3D**.
 - Se ocultan **Proyecto** e **Informe PEM**, y todos los controles de **importar, exportar, subir PDF, importar backups y exportar CSV**.
 - Las **fotos de evidencia** del I/O Check siguen disponibles desde el móvil.
 - En las filas de I/O Check se mantienen visibles `PLC.IN/OUT[X]`, `NC/NO`, `F-DI/F-DO`, el bus (`ASi`, IO-Link...) y el estado, además de tag, dirección, descripción y las acciones OK/NOK/esquema/foto. Tocar la fila fija la señal esperada.

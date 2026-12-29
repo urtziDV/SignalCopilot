@@ -35,11 +35,11 @@ import { useI18n } from '../../i18n';
 
 const NAV_ITEMS: Array<{ id: AppTab; labelKey: string; icon: typeof FolderKanban }> = [
   { id: 'projects', labelKey: 'nav.projects', icon: FolderKanban },
-  { id: 'layout', labelKey: 'nav.layout', icon: Box },
   { id: 'network_hw', labelKey: 'nav.network', icon: Network },
   { id: 'iocheck', labelKey: 'nav.iocheck', icon: Activity },
   { id: 'motion', labelKey: 'nav.motion', icon: Cog },
   { id: 'diagnostics', labelKey: 'nav.diagnostics', icon: Wrench },
+  { id: 'layout', labelKey: 'nav.layout', icon: Box },
   { id: 'reports', labelKey: 'nav.reports', icon: FileText },
   { id: 'help', labelKey: 'nav.help', icon: HelpCircle },
 ];
